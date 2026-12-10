@@ -1,0 +1,39 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "players": {
+      ".read": true,
+      "$key": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['name', 'created'])",
+        "name": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 16" },
+        "created": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+    "saves": {
+      "$key": {
+        ".read": true,
+        ".write": "newData.exists() && newData.hasChild('updated')"
+      }
+    },
+    "scores": {
+      ".read": true,
+      ".indexOn": ["score"],
+      "$key": {
+        ".write": "newData.exists()",
+        ".validate": "newData.hasChildren(['name', 'score', 'wave', 'kills', 'time', 'weapon', 'won', 'date']) && (!data.exists() || newData.child('score').val() >= data.child('score').val())",
+        "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16" },
+        "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000" },
+        "wave": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000" },
+        "kills": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "time": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "weapon": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "won": { ".validate": "newData.isBoolean()" },
+        "date": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

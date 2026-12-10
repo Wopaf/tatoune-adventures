@@ -1,0 +1,64 @@
+'use strict';
+
+const TAU = Math.PI * 2;
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+function dist2(ax, ay, bx, by) {
+  const dx = ax - bx, dy = ay - by;
+  return dx * dx + dy * dy;
+}
+
+function weightedPick(items, weightFn) {
+  let total = 0;
+  for (const it of items) total += weightFn(it);
+  let r = Math.random() * total;
+  for (const it of items) {
+    r -= weightFn(it);
+    if (r <= 0) return it;
+  }
+  return items[items.length - 1];
+}
+
+// Nombre à virgule, à la française (1,25)
+const frNum = (v, d = 1) => v.toFixed(d).replace('.', ',');
+
+function formatTime(s) {
+  const m = Math.floor(s / 60), r = Math.floor(s % 60);
+  return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+}
+
+/**
+ * Grille spatiale pour accélérer les collisions.
+ * Les objets sont rangés par leur centre ; `margin` doit couvrir le plus grand rayon.
+ */
+class SpatialGrid {
+  constructor(cellSize, margin) {
+    this.cs = cellSize;
+    this.margin = margin;
+    this.cells = new Map();
+  }
+  clear() { this.cells.clear(); }
+  key(cx, cy) { return (cx + 32768) * 65536 + (cy + 32768); }
+  insert(o) {
+    const k = this.key(Math.floor(o.x / this.cs), Math.floor(o.y / this.cs));
+    let c = this.cells.get(k);
+    if (!c) { c = []; this.cells.set(k, c); }
+    c.push(o);
+  }
+  query(x, y, r) {
+    const out = [];
+    const R = r + this.margin, cs = this.cs;
+    const x0 = Math.floor((x - R) / cs), x1 = Math.floor((x + R) / cs);
+    const y0 = Math.floor((y - R) / cs), y1 = Math.floor((y + R) / cs);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cy = y0; cy <= y1; cy++) {
+        const c = this.cells.get(this.key(cx, cy));
+        if (c) for (let i = 0; i < c.length; i++) out.push(c[i]);
+      }
+    }
+    return out;
+  }
+}

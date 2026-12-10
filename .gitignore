@@ -1,0 +1,14 @@
+# Système
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Éditeurs
+.vscode/
+.idea/
+
+# Claude Code (réglages locaux)
+.claude/
+
+# Copie en double du projet (ne pas publier)
+/Tatoune Adventure's/
