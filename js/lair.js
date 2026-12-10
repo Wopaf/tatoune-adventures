@@ -5,7 +5,7 @@
  *  Après la victoire contre Valentin (ou la touche M pour tester) :
  *    1. les ennemis disparaissent, un aimant ramasse toute l'XP (sans atout), fondu au noir ;
  *    2. Tatoune arrive dans un couloir et monte jusqu'à une porte coulissante ;
- *    3. le bureau de Valentin : câbles, ordinateurs, écrans, et 5 capsules avec la famille ;
+ *    3. le bureau de Valentin : câbles, ordinateurs, écrans, et 4 capsules avec la famille (Loanne, elle, accompagne Tatoune) ;
  *    4. le gros bouton rouge « Libérer » : la famille sort et entoure Tatoune, dialogue,
  *       un membre de la famille remet un indice de l'énigme (encyclopédie > Énigme) ;
  *    5. le téléporteur au fond de la pièce termine la partie (écran de fin habituel).
@@ -30,25 +30,28 @@ const LAIR = {
   famR: 28,                     // taille de la famille (taille normale, même pour Thérèse et Jéjé)
 };
 // Ordre dans les capsules (de gauche à droite)
-const LAIR_FAMILY = ['walker', 'runner', 'shooter', 'therese', 'jeje'];
-const LAIR_SPEAKER = { walker: 'loanne', runner: 'capucine', shooter: 'adelaide', therese: 'therese', jeje: 'jeje' };
-const capsX = i => (i - 2) * 220;
+const LAIR_FAMILY = ['runner', 'shooter', 'therese', 'jeje']; // Loanne n'est plus prisonnière : c'est l'équipière de Tatoune
+const LAIR_SPEAKER = { runner: 'capucine', shooter: 'adelaide', therese: 'therese', jeje: 'jeje' };
+const LAIR_CAPS = LAIR_FAMILY.length;
+const capsX = i => (i - (LAIR_CAPS - 1) / 2) * 240;
 
 /* Conversations du repère : une différente à chaque visite.
  * Toutes rappellent que l'appareil de Conversion convex temporel fait remonter le temps à Valentin. */
 const LAIR_DIALOGUES = [
   [
-    ['capucine', 'Tatoune ! Tu nous as trouvés !'],
+    ['capucine', 'Tatoune ! Loanne ! Vous nous avez trouvés !'],
+    ['loanne', "On a traversé toute l'armée de Valentin pour vous !"],
     ['tatoune', 'Vous êtes libres ! Venez, on rentre à la maison.'],
-    ['loanne', "Attends… ce n'est pas si simple."],
+    ['adelaide', "Attends… ce n'est pas si simple."],
     ['therese', "{villain} a construit l'appareil de Conversion convex temporel. Tant qu'il fonctionne, rien n'est jamais fini."],
     ['jeje', "Chaque fois qu'il est vaincu, il remonte le temps avec. Et tout recommence."],
     ['adelaide', "C'est pour ça que tu dois le battre encore et encore. On ne sera jamais vraiment libres tant que la machine sera active."],
     ['tatoune', 'Alors il faut la détruire. Comment je fais ?'],
   ],
   [
-    ['loanne', "Encore toi ? Enfin… encore nous, plutôt."],
+    ['adelaide', "Encore toi ? Enfin… encore nous, plutôt."],
     ['tatoune', "Vous vous souvenez de la dernière fois ?"],
+    ['loanne', "Moi oui. Je n'ai jamais quitté Tatoune, la machine ne m'a pas eue."],
     ['therese', "Par morceaux. Comme un rêve qu'on aurait déjà fait. C'est le Convertisseur convex temporel qui fait ça."],
     ['jeje', "Valentin rembobine tout, mais il oublie que nos souvenirs, eux, ne s'effacent pas complètement."],
     ['capucine', "Chaque fois que tu viens, on se rappelle un peu mieux. C'est notre chance !"],
@@ -59,16 +62,18 @@ const LAIR_DIALOGUES = [
     ['adelaide', "Ne crie pas victoire trop vite. Écoute… tu l'entends ? Le tic-tac de la machine."],
     ['therese', "Le Convertisseur convex temporel se recharge déjà. Dans quelques instants, Valentin sera de retour comme si de rien n'était."],
     ['tatoune', "Et vous, vous retournez dans les capsules ?"],
-    ['loanne', "À chaque fois. Mais on ne baisse pas les bras, et toi non plus."],
+    ['jeje', "À chaque fois. Mais on ne baisse pas les bras, et toi non plus."],
     ['capucine', "Un jour, on arrêtera ce tic-tac pour de bon."],
+    ['loanne', "Et d'ici là, je reste aux côtés de Tatoune. Promis."],
   ],
   [
     ['adelaide', "Doucement, je n'ai plus senti mes jambes depuis… depuis quand, d'ailleurs ?"],
     ['therese', "Le temps ne veut plus rien dire ici. Valentin le tord comme il veut, grâce à son Convertisseur."],
     ['tatoune', "Je l'ai battu. Il ne peut pas revenir, cette fois !"],
     ['jeje', "Il revient toujours. La machine le ramène en arrière, juste avant sa défaite."],
-    ['loanne', "Tant qu'elle sera active, tu devras recommencer. Et nous, on restera prisonniers."],
+    ['adelaide', "Tant qu'elle sera active, tu devras recommencer. Et nous, on restera prisonniers."],
     ['capucine', "Mais on a un plan. Un tout petit plan, en plusieurs morceaux."],
+    ['loanne', "Un plan ? Racontez, je suis prête !"],
   ],
   [
     ['therese', "Tatoune, mon cœur. Tu as l'air épuisé."],
@@ -76,7 +81,8 @@ const LAIR_DIALOGUES = [
     ['capucine', "C'est exactement ce que Valentin espère : que tu te fatigues avant lui."],
     ['adelaide', "Son Convertisseur convex temporel lui offre une infinité d'essais. Pas à nous."],
     ['jeje', "Alors on va tricher, nous aussi. On a espionné ses ordinateurs pendant qu'il te combattait."],
-    ['loanne', "On sait comment l'arrêter. Enfin… presque."],
+    ['capucine', "On sait comment l'arrêter. Enfin… presque."],
+    ['loanne', "Tant que je suis là, personne ne se bat seul. On y arrivera."],
   ],
 ];
 // Remise de l'indice ('giver' = le membre de la famille dont c'est le tour)
@@ -134,6 +140,7 @@ function enterLair() {
   G.hurtT = 0; G.freezeT = 0; G.rageT = 0;
   player.x = LAIR.start.x; player.y = LAIR.start.y;
   player.iframes = 0; player.dashT = 0; player.reloadT = 0;
+  ally.x = player.x - 50; ally.y = player.y + 40; ally.moving = false; // Loanne arrive avec Tatoune, juste à côté d'elle dans le couloir
   mouse.down = false;
   const cables = lairCables(); // câbles qui relient bureaux, pupitre, capsules et machine
   G.lair = {
@@ -161,18 +168,18 @@ function lairCables() {
     [{ x: dl.x + 140, y: dl.y + 10 }, { x: dr.x - 140, y: dr.y + 10 }, 3], // entre les deux bureaux d'entrée
     [{ x: dc.x, y: dc.y - 30 }, { x: bt.x, y: bt.y + 10 }, 5],      // grand bureau -> pupitre
     [{ x: dc.x - 200, y: dc.y - 30 }, capB(0), 3],                 // grand bureau -> capsules des bords
-    [{ x: dc.x + 200, y: dc.y - 30 }, capB(4), 3],
+    [{ x: dc.x + 200, y: dc.y - 30 }, capB(3), 3],
     [{ x: dc.x - 90, y: dc.y - 30 }, capB(1), 2],
-    [{ x: dc.x + 90, y: dc.y - 30 }, capB(3), 2],
+    [{ x: dc.x + 90, y: dc.y - 30 }, capB(2), 2],
     [{ x: dl.x, y: dl.y - 20 }, capB(0), 2],                       // bureaux d'entrée -> capsules
-    [{ x: dr.x, y: dr.y - 20 }, capB(4), 2],
-    [{ x: conv.x, y: conv.y + 100 }, { x: capsX(4) + 40, y: LAIR.capsY }, 3], // machine -> capsules
-    [{ x: conv.x - 60, y: conv.y + 80 }, { x: capsX(3) + 30, y: LAIR.capsY - 40 }, 2],
+    [{ x: dr.x, y: dr.y - 20 }, capB(3), 2],
+    [{ x: conv.x, y: conv.y + 100 }, { x: capsX(3) + 40, y: LAIR.capsY }, 3], // machine -> capsules
+    [{ x: conv.x - 60, y: conv.y + 80 }, { x: capsX(2) + 30, y: LAIR.capsY - 40 }, 2],
     [{ x: conv.x + 40, y: conv.y + 100 }, { x: dr.x + 60, y: dr.y }, 3], // machine -> bureau de droite
   ];
-  for (let i = 0; i < 5; i++) links.push([{ x: bt.x + (i - 2) * 8, y: bt.y - 20 }, capB(i), 2]); // pupitre -> chaque capsule
-  for (let i = 0; i < 5; i++) links.push([capT(i), { x: capsX(i) + (i - 2) * 14, y: LAIR.topY + 6 }, 2]); // capsules -> mur du fond
-  for (let i = 0; i < 4; i++) links.push([capT(i), capT(i + 1), 1]); // capsules entre elles
+  for (let i = 0; i < LAIR_CAPS; i++) links.push([{ x: bt.x + (i - 1.5) * 8, y: bt.y - 20 }, capB(i), 2]); // pupitre -> chaque capsule
+  for (let i = 0; i < LAIR_CAPS; i++) links.push([capT(i), { x: capsX(i) + (i - 1.5) * 14, y: LAIR.topY + 6 }, 2]); // capsules -> mur du fond
+  for (let i = 0; i < LAIR_CAPS - 1; i++) links.push([capT(i), capT(i + 1), 1]); // capsules entre elles
   const colors = ['#1b2140', '#241338', '#142336', '#2a1a2e', '#1a1a24'];
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -205,7 +212,7 @@ function lairWalkable(x, y, r) {
   for (const c of LAIR.desks) {
     if (Math.abs(x - c.x) < c.w / 2 + r && Math.abs(y - c.y) < c.h / 2 + r) return false;
   }
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < LAIR_CAPS; i++) {
     if (Math.abs(x - capsX(i)) < LAIR.capsW / 2 + r && Math.abs(y - LAIR.capsY) < LAIR.capsH / 2 + r * 0.5) return false;
   }
   const b = LAIR.button;
@@ -243,6 +250,8 @@ function updateLair(dt) {
     if (L.door === 0) playSfx('levelup');
     L.door = Math.min(1, L.door + dt / 0.9);
   }
+
+  updateAllyLair(dt); // Loanne suit Tatoune
 
   // Libération : la vitre remonte, puis la famille vient entourer Tatoune
   updateFinale(dt); // désactivation du convertisseur (computer.js)
@@ -368,11 +377,11 @@ function renderLair() {
   drawLairTeleporter(T);
   for (const c of LAIR.desks) drawLairDesk(c, T);
   drawLairButton(T);
-  for (let i = 0; i < 5; i++) drawLairCapsule(i, T);
+  for (let i = 0; i < LAIR_CAPS; i++) drawLairCapsule(i, T);
   drawLairDoor(T);
 
   // Personnages, du plus haut au plus bas
-  const actors = [{ y: player.y, draw: drawLairPlayer }];
+  const actors = [{ y: player.y, draw: drawLairPlayer }, { y: ally.y, draw: () => drawAlly(true) }];
   for (const f of L.family) if (L.freed) actors.push({ y: f.y, draw: () => drawLairFamily(f, true) });
   actors.sort((a, b) => a.y - b.y);
   for (const a of actors) a.draw();
@@ -710,10 +719,14 @@ function drawFamilyPreview(c2d, key, w, h) {
     c2d.save();
     c2d.translate(w / 2, h / 2 + r * scale * 0.54);
     c2d.scale(scale, scale);
+    const isL = key === 'walker'; // Loanne : avec l'équipement choisi dans la page Personnages
+    hatLineOverride = ENEMY_LINE_PREVIEW / scale * 1.6;
     drawCharacter(0, 0, r, {
       body: ENEMY_TYPES[key].color, look: LOOKS[key] || LOOKS.walker, outline: ENEMY_OUTLINE,
       lineW: ENEMY_LINE_PREVIEW / scale * 1.6, headShadow: true, phase: 0, moving: false,
+      ...(isL ? { hat: loanneHat(), outfit: loanneOutfit(), glasses: loanneGlasses(), feet: loanneOutfit()?.feet } : {}),
     });
+    hatLineOverride = 0;
     c2d.restore();
   } finally {
     ctx = savedCtx;

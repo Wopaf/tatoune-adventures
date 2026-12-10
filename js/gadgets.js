@@ -1,7 +1,7 @@
 'use strict';
 
 /* =====================================================================
- *  Gadgets : un seul équipé à la fois (page Personnage), lancé avec Espace.
+ *  Gadgets : un seul équipé à la fois (page Personnages), lancé avec Espace.
  *  cd   : temps de recharge de base (secondes), réduit par l'atout Réflexes
  *  dur  : durée de l'effet (secondes), 0 = effet instantané
  *  L'effet de chaque gadget est géré dans game.js (useGadget).

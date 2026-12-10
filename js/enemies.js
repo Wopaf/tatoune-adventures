@@ -9,27 +9,30 @@
  * accent : couleur d'accent (encyclopédie, particules) si différente de color
  */
 const ENEMY_TYPES = {
-  walker:   { name: 'Loanne',   r: 18, hp: 22,  speed: 75,  dmg: 10, xp: 1, color: '#e53935',
-              desc: 'Copie de Loanne. Valentin en imprime des centaines chaque nuit : elle avance droit sur toi sans réfléchir.' },
-  runner:   { name: 'Capucine', r: 13, hp: 12,  speed: 150, dmg: 7,  xp: 1, color: '#f06292',
-              desc: 'Copie de Capucine, la plus petite de la famille. Fragile mais toujours pressée, elle arrive la première et suit Thérèse partout.' },
-  shooter:  { name: 'Adélaïde', r: 17, hp: 28,  speed: 70,  dmg: 8,  xp: 3, color: '#fb8c00',
+  minival:  { name: 'Mini Valentin', r: 15, hp: 30, speed: 80, dmg: 10, xp: 1, color: '#6a1b9a',
+              desc: 'Petite copie de Valentin le Techno-Sorcier, avec son haut-de-forme et ses lunettes. Il en imprime des centaines chaque nuit : elles foncent droit sur toi sans réfléchir.' },
+  // Loanne n'est plus une ennemie : c'est ton équipière (voir companion.js). L'entrée reste pour son apparence (repère de Valentin).
+  walker:   { name: 'Loanne',   r: 18, hp: 22,  speed: 75,  dmg: 10, xp: 1, color: '#e53935', ally: true,
+              desc: 'Loanne, ton équipière.' },
+  runner:   { name: 'Cyber Capucine', r: 13, hp: 12,  speed: 150, dmg: 7,  xp: 1, color: '#f06292',
+              desc: 'Copie de Capucine. Fragile mais agile, elle se déplace à toute vitesse et arrive toujours la première.' },
+  shooter:  { name: 'Adélaïde Boostée', r: 17, hp: 28,  speed: 70,  dmg: 8,  xp: 1, color: '#fb8c00',
               ranged: true, range: 300, shootEvery: 2.2, bulletSpeed: 260, bulletDmg: 9,
-              desc: 'Copie d\'Adélaïde, championne du lance-pierre aux fêtes de famille. Garde ses distances et te lance des projectiles toutes les 2 secondes environ.' },
+              desc: 'Copie d\'Adélaïde. Tous ses paramètres sont boostés : elle tire des projectiles sans relâche, toutes les 2 secondes environ.' },
 
   // ---------- Boss ----------
-  therese:  { name: 'Thérèse', r: 62, hp: 1200, speed: 58, dmg: 30, xp: 60, color: '#1a1a1a', outline: '#bdbdbd', accent: '#9e9e9e',
+  therese:  { name: 'Mecha Thérèse', r: 62, hp: 1200, speed: 58, dmg: 30, xp: 60, color: '#1a1a1a', outline: '#bdbdbd', accent: '#9e9e9e',
               boss: true, kbRes: 0, pattern: 'ring',
               shootEvery: 3, bulletSpeed: 220, bulletDmg: 14,
               summonEvery: 9, summonKey: 'runner', summonCount: 5,
-              appear: 'Vagues 5, 15, 25…', defeat: 'Thérèse est vaincue !',
-              desc: 'Copie de Thérèse, la grand-mère et cheffe de la tribu. Tire des cercles de projectiles toutes les 3 s et rassemble les Capucines autour d\'elle. Insensible au recul.' },
-  jeje:     { name: 'Jéjé', r: 56, hp: 1000, speed: 70, dmg: 35, xp: 70, color: '#37474f',
+              appear: 'Vagues 5, 15, 25…', defeat: 'Mecha Thérèse est vaincue !',
+              desc: 'Copie de Thérèse. Une maman sait tout faire, et dans sa version évoluée, Mecha Thérèse est redoutable. Elle tire des cercles de projectiles toutes les 3 s et rassemble les Capucine autour d\'elle.' },
+  jeje:     { name: 'Jéjé Blindé', r: 56, hp: 1400, speed: 70, dmg: 35, xp: 70, color: '#37474f',
               boss: true, kbRes: 0, pattern: 'charge',
               shootEvery: 2.2, bulletSpeed: 300, bulletDmg: 12, burst: 5,
               chargeEvery: 4, chargeWindup: 0.8, chargeTime: 0.7, chargeSpeed: 560,
-              appear: 'Vagues 10, 20, 30…', defeat: 'Jéjé est vaincu !',
-              desc: 'Copie de Jéjé, l\'oncle costaud et ancien rugbyman, réglée sur « foncer ». Se fige, vise, puis charge à toute vitesse. Entre deux charges, il tire des salves en éventail. Insensible au recul.' },
+              appear: 'Vagues 10, 20, 30…', defeat: 'Jéjé Blindé est vaincu !',
+              desc: 'Copie de Jéjé. Il est fort et résiste aux chocs : avec sa capacité de blindage augmentée, il est tout simplement indestructible. Il se fige, vise, puis charge à toute vitesse. Entre deux charges, il tire des salves en éventail.' },
 
   // ---------- Boss final ----------
   valentin: { name: 'Valentin le Techno-Sorcier', r: 74, hp: 2600, speed: 62, dmg: 40, xp: 200, color: '#4a148c',
@@ -44,9 +47,9 @@ for (const k in ENEMY_TYPES) ENEMY_TYPES[k].key = k; // clé du type (suivi des 
 
 /* Apparition des types selon la vague (w = poids, plus il est grand plus le type est fréquent) */
 const SPAWN_TABLE = [
-  { key: 'walker',  from: 1, w: 10 },
+  { key: 'minival', from: 1, w: 10 },
   { key: 'runner',  from: 1, w: 5 },
-  { key: 'shooter', from: 3, w: 3 },
+  { key: 'shooter', from: 1, w: 3 }, // Adélaïde : présente dès le début de la partie
 ];
 
 /* Boss toutes les 5 vagues, en alternance */

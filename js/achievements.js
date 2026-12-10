@@ -41,11 +41,11 @@ function achSeries(base, tiers) {
 
 /* ---------- La famille clonée ---------- */
 const famille = [
-  ['walker', 'Loanne', '#e53935', [[50, 100, 1], [500, 300, 2]]],
-  ['runner', 'Capucine', '#f06292', [[50, 100, 1], [500, 300, 2]]],
-  ['shooter', 'Adélaïde', '#fb8c00', [[50, 120, 1], [500, 350, 2]]],
-  ['therese', 'Thérèse', '#bdbdbd', [[1, 150, 1], [10, 400, 2]]],
-  ['jeje', 'Jéjé', '#78909c', [[1, 150, 1], [10, 400, 2]]],
+  ['minival', 'Mini Valentin', '#ab47bc', [[50, 100, 1], [500, 300, 2]]],
+  ['runner', 'Cyber Capucine', '#f06292', [[50, 100, 1], [500, 300, 2]]],
+  ['shooter', 'Adélaïde Boostée', '#fb8c00', [[50, 120, 1], [500, 350, 2]]],
+  ['therese', 'Mecha Thérèse', '#bdbdbd', [[1, 150, 1], [10, 400, 2]]],
+  ['jeje', 'Jéjé Blindé', '#78909c', [[1, 150, 1], [10, 400, 2]]],
 ];
 for (const [key, name, color, tiers] of famille) {
   achSeries({
@@ -249,8 +249,6 @@ function renderAchievements(animate = false) {
   const total = ACHIEVEMENTS.length, done = ACHIEVEMENTS.filter(achDone).length;
   $('ach-count').textContent = `${done} / ${total}`;
   $('ach-bar').style.width = `${Math.round((done / total) * 100)}%`;
-  const pending = achUnclaimed();
-  $('ach-claim-all').classList.toggle('hidden', pending.length < 2);
   let i = 0;
   // Une section par catégorie, chacune en grille.
   // Dans une catégorie : prêts à récupérer d'abord, puis en cours, puis obtenus.
@@ -274,19 +272,6 @@ function renderAchievements(animate = false) {
   refreshAchDot();
 }
 
-$('ach-claim-all').onclick = () => {
-  const list = achUnclaimed();
-  if (!list.length) return;
-  const sum = { coins: 0, gems: 0 };
-  for (const a of list) if (claimAchievement(a, true)) { sum.coins += a.reward.coins || 0; sum.gems += a.reward.gems || 0; }
-  persist();
-  refreshCoins();
-  if (sum.coins) bumpWallet('coins');
-  if (sum.gems) bumpWallet('gems');
-  toast(`${ico('gift')} ${achRewardText(sum)} récupérés !`, 'ok');
-  if (typeof playSfx === 'function') playSfx('levelup');
-  renderAchievements(false);
-};
 
 // Au chargement : rattrape les succès déjà remplis par la progression existante, sans toasts
 checkAchievements(true);

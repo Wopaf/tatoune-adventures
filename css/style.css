@@ -3238,3 +3238,95 @@ body.fs-open #mutebtn { right: 178px; }
   max-width: none; max-height: none; object-fit: contain;
   box-shadow: none; filter: drop-shadow(0 8px 20px rgba(0, 0, 0, .7));
 }
+
+
+/* =====================================================================
+ *  Personnages : Tatoune et Loanne côte à côte (colonne de gauche),
+ *  équipement dans une fenêtre ouverte par « Personnaliser »
+ * ===================================================================== */
+.char-hero { justify-content: flex-start; gap: 14px; }
+.char-card { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+.char-card-name {
+  font: italic 800 20px var(--title); letter-spacing: 2px; text-transform: uppercase; color: #fff;
+  text-shadow: 0 0 6px var(--cyan), 0 0 16px rgba(34, 228, 255, .6);
+}
+.char-card.loanne .char-card-name { text-shadow: 0 0 6px #ff5a55, 0 0 16px rgba(229, 57, 53, .6); }
+.char-card .char-stage { width: 200px; height: 206px; padding-bottom: 14px; }
+.char-card .cs-pad { bottom: 18px; width: 124px; height: 28px; }
+.char-card.loanne .char-stage { border-color: rgba(229, 57, 53, .6); }
+/* Bouton « Personnaliser » : néon bleu (rouge pour Loanne) */
+.char-custom {
+  position: relative; overflow: hidden; width: 200px; justify-content: center;
+  background: rgba(11, 15, 36, .9); color: #e8f0ff; border: 2px solid var(--accent);
+  box-shadow: 0 0 10px rgba(46, 125, 255, .35); text-shadow: 0 0 6px rgba(46, 125, 255, .8);
+  font-size: 14px; padding: 8px 14px;
+}
+.char-custom:hover { background: var(--accent); color: #fff; box-shadow: 0 0 16px rgba(46, 125, 255, .65); translate: 0 -2px; }
+.char-card.loanne .char-custom { border-color: #e53935; box-shadow: 0 0 10px rgba(229, 57, 53, .35); text-shadow: 0 0 6px rgba(229, 57, 53, .8); }
+.char-card.loanne .char-custom:hover { background: #e53935; box-shadow: 0 0 16px rgba(229, 57, 53, .65); }
+
+/* Fenêtre d'équipement */
+#equip-modal .modal-box { display: block; width: min(820px, 94vw); padding-bottom: 22px; }
+#equip-modal .modal-box.char-equip { padding-top: 18px; }
+#equip-modal .equip-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; }
+#equip-modal.who-loanne .equip-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#equip-modal.who-loanne #char-reticle-btn { display: none; } /* Loanne : pas de réticule */
+@media (max-width: 760px) {
+  #equip-modal .equip-grid, #equip-modal.who-loanne .equip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Gadget : encart au-dessus des améliorations (page Personnages) */
+.char-gadget .equip-grid { grid-template-columns: 1fr; width: 100%; margin-top: 8px; }
+.char-gadget .gadget-note { margin: 10px 0 0; text-align: center; color: #ffb3b1; }
+.char-gadget .gadget-note .ico { color: #ff5a55; }
+/* Gadget : tuile de largeur limitée, centrée dans son encart */
+.char-gadget .equip-grid { grid-template-columns: minmax(0, 460px); justify-content: center; }
+
+/* Gadget et Réticule : deux encarts côte à côte, au-dessus des améliorations */
+.char-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; flex: 0 0 auto; }
+.char-row > .char-panel { min-width: 0; }
+.char-reticle .equip-grid { grid-template-columns: minmax(0, 260px); justify-content: center; width: 100%; margin-top: 8px; }
+.char-reticle .char-note { margin: 10px 0 0; text-align: center; }
+#char-reticle-btn { --eq: #22e4ff; }
+#equip-modal .equip-grid, #equip-modal.who-loanne .equip-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .char-row { grid-template-columns: 1fr; } }
+
+/* Fenêtre « Personnaliser » : le personnage à gauche, les tuiles d'équipement à droite */
+#equip-modal .modal-box { width: min(640px, 94vw); }
+#equip-modal .equip-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; margin-top: 14px; }
+#equip-modal .equip-stage { width: 200px; height: 206px; padding-bottom: 14px; }
+#equip-modal .equip-stage .cs-pad { bottom: 18px; width: 124px; height: 28px; }
+#equip-modal.who-loanne .equip-stage { border-color: rgba(229, 57, 53, .6); }
+#equip-modal .equip-grid, #equip-modal.who-loanne .equip-grid { grid-template-columns: 1fr; margin-top: 0; gap: 10px; }
+@media (max-width: 600px) {
+  #equip-modal .equip-body { grid-template-columns: 1fr; justify-items: center; }
+  #equip-modal .equip-grid, #equip-modal.who-loanne .equip-grid { width: 100%; }
+}
+/* Tuiles Chapeau / Tenue / Lunettes empilées, sur toute la largeur de la colonne de droite */
+#equip-modal .equip-grid { width: 100%; justify-content: stretch; align-content: center; }
+
+/* Dialogues : Loanne toujours à gauche de Tatoune */
+.dlg-left-group { display: flex; align-items: flex-end; animation: heroIn .5s var(--pop); }
+.dlg-left-group #dlg-left { animation: none; }
+.portrait.loanne-p { margin-right: -18px; z-index: 0; }
+.dlg-left-group #dlg-left { z-index: 1; }
+.dlg-name.left.loanne { background: #e53935; color: #fff; }
+
+/* Dialogues : Valentin dessiné comme en jeu (cape, lunettes, haut-de-forme) à la place de l'ancien portrait */
+#dlg-right > .p-body, #dlg-right > .p-head, #dlg-right > #dlg-hat { display: none; }
+#dlg-valentin { display: block; }
+#dlg-right.family #dlg-valentin { display: none; }
+
+/* Montée de niveau : délai de sécurité (0,5 s) avant de pouvoir choisir un atout */
+#choices.locked .card { pointer-events: none; }
+
+/* Titre de vague : néon (texte blanc lumineux, halo bleu électrique, trait rose dessous) */
+#banner {
+  color: #fff;
+  text-shadow: 0 0 4px #fff, 0 0 12px var(--accent), 0 0 26px var(--accent), 0 0 48px rgba(46, 125, 255, .55), 0 0 70px rgba(255, 46, 136, .35);
+  padding-bottom: 10px;
+}
+#banner::after {
+  content: ''; position: absolute; left: 12%; right: 12%; bottom: 0; height: 3px; border-radius: 2px;
+  background: var(--pink); box-shadow: 0 0 8px var(--pink), 0 0 18px rgba(255, 46, 136, .7);
+}

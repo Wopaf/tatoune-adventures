@@ -2,7 +2,7 @@
 
 /* =====================================================================
  *  Chapeaux de Tatoune
- *  Achetés dans la boutique, équipés depuis la page Personnage, visibles en jeu.
+ *  Achetés dans la boutique, équipés depuis la page Personnages, visibles en jeu.
  *
  *  draw(u, white) dessine le chapeau dans le repère de la tête :
  *  origine = centre de la tête, u = demi-hauteur de la tête, y négatif = vers le haut.
@@ -608,7 +608,7 @@ const HATS = [
     },
   },
 ];
-HATS.sort((a, b) => a.price - b.price); // boutique et page Personnage : du moins cher au plus cher
+HATS.sort((a, b) => a.price - b.price); // boutique et page Personnages : du moins cher au plus cher
 
 /* Les chapeaux vendus en boutique. Tous les autres sont « secrets » :
    on ne peut les obtenir que dans les coffres de boss. */
@@ -636,7 +636,7 @@ function equipHat(id) {
 
 /* =====================================================================
  *  Coffres de boss
- *  Chaque boss lâche un coffre. Ouvert dans la page Personnage, il donne à chaque fois :
+ *  Chaque boss lâche un coffre. Ouvert dans la page Personnages, il donne à chaque fois :
  *  un chapeau OU une tenue pas encore obtenus (au hasard) + des pièces.
  *  Quand tout est obtenu, l'objet est remplacé par un bonus de pièces.
  * ===================================================================== */
@@ -671,7 +671,7 @@ function drawHat(h, u, flash) {
   ctx.restore();
 }
 
-/* Petite icône d'un chapeau seul dans un canvas (boutons de la page Personnage) */
+/* Petite icône d'un chapeau seul dans un canvas (boutons de la page Personnages) */
 function drawHatIcon(canvas, h, size) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = size * dpr; canvas.height = size * dpr;

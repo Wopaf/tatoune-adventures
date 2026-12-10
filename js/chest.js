@@ -238,7 +238,7 @@ function openChestModal() {
     if (r.hat) drawHatIcon(c, r.hat, 130); else drawOutfitIcon(c, r.outfit, 130);
     chest.item = c;
   }
-  // Mise à jour immédiate de la page Personnage (la récompense est déjà enregistrée)
+  // Mise à jour immédiate de la page Personnages (la récompense est déjà enregistrée)
   renderHatButton(); renderOutfitButton(); renderCharacter(); refreshCoins(); refreshMenuChest(); refreshNewDots();
 
   const m = $('chest-modal');

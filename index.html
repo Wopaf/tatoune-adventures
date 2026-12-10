@@ -89,7 +89,7 @@
       <div class="coinbox"><svg class="ico i-coins"><use href="#i-coins"/></svg> <span class="coincount">0</span> pièces · <span class="gem"><svg class="ico i-gem"><use href="#i-gem"/></svg> <span class="gemcount">0</span> points</span></div>
       <div class="mainmenu">
         <button id="btn-play" class="big"><svg class="ico i-play"><use href="#i-play"/></svg> Lancer une partie</button>
-        <button id="btn-character" class="secondary"><svg class="ico i-user"><use href="#i-user"/></svg> Personnage</button>
+        <button id="btn-character" class="secondary"><svg class="ico i-users"><use href="#i-users"/></svg> Personnages</button>
         <button id="btn-shop" class="secondary"><svg class="ico i-shopping-cart"><use href="#i-shopping-cart"/></svg> Boutique</button>
         <button id="opencodex" class="secondary"><svg class="ico i-book-open"><use href="#i-book-open"/></svg> Encyclopédie<span class="new-dot hidden" data-new-for="all" title="Nouveautés débloquées"></span></button>
         <button id="btn-achievements" class="secondary"><svg class="ico i-trophy"><use href="#i-trophy"/></svg> Succès<span id="ach-dot" class="new-dot hidden" title="Récompenses à récupérer"></span></button>
@@ -141,7 +141,7 @@
   <div id="character" class="overlay page hidden">
     <header class="page-head">
       <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
-      <h2><svg class="ico i-user"><use href="#i-user"/></svg> Personnage</h2>
+      <h2><svg class="ico i-users"><use href="#i-users"/></svg> Personnages</h2>
       <div class="page-tools"><div class="wallet">
           <span class="wallet-chip coins" title="Pièces"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
           <span class="wallet-chip gems" title="Points d'amélioration"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
@@ -150,40 +150,51 @@
     <div class="page-body char-body">
       <div class="char-layout">
         <aside class="char-hero">
-          <div class="char-stage">
-            <span class="cs-grid"></span>
-            <span class="cs-pad"></span>
-            <canvas id="char-canvas" class="char-canvas"></canvas>
-            <span class="cs-beam"></span>
+          <div class="char-card" data-who="tatoune">
+            <div class="char-card-name">Tatoune</div>
+            <div class="char-stage">
+              <span class="cs-grid"></span>
+              <span class="cs-pad"></span>
+              <canvas id="char-canvas" class="char-canvas"></canvas>
+              <span class="cs-beam"></span>
+            </div>
+            <button class="char-custom" data-who="tatoune"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Personnaliser</button>
+          </div>
+          <div class="char-card loanne" data-who="loanne">
+            <div class="char-card-name">Loanne</div>
+            <div class="char-stage">
+              <span class="cs-grid"></span>
+              <span class="cs-pad"></span>
+              <canvas id="char-canvas-l" class="char-canvas"></canvas>
+              <span class="cs-beam"></span>
+            </div>
+            <button class="char-custom" data-who="loanne"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Personnaliser</button>
           </div>
         </aside>
         <div class="char-center">
-          <section class="char-panel char-equip">
-            <h3><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Équipement</h3>
-            <div class="equip-grid">
-              <button id="char-hat-btn" class="equip-tile" title="Changer de chapeau">
-                <span class="eq-icon"><canvas id="char-hat-icon"></canvas></span>
-                <small>Chapeau</small><b id="char-hat-name">aucun</b>
-              </button>
-              <button id="char-outfit-btn" class="equip-tile" title="Changer de tenue">
-                <span class="eq-icon"><canvas id="char-outfit-icon"></canvas></span>
-                <small>Tenue</small><b id="char-outfit-name">T-shirt cyan</b>
-              </button>
-              <button id="char-glasses-btn" class="equip-tile" title="Changer de lunettes">
-                <span class="eq-icon"><canvas id="char-glasses-icon"></canvas></span>
-                <small>Lunettes</small><b id="char-glasses-name">Aucunes</b>
-              </button>
-              <button id="char-reticle-btn" class="equip-tile" title="Changer de réticule">
-                <span class="eq-icon"><canvas id="char-reticle-icon"></canvas></span>
-                <small>Réticule</small><b id="char-reticle-name">Croix</b>
-              </button>
-              <button id="char-gadget-btn" class="equip-tile eq-wide" title="Changer de gadget (Espace en jeu)">
-                <span id="char-gadget-icon" class="eq-icon gadget-icon"></span>
-                <small>Gadget · Espace</small><b id="char-gadget-name">Dash</b>
-                <span id="char-gadget-desc" class="eq-desc"></span>
-              </button>
-            </div>
-          </section>
+          <div class="char-row">
+            <section class="char-panel char-equip char-gadget">
+              <h3><svg class="ico i-zap"><use href="#i-zap"/></svg> Gadget</h3>
+              <div class="equip-grid">
+                <button id="char-gadget-btn" class="equip-tile eq-wide" title="Changer de gadget (Espace en jeu)">
+                  <span id="char-gadget-icon" class="eq-icon gadget-icon"></span>
+                  <small>Gadget · Espace</small><b id="char-gadget-name">Dash</b>
+                  <span id="char-gadget-desc" class="eq-desc"></span>
+                </button>
+              </div>
+              <p class="char-note gadget-note"><svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Loanne t'apporte parfois son soutien en utilisant ses gadgets secrets.</p>
+            </section>
+            <section class="char-panel char-equip char-reticle">
+              <h3><svg class="ico i-crosshair"><use href="#i-crosshair"/></svg> Réticule</h3>
+              <div class="equip-grid">
+                <button id="char-reticle-btn" class="equip-tile" title="Changer de réticule">
+                  <span class="eq-icon"><canvas id="char-reticle-icon"></canvas></span>
+                  <small>Réticule</small><b id="char-reticle-name">Croix</b>
+                </button>
+              </div>
+              <p class="char-note">Le viseur affiché à la place de la souris pendant la partie.</p>
+            </section>
+          </div>
           <section class="char-panel char-upg">
             <h3><svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Améliorations</h3>
             <p class="char-note">Bonus permanents pour chaque partie, achetés avec des points d'amélioration (gagnés en fin de partie).</p>
@@ -246,7 +257,6 @@
       <div class="ach-summary">
         <div class="ach-sum-text"><b id="ach-count">0 / 0</b><small>succès terminés</small></div>
         <div class="ach-sum-bar"><i id="ach-bar"></i></div>
-        <button id="ach-claim-all" class="hidden"><svg class="ico i-gift"><use href="#i-gift"/></svg> Tout récupérer</button>
       </div>
       <div id="ach-list"></div>
     </div>
@@ -269,7 +279,7 @@
       <div><kbd>Souris</kbd><span>Viser</span></div>
       <div><kbd>Clic gauche</kbd><span>Tirer (maintenir)</span></div>
       <div><kbd>R</kbd><span>Recharger</span></div>
-      <div><kbd>Espace</kbd><span>Utiliser ton gadget (choisi dans la page Personnage)</span></div>
+      <div><kbd>Espace</kbd><span>Utiliser ton gadget (choisi dans la page Personnages)</span></div>
       <div><kbd>F</kbd><span>Activer / couper la visée automatique</span></div>
       <div><kbd>Échap</kbd> <i>ou</i> <kbd>P</kbd><span>Pause</span></div>
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>Choisir un atout</span></div>
@@ -299,11 +309,11 @@
       </section>
       <section>
         <h3><svg class="ico i-wind"><use href="#i-wind"/></svg> Gadgets</h3>
-        <p>La touche <b>Espace</b> lance ton <b>gadget</b>, à choisir dans la page <b>Personnage</b> : <b>Dash</b> (esquive invulnérable), <b>Chaussette puante</b> (les ennemis fuient), <b>Rage</b> (cadence et dégâts ×2), <b>Activateur temporel</b> (tout est figé), <b>Impulsion ionique</b> (grande onde de dégâts), <b>Kit de soin</b> ou <b>Bouclier plasma</b> (invincible). Sa recharge est visible sous ta barre de vie.</p>
+        <p>La touche <b>Espace</b> lance ton <b>gadget</b>, à choisir dans la page <b>Personnages</b> : <b>Dash</b> (esquive invulnérable), <b>Chaussette puante</b> (les ennemis fuient), <b>Rage</b> (cadence et dégâts ×2), <b>Activateur temporel</b> (tout est figé), <b>Impulsion ionique</b> (grande onde de dégâts), <b>Kit de soin</b> ou <b>Bouclier plasma</b> (invincible). Sa recharge est visible sous ta barre de vie.</p>
       </section>
       <section>
         <h3><svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Expérience et niveaux</h3>
-        <p>Les ennemis lâchent des <b>orbes d'XP</b>. Approche-toi : elles sont aspirées vers toi. À chaque niveau, choisis <b>1 atout parmi 3</b>. Tu as <b>1 relance</b> du tirage par partie ; d'autres s'achètent en améliorations, dans la page Personnage.</p>
+        <p>Les ennemis lâchent des <b>orbes d'XP</b>. Approche-toi : elles sont aspirées vers toi. À chaque niveau, choisis <b>1 atout parmi 3</b>. Tu as <b>1 relance</b> du tirage par partie ; d'autres s'achètent en améliorations, dans la page Personnages.</p>
       </section>
       <section>
         <h3><svg class="ico i-link"><use href="#i-link"/></svg> Types d'atouts</h3>
@@ -316,7 +326,7 @@
       </section>
       <section>
         <h3><svg class="ico i-coins"><use href="#i-coins"/></svg> Pièces, <svg class="ico i-gem"><use href="#i-gem"/></svg> points d'amélioration et boutique</h3>
-        <p>À la fin de chaque partie, tu gagnes des <b>pièces</b> selon les ennemis tués, la vague atteinte, les boss vaincus et le temps survécu, et des <b>points d'amélioration</b> selon la vague atteinte et les boss vaincus. Les pièces se dépensent dans la <b>boutique</b> : armes, chapeaux et tenues. Les points d'amélioration achètent les <b>améliorations permanentes</b> dans la page <b>Personnage</b>.</p>
+        <p>À la fin de chaque partie, tu gagnes des <b>pièces</b> selon les ennemis tués, la vague atteinte, les boss vaincus et le temps survécu, et des <b>points d'amélioration</b> selon la vague atteinte et les boss vaincus. Les pièces se dépensent dans la <b>boutique</b> : armes, chapeaux et tenues. Les points d'amélioration achètent les <b>améliorations permanentes</b> dans la page <b>Personnages</b>.</p>
       </section>
       <section>
         <h3><svg class="ico i-heart"><use href="#i-heart"/></svg> Bonus au sol</h3>
@@ -328,7 +338,7 @@
       </section>
       <section>
         <h3><svg class="ico i-gift"><use href="#i-gift"/></svg> Coffres et chapeaux</h3>
-        <p>Ramasse le <b>coffre</b> lâché par chaque boss. Tu l'ouvres ensuite depuis le <b>menu principal</b> : il contient à chaque fois un <b>chapeau</b> ou une <b>tenue</b> que tu n'as pas encore, et des <b>pièces</b>. Une partie des chapeaux s'achète dans la boutique ; les <b>chapeaux secrets</b> ne se trouvent que dans les coffres. Ils s'équipent depuis la page Personnage, et l'onglet Chapeaux de l'encyclopédie montre combien il t'en reste à découvrir.</p>
+        <p>Ramasse le <b>coffre</b> lâché par chaque boss. Tu l'ouvres ensuite depuis le <b>menu principal</b> : il contient à chaque fois un <b>chapeau</b> ou une <b>tenue</b> que tu n'as pas encore, et des <b>pièces</b>. Une partie des chapeaux s'achète dans la boutique ; les <b>chapeaux secrets</b> ne se trouvent que dans les coffres. Ils s'équipent depuis la page Personnages, et l'onglet Chapeaux de l'encyclopédie montre combien il t'en reste à découvrir.</p>
       </section>
     </div>
     <div id="help-story" class="lore hidden" data-help-panel="story"></div>
@@ -358,12 +368,18 @@
   <!-- Dialogue de début de partie -->
   <div id="dialogue" class="overlay dialogue hidden">
     <div class="dlg-stage">
-      <div id="dlg-left" class="portrait tatoune">
-        <canvas id="dlg-tatoune" class="p-char-canvas"></canvas>
+      <div class="dlg-left-group">
+        <div id="dlg-loanne-p" class="portrait loanne-p">
+          <canvas id="dlg-loanne" class="p-char-canvas"></canvas>
+        </div>
+        <div id="dlg-left" class="portrait tatoune">
+          <canvas id="dlg-tatoune" class="p-char-canvas"></canvas>
+        </div>
       </div>
       <div id="dlg-right" class="portrait mechant">
         <div class="p-body"></div><div class="p-head"><i class="p-hair"></i><i class="p-eyes"></i></div><canvas id="dlg-hat" class="p-hat-canvas"></canvas>
         <canvas id="dlg-family" class="p-char-canvas"></canvas>
+        <canvas id="dlg-valentin" class="p-char-canvas"></canvas>
       </div>
     </div>
     <div class="dlg-box">
@@ -475,7 +491,7 @@
     </div>
   </div>
 
-  <!-- Fenêtre : choix du chapeau (page Personnage) -->
+  <!-- Fenêtre : choix du chapeau (page Personnages) -->
   <!-- Essai d'un réticule (boutique) -->
   <div id="ret-test-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ret-test-title">
     <div class="modal-box ret-test-box">
@@ -485,6 +501,38 @@
       </header>
       <canvas id="ret-test-canvas" class="ret-test-canvas"></canvas>
       <p class="modal-note">Vise et clique pour tirer : le réticule s'écarte à chaque tir et passe au <b>rouge</b> quand tu touches une cible.</p>
+    </div>
+  </div>
+
+  <!-- Fenêtre : équipement de Tatoune ou de Loanne (page Personnages) -->
+  <div id="equip-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="equip-modal-title">
+    <div class="modal-box char-equip">
+      <header class="modal-head">
+        <h3 id="equip-modal-title"></h3>
+        <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
+      </header>
+      <div class="equip-body">
+        <div class="char-stage equip-stage">
+          <span class="cs-grid"></span>
+          <span class="cs-pad"></span>
+          <canvas id="equip-canvas" class="char-canvas"></canvas>
+          <span class="cs-beam"></span>
+        </div>
+            <div class="equip-grid">
+              <button id="char-hat-btn" class="equip-tile" title="Changer de chapeau">
+                <span class="eq-icon"><canvas id="char-hat-icon"></canvas></span>
+                <small>Chapeau</small><b id="char-hat-name">aucun</b>
+              </button>
+              <button id="char-outfit-btn" class="equip-tile" title="Changer de tenue">
+                <span class="eq-icon"><canvas id="char-outfit-icon"></canvas></span>
+                <small>Tenue</small><b id="char-outfit-name">T-shirt cyan</b>
+              </button>
+              <button id="char-glasses-btn" class="equip-tile" title="Changer de lunettes">
+                <span class="eq-icon"><canvas id="char-glasses-icon"></canvas></span>
+                <small>Lunettes</small><b id="char-glasses-name">Aucunes</b>
+              </button>
+            </div>
+      </div>
     </div>
   </div>
 
@@ -523,6 +571,7 @@
   <script src="js/enemies.js"></script>
   <script src="js/upgrades.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/companion.js"></script>
   <script src="js/cats.js"></script>
   <script src="js/lair.js"></script>
   <script src="js/computer.js"></script>

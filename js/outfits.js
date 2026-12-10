@@ -3,7 +3,7 @@
 /* =====================================================================
  *  Tenues de Tatoune : changent le dessin du corps
  *  Achetées dans la boutique ou trouvées dans les coffres de boss,
- *  équipées depuis la page Personnage, visibles en jeu.
+ *  équipées depuis la page Personnages, visibles en jeu.
  *
  *  color : couleur de fond du corps · feet : couleur des pieds (facultatif)
  *  fill(b) : remplissage spécial (dégradé), à la place de color (facultatif)
@@ -38,7 +38,7 @@ function ofStar(x, y, s, fill) {
 
 const OUTFITS = [
   {
-    id: 'basic', name: 'T-shirt cyan', price: 0, color: '#4dd0e1',
+    id: 'basic', name: 'T-shirt cyan', price: 150, color: '#4dd0e1',
     desc: 'Le t-shirt préféré de Tatoune. Simple, confortable, prêt pour l\'aventure.',
   },
   {
@@ -325,8 +325,8 @@ const OUTFITS = [
 
 /* Les tenues vendues en boutique. Les autres sont « secrètes » : uniquement dans les coffres de boss.
    La tenue de base est offerte et ne se vend pas. */
-const SHOP_OUTFIT_IDS = ['pyjama', 'stripes', 'hoodie', 'football', 'camo', 'overalls', 'hawaii', 'karate', 'tuxedo', 'cyber', 'mecha', 'holo'];
-const DEFAULT_OUTFIT = 'basic';
+const SHOP_OUTFIT_IDS = ['pyjama', 'stripes', 'hoodie', 'football', 'camo', 'overalls', 'hawaii', 'karate', 'basic', 'cyber', 'mecha', 'holo'];
+const DEFAULT_OUTFIT = 'tuxedo'; // tenue de départ de Tatoune et de Loanne (la seule débloquée au début)
 for (const o of OUTFITS) o.shop = SHOP_OUTFIT_IDS.includes(o.id);
 
 const outfitById = id => OUTFITS.find(o => o.id === id) || null;

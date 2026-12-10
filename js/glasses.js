@@ -2,7 +2,7 @@
 
 /* =====================================================================
  *  Lunettes de Tatoune
- *  Achetées dans la boutique, équipées depuis la page Personnage, visibles en jeu.
+ *  Achetées dans la boutique, équipées depuis la page Personnages, visibles en jeu.
  *
  *  draw(u, white) dessine les lunettes dans le repère de la tête (le même que les chapeaux) :
  *  origine = centre de la tête, u = demi-hauteur de la tête, y négatif = vers le haut.
@@ -310,11 +310,12 @@ const GLASSES = [
     },
   },
 ];
-GLASSES.sort((a, b) => a.price - b.price); // boutique et page Personnage : du moins cher au plus cher
+GLASSES.sort((a, b) => a.price - b.price); // boutique et page Personnages : du moins cher au plus cher
 
 const glassesById = id => GLASSES.find(g => g.id === id) || null;
-const isGlassesOwned = g => SAVE.glasses.includes(g.id);
-const equippedGlasses = () => (SAVE.glass && SAVE.glasses.includes(SAVE.glass) ? glassesById(SAVE.glass) : null);
+const DEFAULT_GLASSES = 'sun'; // lunettes de soleil : débloquées dès le départ
+const isGlassesOwned = g => g.id === DEFAULT_GLASSES || SAVE.glasses.includes(g.id);
+const equippedGlasses = () => { const g = SAVE.glass && glassesById(SAVE.glass); return g && isGlassesOwned(g) ? g : null; };
 
 /* ---------- Accessoires des clones (jamais vendus) ---------- */
 const ENEMY_GLASSES = {
@@ -377,9 +378,60 @@ const ENEMY_GLASSES = {
     },
   },
 };
-// Ce que porte chaque clone (hat : id de chapeau, glasses : objet lunettes)
+/* Armure d'acier de Jéjé Blindé (tenue réservée au clone, pas en boutique).
+ * Aplats seulement (pas de dégradé sur le corps des ennemis) : plaques, jointures, rivets. */
+const STEEL_ARMOR = {
+  id: 'steelarmor', name: "Armure d'acier", color: '#8d99a6', feet: '#4a535d',
+  draw(b) {
+    const { x, t, h, w, r } = b;
+    // Plastron (plaque claire au centre) et ceinture sombre
+    ofRect(x - w * 0.62, t + h * 0.18, w * 1.24, h * 0.42, '#b3bdc7');
+    ofRect(x - w, t + h * 0.66, w * 2, h * 0.14, '#5c6670');
+    // Épaulières
+    for (const sx of [-1, 1]) ofPoly([[x + sx * w, t], [x + sx * w * 0.5, t], [x + sx * w * 0.62, t + h * 0.2], [x + sx * w, t + h * 0.24]], '#6f7a85');
+    // Jointures entre les plaques
+    ofLine([[x - w * 0.62, t + h * 0.18], [x + w * 0.62, t + h * 0.18]], '#3a424b', r * 0.035);
+    ofLine([[x - w * 0.62, t + h * 0.6], [x + w * 0.62, t + h * 0.6]], '#3a424b', r * 0.035);
+    ofLine([[x, t + h * 0.18], [x, t + h * 0.6]], '#3a424b', r * 0.03);
+    ofLine([[x - w, t + h * 0.66], [x + w, t + h * 0.66]], '#3a424b', r * 0.035);
+    // Rivets
+    for (const [dx, dy] of [[-0.48, 0.26], [0.48, 0.26], [-0.48, 0.52], [0.48, 0.52], [-0.75, 0.73], [0.75, 0.73], [0, 0.73]]) {
+      ofDot(x + dx * w, t + dy * h, r * 0.04, '#3a424b');
+    }
+    // Reflet métallique (bande claire en aplat)
+    ofRect(x - w * 0.5, t + h * 0.22, w * 0.12, h * 0.34, '#dde3e9');
+  },
+};
+
+/* Costume noir chic de Mecha Thérèse (tenue réservée au clone) : veste à revers, chemise blanche,
+ * boutons dorés et pochette rose. Aplats seulement. */
+const CHIC_SUIT = {
+  id: 'chicsuit', name: 'Costume noir chic', color: '#17171c', feet: '#0b0b0e',
+  draw(b) {
+    const { x, t, h, w, r } = b;
+    // Chemise blanche en V
+    ofPoly([[x - w * 0.42, t], [x + w * 0.42, t], [x, t + h * 0.5]], '#f4f4f6');
+    // Revers de la veste (satin un peu plus clair)
+    ofPoly([[x - w * 0.42, t], [x - w * 0.62, t], [x - w * 0.1, t + h * 0.58], [x, t + h * 0.5]], '#2c2c35');
+    ofPoly([[x + w * 0.42, t], [x + w * 0.62, t], [x + w * 0.1, t + h * 0.58], [x, t + h * 0.5]], '#2c2c35');
+    // Nœud noir sous le col
+    ofPoly([[x - w * 0.16, t + h * 0.04], [x, t + h * 0.1], [x - w * 0.16, t + h * 0.16]], '#0b0b0e');
+    ofPoly([[x + w * 0.16, t + h * 0.04], [x, t + h * 0.1], [x + w * 0.16, t + h * 0.16]], '#0b0b0e');
+    ofDot(x, t + h * 0.1, r * 0.04, '#0b0b0e');
+    // Boutons dorés
+    for (const dy of [0.62, 0.76]) ofDot(x, t + h * dy, r * 0.045, '#e8c15a');
+    // Pochette rose
+    ofPoly([[x - w * 0.82, t + h * 0.3], [x - w * 0.5, t + h * 0.3], [x - w * 0.58, t + h * 0.2], [x - w * 0.7, t + h * 0.25], [x - w * 0.78, t + h * 0.19]], '#ff5fa2');
+    ofLine([[x - w * 0.86, t + h * 0.3], [x - w * 0.46, t + h * 0.3]], '#2c2c35', r * 0.03);
+  },
+};
+
+// Ce que porte chaque clone (hat : id de chapeau, glasses : objet lunettes, outfit : tenue)
 const ENEMY_GEAR = {
+  therese: { outfit: CHIC_SUIT },                                // Mecha Thérèse : costume noir chic
+  jeje: { outfit: STEEL_ARMOR },                                 // Jéjé Blindé : armure d'acier
   walker: { hat: 'cyberhelm' },                                  // Loanne : casque cyber
+  minival: { hat: 'tophat', glasses: glassesById('valentin') },  // Mini Valentin : comme le grand
   runner: { glasses: ENEMY_GLASSES.capucyber },                  // Capucine : lunettes roses cyber
   shooter: { glasses: ENEMY_GLASSES.monocle },                   // Adélaïde : monocle cyber
   valentin: { hat: 'tophat', glasses: glassesById('valentin') }, // Valentin : haut-de-forme et ses lunettes
@@ -404,7 +456,7 @@ function drawGlasses(g, u, flash) {
   ctx.restore();
 }
 
-/* Petite icône des lunettes seules dans un canvas (boutique, page Personnage, fenêtre de choix) */
+/* Petite icône des lunettes seules dans un canvas (boutique, page Personnages, fenêtre de choix) */
 function drawGlassesIcon(canvas, g, size) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = size * dpr; canvas.height = size * dpr;

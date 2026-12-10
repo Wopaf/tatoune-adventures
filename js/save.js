@@ -13,7 +13,7 @@ const VICTORY_BONUS = 250;      // pièces bonus en battant le boss final
 function defaultSave() {
   return {
     coins: 0,
-    gems: 0,              // points d'amélioration (ex-« gemmes ») : achètent les améliorations (page Personnage)
+    gems: 0,              // points d'amélioration (ex-« gemmes ») : achètent les améliorations (page Personnages)
     finalWave: FINAL_WAVE_START, // manche du boss final (recule d'une manche à chaque victoire)
     weapons: [],          // ids des armes achetées
     passives: {},         // id -> niveau
@@ -25,13 +25,15 @@ function defaultSave() {
     reticles: [],         // ids des réticules achetés (la « Croix » de base est toujours là, voir reticles.js)
     reticle: null,        // id du réticule équipé (null = Croix)
     glasses: [],          // ids des lunettes achetées
-    glass: null,          // id des lunettes portées (null = aucunes)
+    glass: 'sun',         // id des lunettes portées (null = aucunes) ; lunettes de soleil au départ
+    loanne: { hat: 'cyberhelm', outfit: null, glass: 'sun' }, // équipement de Loanne (outfit null = Smoking)
+    starterKit: true,     // Smoking + lunettes de soleil appliqués par défaut
     boxes: 0,            // coffres de boss pas encore ouverts
     newItems: { weapons: [], hats: [], outfits: [], riddle: [] }, // débloqués mais pas encore vus dans l'encyclopédie
     achievements: { done: [], claimed: [] }, // succès terminés / récompenses récupérées
     converterOff: false, // convertisseur désactivé : le jeu est terminé
     lairVisits: 0, // visites du repère de Valentin (le dialogue change à chaque fois)
-    clues: 0, // indices de l'énigme récupérés dans le repère de Valentin (0 à 5)
+    clues: 0, // indices de l'énigme récupérés dans le repère de Valentin (0 à 4)
     scores: [],           // meilleurs scores personnels (voir leaderboard.js)
     name: '',             // pseudo du compte (affiché dans le classement mondial)
     account: '',          // clé du compte (pseudo normalisé) ; vide = pas encore de compte
@@ -76,7 +78,13 @@ function normalizeSave(raw) {
     reticles: Array.isArray(raw.reticles) ? raw.reticles : [],
     reticle: typeof raw.reticle === 'string' ? raw.reticle : null,
     glasses: Array.isArray(raw.glasses) ? raw.glasses : [],
-    glass: typeof raw.glass === 'string' ? raw.glass : null,
+    glass: typeof raw.glass === 'string' ? raw.glass : (raw.starterKit ? null : 'sun'),
+    loanne: {
+      hat: raw.loanne && 'hat' in raw.loanne ? (typeof raw.loanne.hat === 'string' ? raw.loanne.hat : null) : 'cyberhelm',
+      outfit: raw.loanne && typeof raw.loanne.outfit === 'string' ? raw.loanne.outfit : null,
+      glass: raw.loanne && typeof raw.loanne.glass === 'string' ? raw.loanne.glass : (raw.starterKit ? null : 'sun'),
+    },
+    starterKit: true, // une seule fois : une ancienne sauvegarde reçoit le Smoking et les lunettes de soleil
     boxes: Math.max(0, Math.floor(Number(raw.boxes) || 0)),
     newItems: {
       weapons: Array.isArray(raw.newItems?.weapons) ? renameWeapons(raw.newItems.weapons) : [],
@@ -90,7 +98,7 @@ function normalizeSave(raw) {
     account: typeof raw.account === 'string' ? raw.account : '',
     stats: { ...def.stats, ...(raw.stats || {}), weaponRuns: renameWeaponRuns((raw.stats || {}).weaponRuns),
       killsByType: (raw.stats && typeof raw.stats.killsByType === 'object' && raw.stats.killsByType) || {} },
-    clues: Math.max(0, Math.min(5, Number(raw.clues) || 0)),
+    clues: Math.max(0, Math.min(4, Number(raw.clues) || 0)),
     lairVisits: Math.max(0, Number(raw.lairVisits) || 0),
     converterOff: !!raw.converterOff,
     snakeBest: Math.max(0, Number(raw.snakeBest) || 0), // record du Snake (ordinateur de Valentin)
@@ -174,7 +182,7 @@ function buyWeapon(w) {
   return true;
 }
 
-/* ---------- Améliorations permanentes (prix en gemmes, page Personnage) ---------- */
+/* ---------- Améliorations permanentes (prix en gemmes, page Personnages) ---------- */
 const PASSIVES = [
   { id: 'vitality', icon: 'heart', name: 'Vitalité', max: 5, cost: [3, 5, 8, 12, 18],
     per: '+10 PV max', total: l => `+${10 * l} PV max`,
@@ -182,6 +190,9 @@ const PASSIVES = [
   { id: 'power', icon: 'biceps-flexed', name: 'Puissance', max: 5, cost: [4, 7, 11, 16, 24],
     per: '+5% de dégâts', total: l => `+${5 * l}% de dégâts`,
     apply(S, l) { S.dmg *= 1 + 0.05 * l; } },
+  { id: 'precision', icon: 'crosshair', name: 'Œil de lynx', max: 5, cost: [4, 7, 11, 16, 24],
+    per: '+2% de chance de coup critique', total: l => `+${2 * l}% de chance de critique`,
+    apply(S, l) { S.crit += 0.02 * l; } },
   { id: 'haste', icon: 'cog', name: 'Gâchette rodée', max: 5, cost: [4, 7, 11, 16, 24],
     per: '+4% de cadence de tir', total: l => `+${4 * l}% de cadence`,
     apply(S, l) { S.rate *= 1 + 0.04 * l; } },
@@ -265,7 +276,7 @@ function recordRun(g, coins, gems, level, weaponId) {
   s.weaponRuns[weaponId] = (s.weaponRuns[weaponId] || 0) + 1;
   s.killsByType = s.killsByType || {};
   for (const [k, n] of Object.entries(g.typeKills || {})) s.killsByType[k] = (s.killsByType[k] || 0) + n;
-  SAVE.boxes += g.boxes || 0; // coffres ramassés sur les boss, à ouvrir dans la page Personnage
+  SAVE.boxes += g.boxes || 0; // coffres ramassés sur les boss, à ouvrir dans la page Personnages
   // Victoire : le boss final arrivera une manche plus tard la prochaine fois
   if (g.won) {
     s.wins++;

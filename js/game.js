@@ -155,7 +155,7 @@ function onKey(code) {
   } else if (state === 'menu') {
     if (code === 'Escape') closeModals(); // fenêtre d'ouverture de coffre
   } else if (['codex', 'weaponselect', 'shop', 'character', 'help', 'achievements'].includes(state)) {
-    if (code === 'Escape' && !closeModals()) openScreen('menu');
+    if (code === 'Escape' && !closeTopModal()) openScreen('menu');
     else if (state === 'weaponselect' && (code === 'ArrowLeft' || code === 'ArrowRight')) scrollWeapons(code === 'ArrowLeft' ? -1 : 1);
   } else if (state === 'paused') {
     if (code === 'Escape' || code === 'KeyP') setPause(false);
@@ -369,6 +369,7 @@ function startGame(w) {
   };
   refreshUpgList();
   catReset();
+  allyReset();
   $('gadget-icon').innerHTML = ico(gadget.icon);
   ui.gadgetGem.title = `${gadget.name} (Espace)`;
   ui.gadgetGem.style.setProperty('--gc', gadget.color);
@@ -504,9 +505,15 @@ function levelGaugeHtml(cur, max) {
   return `<div class="lvlgauge"><div class="lv-pips">${pips}</div><span class="lv-tag${cur + 1 === max ? ' max' : ''}">${tag}</span></div>`;
 }
 
+const LEVELUP_LOCK = 500; // ms : délai de sécurité avant de pouvoir choisir un atout (évite les clics par erreur)
+let levelUpLockUntil = 0;
 function renderChoices(list) {
   currentChoices = list;
   ui.choices.innerHTML = '';
+  // Délai de sécurité : les cartes ne réagissent qu'après LEVELUP_LOCK
+  levelUpLockUntil = performance.now() + LEVELUP_LOCK;
+  ui.choices.classList.add('locked');
+  setTimeout(() => ui.choices.classList.remove('locked'), LEVELUP_LOCK);
   list.forEach((u, i) => {
     const T = upgradeType(u);
     const cur = lvl(u.id);
@@ -530,6 +537,7 @@ function renderChoices(list) {
 
 function chooseUpgrade(u) {
   if (state !== 'levelup') return;
+  if (performance.now() < levelUpLockUntil) return; // délai de sécurité pas encore écoulé
   G.upgrades[u.id] = (G.upgrades[u.id] || 0) + 1;
   u.apply();
   G.pendingLevels--;
@@ -642,6 +650,7 @@ function useGadget() {
   if (player.gadgetCd > 0 || player.dashT > 0) return;
   player.gadgetMax = gadget.cd * S.gadgetCd;
   player.gadgetCd = player.gadgetMax;
+  allyGadgetLine(gadget); // Loanne annonce le gadget dans une bulle
   const c = gadget.color, pw = S.gadgetPower; // Surcharge de gadget : effets plus longs / plus forts
   G.gadgetDur = gadget.dur * pw;
   switch (gadget.id) {
@@ -883,7 +892,7 @@ function fire(isLast) {
  * l'ennemi le plus proche dans un cône devant l'arme, puis saute vers les ennemis voisins
  * (Ricochet et Perforation ajoutent des sauts, chaque saut fait 15 % de dégâts en moins). */
 const ARC_CONE = 0.6; // demi-angle du cône de visée (radians)
-function fireArc(dirs, gx, gy, dmg, expl, bigBoom) {
+function fireArc(dirs, gx, gy, dmg, expl, bigBoom, ally = false) {
   const range = weapon.range * S.range;
   const jumps = weapon.jumps + S.bounce + S.pierce;
   const firstHits = new Set(); // deux directions ne visent pas le même premier ennemi
@@ -910,7 +919,7 @@ function fireArc(dirs, gx, gy, dmg, expl, bigBoom) {
     for (let j = 0; j <= jumps && cur; j++) {
       hit.add(cur);
       G.bolts.push({ x1: x, y1: y, x2: cur.x, y2: cur.y, t: 0.14, dur: 0.14, color: weapon.color, w: j ? 3 : 4 });
-      if (j === 0) { playSfx('hit'); G.reticleHit = 1; } // l'arc touche : réticule rouge un instant
+      if (j === 0) { playSfx('hit'); if (!ally) G.reticleHit = 1; } // l'arc de Tatoune touche : réticule rouge un instant
       const cx = cur.x, cy = cur.y;
       dealDamage(cur, k, { proc: true, electric: true, knock: weapon.knock, kx: cx - x, ky: cy - y, critBonus: weapon.crit, color: weapon.color });
       if (expl) explode(cx, cy, expl.r, k * expl.mult, { burn: S.combustion && S.burn > 0 });
@@ -1003,7 +1012,7 @@ function startWave() {
   }
   // Horde : un cercle d'ennemis qui se referme
   if (G.wave >= 3) {
-    const key = pick(['walker', 'runner']);
+    const key = pick(['minival', 'runner']);
     const n = Math.min(HORDE_MAX, 4 + G.wave);
     const R = Math.hypot(WW, WH) / 2 + 40;
     for (let i = 0; i < n; i++) {
@@ -1075,8 +1084,8 @@ function updateFinalBoss(e, dt, nx, ny, d, dmgScale) {
   e.summonT -= dt;
   if (e.summonT <= 0) {
     e.summonT = T.summonEvery * fast;
-    const keys = ['walker', 'walker', 'runner', 'runner', 'shooter'];
-    if (e.overload) keys.push('walker', 'runner');
+    const keys = ['minival', 'minival', 'runner', 'runner', 'shooter'];
+    if (e.overload) keys.push('minival', 'runner');
     for (const k of keys) spawnEnemy(k, e.x + rand(-70, 70), e.y + rand(-70, 70));
   }
 
@@ -1845,6 +1854,7 @@ function update(dt) {
   updateWaves(dt);
   updatePlayer(dt);
   if (state !== 'playing') return;
+  updateAlly(dt);
 
   grid.clear();
   for (const e of G.enemies) if (!e.dead) grid.insert(e);
@@ -1933,9 +1943,8 @@ function drawGrid(cx, cy) {
   ctx.stroke();
 }
 
-function hpColor(ratio) {
-  if (ratio > 0.6) return '#66bb6a';
-  if (ratio > 0.3) return '#ffca28';
+// Barre de PV au-dessus des ennemis et des boss : toujours rouge, quel que soit le niveau de vie
+function hpColor() {
   return '#ef5350';
 }
 
@@ -1944,7 +1953,8 @@ function hpColor(ratio) {
 // de secours tant que l'image n'est pas chargée.
 const LOOKS = {
   player:   { skin: '#ffe0bd', hair: '#4e342e', head: 'assets/Tatoune.PNG', back: 'assets/TatouneDos.png' }, // back : dos de la tête (visée vers le haut)
-  walker:   { skin: '#ffd7b5', hair: '#6d4c41', head: 'assets/loanne.PNG' },   // Loanne
+  walker:   { skin: '#ffd7b5', hair: '#6d4c41', head: 'assets/loanne.PNG' },   // Loanne (équipière)
+  minival:  { skin: '#e8d5c4', hair: '#1a1a1a', head: 'assets/Valentin.PNG', hands: '#1b1b1b' }, // Mini Valentin
   runner:   { skin: '#ffe0bd', hair: '#e65100', head: 'assets/Capucine.PNG' }, // Capucine
   shooter:  { skin: '#f1c27d', hair: '#212121', head: 'assets/Adelaide.PNG' }, // Adélaïde
   therese:  { skin: '#f5cba7', hair: '#e0e0e0', head: 'assets/Therese.PNG' },  // Thérèse
@@ -2203,6 +2213,7 @@ function drawEnemy(e) {
     walk: e.preview ? ANIM_T * walkRate(T.speed) + e.id : walkPhase(e) + e.id,
     hat: ENEMY_GEAR[e.key]?.hat ? hatById(ENEMY_GEAR[e.key].hat) : null,
     glasses: ENEMY_GEAR[e.key]?.glasses || null,
+    outfit: ENEMY_GEAR[e.key]?.outfit || null, feet: ENEMY_GEAR[e.key]?.outfit?.feet,
   });
   hatLineOverride = 0;
 
@@ -2234,7 +2245,7 @@ function drawEnemy(e) {
 
   // Barre de vie au-dessus de la tête (cachée tant que l'ennemi a tous ses PV)
   if (e.hp >= e.maxHp) return;
-  const w = Math.max(24, e.r * 2), h = T.boss ? 6 : 4;
+  const w = Math.max(20, e.r * 1.5), h = T.boss ? 8 : 6; // plus haute et plus courte qu'avant (2 × rayon, 4 px)
   // Valentin : barre plus haute pour passer au-dessus de son haut-de-forme
   const bx = e.x - w / 2, by = e.y - e.r * 1.45 - 6 - (T.final ? e.r * 0.6 : T.boss ? e.r * 0.25 : 0);
   const ratio = Math.max(0, e.hp / e.maxHp);
@@ -2248,7 +2259,7 @@ function drawEnemy(e) {
  * Aperçu animé d'un ennemi, tel qu'il apparaît en jeu (utilisé par l'encyclopédie).
  * c2d : contexte 2D cible · w, h : taille du dessin · t : temps (s) pour l'animation
  */
-function drawEnemyPreview(c2d, key, w, h, t) {
+function drawEnemyPreview(c2d, key, w, h, t, look = null) { // look : point regardé (sinon il regarde autour de lui)
   const T = ENEMY_TYPES[key];
   const savedCtx = ctx, savedT = ANIM_T;
   ctx = c2d;
@@ -2265,7 +2276,7 @@ function drawEnemyPreview(c2d, key, w, h, t) {
       flash: 0, burnT: 0, slowT: 0, chargeState: null, cdx: 1, cdy: 0,
       id: key.length * 13, preview: true, // aperçu : rythme de marche d'après la vitesse de base
       previewScale: scale,                // le contour garde la même épaisseur à l'écran pour tous les ennemis
-      lookAt: { x: Math.cos(t * 0.9) * 100, y: 40 + Math.sin(t * 0.6) * 60 }, // regarde autour de lui
+      lookAt: look || { x: Math.cos(t * 0.9) * 100, y: 40 + Math.sin(t * 0.6) * 60 }, // regarde autour de lui
     };
     drawEnemy(e);
     c2d.restore();
@@ -2276,10 +2287,11 @@ function drawEnemyPreview(c2d, key, w, h, t) {
 }
 
 /*
- * Tatoune qui marche sur place, dessiné comme en jeu (page Personnage).
+ * Tatoune qui marche sur place, dessiné comme en jeu (page Personnages).
  * c2d : contexte 2D cible · w, h : taille du dessin · t : temps (s) pour l'animation
  */
-function drawPlayerPreview(c2d, w, h, t, hat = equippedHat(), outfit = equippedOutfit(), glasses = equippedGlasses()) {
+function drawPlayerPreview(c2d, w, h, t, hat = equippedHat(), outfit = equippedOutfit(), glasses = equippedGlasses(), who = 'tatoune') {
+  const isL = who === 'loanne';
   const savedCtx = ctx, savedT = ANIM_T;
   ctx = c2d;
   ANIM_T = t;
@@ -2292,7 +2304,7 @@ function drawPlayerPreview(c2d, w, h, t, hat = equippedHat(), outfit = equippedO
     c2d.translate(w / 2, h / 2 + r * scale * 0.54);
     c2d.scale(scale, scale);
     drawCharacter(0, 0, r, {
-      body: '#4dd0e1', look: LOOKS.player, hat, outfit, glasses, feet: outfit.feet,
+      body: isL ? ALLY_BODY : '#4dd0e1', look: isL ? LOOKS.walker : LOOKS.player, hat, outfit, glasses, feet: outfit?.feet,
       lineW: 2.5 / scale * 1.6, // contour aussi fin qu'en jeu malgré l'agrandissement
       phase: 0, moving: true, headShadow: true,
     });
@@ -2341,46 +2353,8 @@ function drawPlayer() {
     const k = 1 - player.reloadT / player.reloadDur;
     ctx.fillStyle = 'rgba(0,0,0,0.75)';
     ctx.fillRect(x - 1, top - 1, w + 2, h + 2);
-    ctx.fillStyle = '#ffca28';
+    ctx.fillStyle = weapon.color; // couleur de l'arme
     ctx.fillRect(x, top, w * k, h);
-  }
-
-  drawAmmo(player.y + r * 1.2 + 6);
-}
-
-/* Chargeur représenté par des balles sous le personnage */
-function drawAmmo(top) {
-  const mag = magSize();
-  const reloading = player.reloadT > 0;
-  // Plus le chargeur est grand, plus les balles sont petites et nombreuses par ligne
-  const perRow = mag <= 15 ? mag : mag <= 40 ? 20 : 30;
-  const bw = mag <= 15 ? 4 : mag <= 40 ? 3 : 2.2;   // largeur d'une balle
-  const bh = bw * 2.4;                              // hauteur d'une balle
-  const gap = bw * 0.6;
-  const rows = Math.ceil(mag / perRow);
-  const low = player.ammo <= Math.max(1, Math.floor(mag * 0.25));
-  const full = reloading ? 'rgba(255,202,40,0.35)' : low ? '#ef5350' : '#ffca28';
-
-  for (let i = 0; i < mag; i++) {
-    const row = Math.floor(i / perRow);
-    const inRow = row === rows - 1 ? mag - row * perRow : perRow;
-    const col = i % perRow;
-    const rowW = inRow * bw + (inRow - 1) * gap;
-    const x = player.x - rowW / 2 + col * (bw + gap);
-    const y = top + row * (bh + 3);
-    const loaded = !reloading && i < player.ammo;
-    // Douille
-    ctx.fillStyle = loaded ? full : 'rgba(0,0,0,0.45)';
-    ctx.fillRect(x, y + bw * 0.6, bw, bh - bw * 0.6);
-    // Pointe
-    ctx.beginPath();
-    ctx.ellipse(x + bw / 2, y + bw * 0.6, bw / 2, bw * 0.6, 0, Math.PI, 0);
-    ctx.fill();
-    if (!loaded) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 0.5, y + bw * 0.6, bw - 1, bh - bw * 0.6 - 0.5);
-    }
   }
 }
 
@@ -2463,7 +2437,7 @@ function render() {
   // Orbes d'XP
   for (const o of G.orbs) {
     if (!onScreen(o.x, o.y, 10)) continue;
-    const r = o.v >= 10 ? 6 : o.v >= 5 ? 5 : 3.5;
+    const r = o.v >= 10 ? 9.5 : o.v >= 5 ? 8 : 6.5; // orbes plus grosses
     // Rose vif pour toute l'XP (la taille indique la valeur), halo + reflet clair
     ctx.fillStyle = 'rgba(255,46,136,0.24)';
     circle(o.x, o.y, r * 2); ctx.fill();
@@ -2545,7 +2519,9 @@ function render() {
     circle(b.x, b.y, b.r * 0.6); ctx.fill();
   }
 
+  drawAlly();
   drawPlayer();
+  drawAllyOverlay(); // bulle de Loanne par-dessus les personnages
   if (G.plasmaT > 0) { // Bouclier plasma
     ctx.save();
     const R = player.r * CHAR_SCALE * 2.6 + Math.sin(G.time * 8) * 3;
@@ -2707,8 +2683,8 @@ function drawReticle() {
   const kick = G.reticleKick || 0;
   const spread = weapon.spread * S.spreadMult;
   // Taille contenue : la dispersion de l'arme n'écarte le réticule que de quelques pixels
-  const gap = 7 + Math.min(5, spread * 12) + kick * 5 + (locked ? Math.min(8, (G.aimTarget.r || 12) * VIEW_SCALE * 0.3) : 0);
-  const arm = 9;
+  const gap = 5 + Math.min(4, spread * 10) + kick * 4 + (locked ? Math.min(6, (G.aimTarget.r || 12) * VIEW_SCALE * 0.25) : 0);
+  const arm = 6; // réticule plus petit
   const reloading = player.reloadT > 0;
   const hit = G.reticleHit || 0;
   const color = hit > 0 ? '#ff1744' : '#ffffff'; // blanc ; rouge juste après avoir touché un ennemi
@@ -2723,17 +2699,37 @@ function drawReticle() {
   equippedReticle().draw(ctx, { gap, arm, color, t: G.time });
   ctx.globalAlpha = 1;
 
-  // Rechargement : anneau jaune qui se remplit (depuis le haut, sens horaire)
+  if (locked) ctx.rotate(-(Math.PI / 4 + G.time * 1.5)); // l'anneau du chargeur ne tourne pas
+  drawAmmoRing(5 + Math.min(4, spread * 10) + arm + 8, reloading);
+  ctx.restore();
+}
+
+/* Chargeur : barre circulaire autour du réticule, divisée en autant de segments que de balles.
+ * Une balle tirée = un segment qui s'éteint (depuis le haut, sens horaire).
+ * Pendant le rechargement, l'anneau se remplit en bleu. R : rayon fixe (ne bouge pas avec le recul). */
+function drawAmmoRing(R, reloading) {
+  const mag = magSize();
+  const start = -Math.PI / 2;
+  // Fond de l'anneau
+  ctx.lineCap = 'butt';
+  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(5, 6, 13, .75)';
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.stroke();
   if (reloading) {
     const k = 1 - player.reloadT / player.reloadDur;
-    const R = gap + arm + 6;
-    if (locked) ctx.rotate(-(Math.PI / 4 + G.time * 1.5)); // l'anneau part toujours du haut
-    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(5, 6, 13, .8)';
-    ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.stroke();
-    ctx.lineWidth = 3; ctx.strokeStyle = '#4da3ff';
-    ctx.beginPath(); ctx.arc(0, 0, R, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
+    ctx.lineWidth = 3; ctx.strokeStyle = weapon.color; // couleur de l'arme
+    ctx.beginPath(); ctx.arc(0, 0, R, start, start + TAU * k); ctx.stroke();
+    return;
   }
-  ctx.restore();
+  const low = player.ammo <= Math.max(1, Math.floor(mag * 0.25));
+  ctx.globalAlpha = 0.55; // segments du chargeur discrets (opacité réduite)
+  const seg = TAU / mag;
+  const gapA = mag > 1 ? Math.min(0.16, seg * 0.3) : 0; // espace entre deux segments (plus fin si beaucoup de balles)
+  ctx.lineWidth = 3.5;
+  for (let i = 0; i < mag; i++) {
+    const a0 = start + i * seg + gapA / 2, a1 = start + (i + 1) * seg - gapA / 2;
+    ctx.strokeStyle = i < player.ammo ? (low ? '#ff5252' : '#ffffff') : 'rgba(255, 255, 255, .16)';
+    ctx.beginPath(); ctx.arc(0, 0, R, a0, a1); ctx.stroke();
+  }
 }
 
 let last = performance.now();

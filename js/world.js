@@ -126,11 +126,37 @@ function generateChunk(cx, cy) {
     else { o.hits = st.hits; o.cracks = st.cracks; }
   }
 
-  // Petits détails au sol (cailloux, touffes, fissures) : purement décoratifs
+  // Décor au sol : pistes de circuit imprimé (purement décoratives).
+  // Chaque piste part d'un point de la grille, avance par segments horizontaux / verticaux
+  // avec des coudes à 45°, et se termine par une pastille ou un via. Quelques puces aussi.
   const decor = [];
-  const nd = 6 + Math.floor(rng() * 6);
-  for (let i = 0; i < nd; i++) {
-    decor.push({ x: R(ox, ox + CHUNK), y: R(oy, oy + CHUNK), type: Math.floor(rng() * 3), s: R(0.7, 1.4), a: R(0, TAU) });
+  const G8 = 20; // pas de la grille du circuit
+  const snap = v => Math.round(v / G8) * G8;
+  const nt = 4 + Math.floor(rng() * 4);
+  const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  for (let i = 0; i < nt; i++) {
+    let x = snap(R(ox, ox + CHUNK)), y = snap(R(oy, oy + CHUNK));
+    let d = Math.floor(rng() * 4);
+    const pts = [[x, y]];
+    const segs = 2 + Math.floor(rng() * 3);
+    for (let k = 0; k < segs; k++) {
+      const len = G8 * (2 + Math.floor(rng() * 6));
+      x += DIRS[d][0] * len; y += DIRS[d][1] * len;
+      pts.push([x, y]);
+      if (k < segs - 1) { // coude à 45° puis nouvelle direction à 90°
+        const turn = rng() < 0.5 ? 1 : 3;
+        const nd = (d + turn) % 4;
+        const c = G8;
+        x += (DIRS[d][0] + DIRS[nd][0]) * c; y += (DIRS[d][1] + DIRS[nd][1]) * c;
+        pts.push([x, y]);
+        d = nd;
+      }
+    }
+    decor.push({ type: 'trace', pts, end: rng() < 0.5 ? 'pad' : 'via', pink: rng() < 0.25, w: rng() < 0.3 ? 4 : 2.5 });
+  }
+  if (rng() < 0.45) { // une puce électronique
+    const w = G8 * (2 + Math.floor(rng() * 2)), h = G8 * (1 + Math.floor(rng() * 2));
+    decor.push({ type: 'chip', x: snap(R(ox, ox + CHUNK - w)), y: snap(R(oy, oy + CHUNK - h)), w, h });
   }
 
   return { cx, cy, obstacles, decor };
@@ -230,24 +256,39 @@ function drawWorld(camX, camY) {
   const visible = [];
   for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) visible.push(getChunk(cx, cy));
 
-  // 1. Détails au sol
+  // 1. Circuit imprimé au sol (pistes, pastilles, vias, puces)
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const c of visible) {
     for (const d of c.decor) {
-      if (d.type === 0) {         // caillou
-        ctx.fillStyle = 'rgba(160,170,190,0.10)';
-        ctx.beginPath(); ctx.ellipse(d.x, d.y, 6 * d.s, 4 * d.s, d.a, 0, TAU); ctx.fill();
-      } else if (d.type === 1) {  // touffe d'herbe
-        ctx.strokeStyle = 'rgba(120,200,140,0.14)'; ctx.lineWidth = 2;
+      if (d.type === 'trace') {
+        const col = d.pink ? 'rgba(255,46,136,0.13)' : 'rgba(34,228,255,0.11)';
+        ctx.strokeStyle = col; ctx.lineWidth = d.w;
         ctx.beginPath();
-        for (let k = -1; k <= 1; k++) { ctx.moveTo(d.x + k * 4 * d.s, d.y); ctx.lineTo(d.x + k * 6 * d.s, d.y - 9 * d.s); }
+        ctx.moveTo(d.pts[0][0], d.pts[0][1]);
+        for (let k = 1; k < d.pts.length; k++) ctx.lineTo(d.pts[k][0], d.pts[k][1]);
         ctx.stroke();
-      } else {                    // fissure
-        ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.5;
-        const c1 = Math.cos(d.a) * 14 * d.s, s1 = Math.sin(d.a) * 14 * d.s;
-        ctx.beginPath(); ctx.moveTo(d.x - c1, d.y - s1); ctx.lineTo(d.x + s1 * 0.3, d.y - c1 * 0.3); ctx.lineTo(d.x + c1, d.y + s1); ctx.stroke();
+        // Départ : petite pastille ; arrivée : pastille pleine ou via (anneau)
+        const [sx, sy] = d.pts[0], [ex, ey] = d.pts[d.pts.length - 1];
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(sx, sy, d.w + 1.5, 0, TAU); ctx.fill();
+        if (d.end === 'pad') { ctx.beginPath(); ctx.arc(ex, ey, d.w + 3.5, 0, TAU); ctx.fill(); }
+        else { ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ex, ey, d.w + 3, 0, TAU); ctx.stroke(); }
+      } else if (d.type === 'chip') {
+        ctx.fillStyle = 'rgba(10,14,30,0.45)';
+        ctx.fillRect(d.x, d.y, d.w, d.h);
+        ctx.strokeStyle = 'rgba(34,228,255,0.14)'; ctx.lineWidth = 1.5;
+        ctx.strokeRect(d.x + 0.5, d.y + 0.5, d.w - 1, d.h - 1);
+        // Pattes de la puce
+        ctx.beginPath();
+        for (let px = d.x + 6; px < d.x + d.w - 3; px += 8) {
+          ctx.moveTo(px, d.y); ctx.lineTo(px, d.y - 6);
+          ctx.moveTo(px, d.y + d.h); ctx.lineTo(px, d.y + d.h + 6);
+        }
+        ctx.stroke();
       }
     }
   }
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
 
   // 2. Ravins (au ras du sol)
   for (const c of visible) for (const o of c.obstacles) if (o.kind === 'ravine') drawRavine(o);

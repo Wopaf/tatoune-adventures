@@ -22,7 +22,7 @@ function refreshCoins() {
 
 /* Lien cadeau : ouvrir le jeu avec ?cadeau=coffres donne 2 coffres, une seule fois par compte.
  * Appliqué une fois la synchro en ligne terminée, sinon la sauvegarde en ligne l'écraserait. */
-const GIFTS = { coffres: { boxes: 2, text: '2 coffres de boss offerts ! Ouvre-les dans la page Personnage.' } };
+const GIFTS = { coffres: { boxes: 2, text: '2 coffres de boss offerts ! Ouvre-les dans la page Personnages.' } };
 let syncDone = false;
 function applyGiftLink() {
   const params = new URLSearchParams(location.search);
@@ -334,7 +334,7 @@ function renderShopDetail(it) {
   } else if (shopTab === 'hats' || shopTab === 'outfits' || shopTab === 'glasses' || shopTab === 'reticles') {
     body = `
       <div class="sd-desc">${it.data.desc}</div>
-      <div class="sd-desc sd-note">S'équipe ici ou depuis la page Personnage.</div>`;
+      <div class="sd-desc sd-note">S'équipe ici ou depuis la page Personnages.</div>`;
   } else {
     const p = it.data, l = it.level;
     body = `
@@ -455,11 +455,29 @@ for (const t of document.querySelectorAll('[data-shoptab]')) {
   t.onclick = () => { shopTab = t.dataset.shoptab; renderShop(true); };
 }
 
-/* ---------- Personnage ---------- */
+/* ---------- Personnages (Tatoune ou Loanne) ---------- */
+let charWho = 'tatoune'; // personnage dont on édite le style
+const isLoanne = () => charWho === 'loanne';
+const curHat = () => (isLoanne() ? loanneHat() : equippedHat());
+const curOutfit = () => (isLoanne() ? loanneOutfit() : equippedOutfit());
+const curGlasses = () => (isLoanne() ? loanneGlasses() : equippedGlasses());
+function setCharWho(who) {
+  charWho = who;
+  $('equip-modal').classList.toggle('who-loanne', isLoanne());
+  renderHatButton(); renderOutfitButton(); renderGlassesButton();
+}
+// Bouton « Personnaliser » de chaque vitrine : ouvre la fenêtre d'équipement du personnage
+function openEquipModal(who) {
+  setCharWho(who);
+  $('equip-modal-title').innerHTML = `${ico('shirt')} Équipement de ${isLoanne() ? 'Loanne' : 'Tatoune'}`;
+  $('equip-modal').querySelector('.modal-box').style.setProperty('--eqc', isLoanne() ? ALLY_BODY : 'var(--cyan)');
+  showModal('equip-modal');
+}
+for (const b of document.querySelectorAll('.char-custom')) b.onclick = () => { playSfx('click'); openEquipModal(b.dataset.who); };
 
-// Chapeau équipé (bouton de la page Personnage)
+// Chapeau équipé (bouton de la page Personnages)
 function renderHatButton() {
-  const cur = equippedHat();
+  const cur = curHat();
   $('char-hat-name').textContent = cur ? cur.name : 'Aucun';
   const c = $('char-hat-icon');
   if (cur) drawHatIcon(c, cur, 40);
@@ -467,14 +485,17 @@ function renderHatButton() {
   $('char-hat-btn').classList.toggle('empty', !cur);
 }
 
-// Tenue portée (bouton de la page Personnage)
+// Tenue portée (bouton de la page Personnages)
 function renderOutfitButton() {
-  const cur = equippedOutfit();
-  $('char-outfit-name').textContent = cur.name;
-  drawOutfitIcon($('char-outfit-icon'), cur, 40);
+  const cur = curOutfit();
+  $('char-outfit-name').textContent = cur ? cur.name : '';
+  const c = $('char-outfit-icon');
+  if (cur) drawOutfitIcon(c, cur, 40);
+  else { c.width = c.height = 0; }
+  $('char-outfit-btn').classList.toggle('empty', !cur);
 }
 
-// Gadget équipé (bouton de la page Personnage)
+// Gadget équipé (bouton de la page Personnages)
 const gadgetIcon = g => ico(g.icon, 'gadget-ico').replace('<svg ', `<svg style="color:${g.color}" `);
 function renderGadgetButton() {
   const g = equippedGadget();
@@ -484,9 +505,9 @@ function renderGadgetButton() {
   $('char-gadget-btn').style.setProperty('--eq', g.color); // la tuile prend la couleur du gadget
 }
 
-// Lunettes portées (bouton de la page Personnage)
+// Lunettes portées (bouton de la page Personnages)
 function renderGlassesButton() {
-  const cur = equippedGlasses();
+  const cur = curGlasses();
   $('char-glasses-name').textContent = cur ? cur.name : 'Aucunes';
   const c = $('char-glasses-icon');
   if (cur) drawGlassesIcon(c, cur, 42);
@@ -494,7 +515,7 @@ function renderGlassesButton() {
   $('char-glasses-btn').classList.toggle('empty', !cur);
 }
 
-// Réticule équipé (bouton de la page Personnage)
+// Réticule équipé (bouton de la page Personnages)
 function renderReticleButton() {
   const r = equippedReticle();
   $('char-reticle-name').textContent = r.name;
@@ -505,16 +526,16 @@ function renderReticleButton() {
  * (+ « aucun » pour les chapeaux ; la tenue de base fait office de « aucune ») */
 const PICKERS = {
   hat: {
-    title: `${ico('top-hat')} Choisis ton chapeau`, all: () => HATS, owned: isHatOwned,
-    current: () => equippedHat(), none: 'Aucun', draw: drawHatIcon,
-    equip: h => equipHat(h ? h.id : null), refresh: () => renderHatButton(),
+    title: `${ico('top-hat')} Choisis ton chapeau`, all: () => HATS, owned: h => isHatOwned(h) || (isLoanne() && h.id === LOANNE_HAT),
+    current: () => curHat(), none: 'Aucun', draw: drawHatIcon,
+    equip: h => (isLoanne() ? equipLoanne('hat', h ? h.id : null) : equipHat(h ? h.id : null)), refresh: () => renderHatButton(),
     done: h => (h ? `${ico('top-hat')} <b>${h.name}</b> équipé` : `${ico('top-hat')} Chapeau retiré`),
     word: ['chapeau', 'chapeaux', 'débloqués'], color: '#ff5fd2',
   },
   outfit: {
     title: `${ico('shirt')} Choisis ta tenue`, all: () => OUTFITS, owned: isOutfitOwned,
-    current: () => equippedOutfit(), none: null, draw: drawOutfitIcon,
-    equip: o => equipOutfit(o.id), refresh: () => { renderOutfitButton(); },
+    current: () => curOutfit(), none: null, draw: drawOutfitIcon,
+    equip: o => (isLoanne() ? equipLoanne('outfit', o ? o.id : null) : equipOutfit(o.id)), refresh: () => { renderOutfitButton(); },
     done: o => `${ico('shirt')} <b>${o.name}</b> portée`,
     word: ['tenue', 'tenues', 'débloquées'], color: '#3d8bff',
   },
@@ -537,8 +558,8 @@ const PICKERS = {
   },
   glasses: {
     title: `${ico('glasses')} Choisis tes lunettes`, all: () => GLASSES, owned: isGlassesOwned,
-    current: () => equippedGlasses(), none: 'Aucunes', draw: drawGlassesIcon,
-    equip: g => equipGlasses(g ? g.id : null), refresh: () => renderGlassesButton(),
+    current: () => curGlasses(), none: 'Aucunes', draw: drawGlassesIcon,
+    equip: g => (isLoanne() ? equipLoanne('glass', g ? g.id : null) : equipGlasses(g ? g.id : null)), refresh: () => renderGlassesButton(),
     done: g => (g ? `${ico('glasses')} <b>${g.name}</b> portées` : `${ico('glasses')} Lunettes retirées`),
     word: ['paire de lunettes', 'lunettes', 'débloquées'], color: '#9b5cff', where: "s'achètent à la boutique",
     empty: "Aucune paire de lunettes pour l'instant : achètes-en à la boutique.",
@@ -568,7 +589,7 @@ function openPickModal(kind) {
       b.className = 'gadget-card' + (on ? ' on' : '');
       b.style.setProperty('--gc', item.color);
       b.innerHTML = P.card(item, on);
-      b.onclick = () => { P.equip(item); closeModals(); P.refresh(); toast(P.done(item)); };
+      b.onclick = () => { P.equip(item); $('hat-modal').classList.add('hidden'); P.refresh(); toast(P.done(item)); };
       grid.appendChild(b);
       return;
     }
@@ -582,7 +603,7 @@ function openPickModal(kind) {
     b.insertAdjacentHTML('beforeend', `<span class="ht-name">${item ? item.name : P.none}</span>${on ? `<span class="gc-badge">${ico('check')} Équipé</span>` : ''}`);
     b.onclick = () => {
       P.equip(item);
-      closeModals();
+      $('hat-modal').classList.add('hidden'); // la fenêtre d'équipement reste ouverte derrière
       P.refresh();
       toast(P.done(item));
     };
@@ -689,6 +710,13 @@ function showModal(id) {
   const first = m.querySelector('.hat-tile.on') || m.querySelector('button');
   if (first) first.focus({ preventScroll: true });
 }
+// Échap : ferme seulement la fenêtre du dessus (ex. le choix du chapeau, et pas la fenêtre d'équipement derrière)
+function closeTopModal() {
+  const open = [...document.querySelectorAll('.modal:not(.hidden)')];
+  if (!open.length) return false;
+  open[open.length - 1].classList.add('hidden');
+  return true;
+}
 // Ferme les fenêtres ouvertes ; renvoie true s'il y en avait une (Échap)
 function closeModals() {
   let any = false;
@@ -696,8 +724,8 @@ function closeModals() {
   return any;
 }
 for (const m of document.querySelectorAll('.modal')) {
-  m.addEventListener('pointerdown', e => { if (e.target === m) closeModals(); }); // clic sur le fond
-  m.querySelector('.modal-close').onclick = closeModals;
+  m.addEventListener('pointerdown', e => { if (e.target === m) m.classList.add('hidden'); }); // clic sur le fond : ferme cette fenêtre
+  m.querySelector('.modal-close').onclick = () => m.classList.add('hidden');
 }
 $('char-hat-btn').onclick = () => openPickModal('hat');
 $('char-outfit-btn').onclick = () => openPickModal('outfit');
@@ -770,17 +798,28 @@ for (const page of document.querySelectorAll('.overlay.page')) {
 let charRaf = 0;
 function startCharacterPreview() {
   cancelAnimationFrame(charRaf);
-  const W = 180, H = 200;
+  const W = 150, H = 168;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const c = $('char-canvas');
-  c.width = W * dpr; c.height = H * dpr;
-  c.style.width = W + 'px'; c.style.height = H + 'px';
-  const g = c.getContext('2d');
+  const prep = id => {
+    const c = $(id);
+    c.width = W * dpr; c.height = H * dpr;
+    c.style.width = W + 'px'; c.style.height = H + 'px';
+    return c.getContext('2d');
+  };
+  const gT = prep('char-canvas'), gL = prep('char-canvas-l'), gE = prep('equip-canvas');
   const t0 = performance.now();
   const loop = now => {
     if (state !== 'character') return; // on s'arrête dès qu'on quitte la page
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawPlayerPreview(g, W, H, (now - t0) / 1000);
+    const t = (now - t0) / 1000;
+    gT.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawPlayerPreview(gT, W, H, t, equippedHat(), equippedOutfit(), equippedGlasses());
+    gL.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawPlayerPreview(gL, W, H, t + 0.37, loanneHat(), loanneOutfit(), loanneGlasses(), 'loanne');
+    // Fenêtre « Personnaliser » ouverte : le personnage habillé, à gauche des tuiles
+    if (!$('equip-modal').classList.contains('hidden')) {
+      gE.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawPlayerPreview(gE, W, H, t, curHat(), curOutfit(), curGlasses(), charWho);
+    }
     charRaf = requestAnimationFrame(loop);
   };
   charRaf = requestAnimationFrame(loop);
@@ -789,7 +828,7 @@ function startCharacterPreview() {
 /* ---------- Améliorations permanentes (payées en points d'amélioration) ---------- */
 // Couleur de chaque picto (cadre en losange + icône)
 const PASSIVE_COLORS = {
-  vitality: '#ff4f7b', power: '#ff2e88', haste: '#ffb020', reload: '#22e4ff', swift: '#7dff6a', armor: '#8fa8ff',
+  vitality: '#ff4f7b', power: '#ff2e88', precision: '#ff6a3d', haste: '#ffb020', reload: '#22e4ff', swift: '#7dff6a', armor: '#8fa8ff',
   regen: '#3dffa8', magnet: '#c86bff', wisdom: '#4da3ff', reroll: '#ff7af0', greed: '#ffe23f',
 };
 // Cards en grille, comme la boutique ; animate = apparition une à une (ouverture / changement d'onglet)
@@ -860,7 +899,7 @@ function renderCharacter(animate = false) {
     ['<svg class="ico i-biceps-flexed"><use href="#i-biceps-flexed"/></svg> Dégâts', `×${S0.dmg.toFixed(2)}`, pct(S0.dmg, base.dmg)],
     ['<svg class="ico i-cog"><use href="#i-cog"/></svg> Cadence de tir', `×${S0.rate.toFixed(2)}`, pct(S0.rate, base.rate)],
     ['<svg class="ico i-refresh-cw"><use href="#i-refresh-cw"/></svg> Temps de rechargement', `×${S0.reloadMult.toFixed(2)}`, pct(S0.reloadMult, base.reloadMult)],
-    ['<svg class="ico i-eye"><use href="#i-eye"/></svg> Chance de critique', `${Math.round(S0.crit * 100)}%`, ''],
+    ['<svg class="ico i-eye"><use href="#i-eye"/></svg> Chance de critique', `${Math.round(S0.crit * 100)}%`, plus(Math.round(S0.crit * 100), Math.round(base.crit * 100), '%')],
     ['<svg class="ico i-sword"><use href="#i-sword"/></svg> Dégâts critiques', `×${S0.critMult.toFixed(2).replace('.', ',')}`, ''],
     ['<svg class="ico i-shield"><use href="#i-shield"/></svg> Armure', S0.armor, plus(S0.armor, base.armor)],
     ['<svg class="ico i-sprout"><use href="#i-sprout"/></svg> Régénération', `${S0.regen.toFixed(1).replace('.', ',')} PV/s`, plus(S0.regen, base.regen)],

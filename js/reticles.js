@@ -3,7 +3,7 @@
 /* =====================================================================
  *  Réticules de visée (curseur en jeu)
  *  La « Croix » est offerte ; les autres s'achètent à la boutique et se choisissent
- *  sur la page Personnage. En jeu, drawReticle (game.js) appelle draw() du réticule équipé.
+ *  sur la page Personnages. En jeu, drawReticle (game.js) appelle draw() du réticule équipé.
  *
  *  draw(g, o) dessine autour de l'origine (centre du réticule) :
  *    o.gap   : écart au centre (grandit avec la dispersion de l'arme et à chaque tir)
@@ -200,7 +200,7 @@ function equipReticle(id) {
   persist();
 }
 
-/* Icône d'un réticule dans un canvas (boutique, page Personnage, fenêtre de choix).
+/* Icône d'un réticule dans un canvas (boutique, page Personnages, fenêtre de choix).
  * Dessiné dans un repère de 60 px mis à l'échelle, avec une couleur fixe (cyan). */
 function drawReticleIcon(canvas, r, size, color = '#ffffff') {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);

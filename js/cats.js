@@ -2,8 +2,8 @@
 
 /* =====================================================================
  *  Les deux chats (en bas à gauche de l'écran, pendant la partie)
- *  - le chat roux dort tout le temps (respiration + « z z z ») ;
- *  - le chat gris est réveillé : ses yeux suivent le curseur, il cligne,
+ *  - le Maine Coon gris-bleu dort tout le temps (respiration + « z z z ») ;
+ *  - le tigré argenté est réveillé : ses yeux suivent le curseur, il cligne,
  *    remue la queue et commente la partie dans une petite bulle.
  *
  *  game.js appelle : catReset() au début d'une partie, catEvent(nom) quand
@@ -90,81 +90,147 @@ function catEar(x, y, s, dir, fill) {
   ctx.closePath(); ctx.fill(); ctx.stroke();
 }
 
-/* Chat roux endormi, roulé en boule (x, y = sol au centre du chat ; k = échelle) */
+/* Contour « poilu » : ellipse bordée de petites touffes (n bosses, amp = hauteur des touffes) */
+function fluffyEllipse(cx, cy, rx, ry, n, amp, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const a0 = (i / n) * TAU, a1 = ((i + 0.5) / n) * TAU, a2 = ((i + 1) / n) * TAU;
+    const p = (a, e) => {
+      const x = Math.cos(a) * (rx + e), y = Math.sin(a) * (ry + e);
+      return [cx + x * Math.cos(rot) - y * Math.sin(rot), cy + x * Math.sin(rot) + y * Math.cos(rot)];
+    };
+    const [x0, y0] = p(a0, 0), [x1, y1] = p(a1, amp), [x2, y2] = p(a2, 0);
+    if (i === 0) ctx.moveTo(x0, y0);
+    if (i < n) ctx.quadraticCurveTo(x1, y1, x2, y2);
+  }
+  ctx.closePath();
+}
+
+/* Chat endormi : Maine Coon gris-bleu à poil long, roulé en boule
+ * (gros poils, collerette crème, queue très touffue, oreilles à plumets). x, y = sol au centre ; k = échelle */
 function drawSleepyCat(x, y, k, t) {
+  const fur = '#8b919c', dark = '#5b616c', cream = '#d9cdb5';
   const breathe = 1 + Math.sin(t * 1.8) * 0.045;
   ctx.lineWidth = 2.4 * k; ctx.strokeStyle = CAT_LINE; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   // Ombre
   ctx.fillStyle = 'rgba(0,0,0,.35)';
-  ctx.beginPath(); ctx.ellipse(x, y, 46 * k, 7 * k, 0, 0, TAU); ctx.fill();
-  // Corps (respire)
-  ctx.fillStyle = '#f0a04b';
-  ctx.beginPath(); ctx.ellipse(x + 6 * k, y - 20 * k * breathe, 40 * k, 20 * k * breathe, 0, 0, TAU); ctx.fill(); ctx.stroke();
-  // Rayures
-  ctx.strokeStyle = '#c9742b'; ctx.lineWidth = 3 * k;
-  for (const dx of [6, 18, 30]) {
-    ctx.beginPath(); ctx.moveTo(x + dx * k, y - 38 * k * breathe); ctx.quadraticCurveTo(x + (dx + 5) * k, y - 28 * k, x + dx * k, y - 20 * k); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(x, y, 50 * k, 7 * k, 0, 0, TAU); ctx.fill();
+  // Corps poilu (respire)
+  ctx.fillStyle = fur;
+  fluffyEllipse(x + 6 * k, y - 21 * k * breathe, 40 * k, 20 * k * breathe, 18, 3.2 * k);
+  ctx.fill(); ctx.stroke();
+  // Rayures tigrées sombres sur le dos
+  ctx.strokeStyle = dark; ctx.lineWidth = 3.2 * k;
+  for (const dx of [0, 12, 24, 35]) {
+    ctx.beginPath(); ctx.moveTo(x + dx * k, y - 39 * k * breathe); ctx.quadraticCurveTo(x + (dx + 6) * k, y - 30 * k, x + (dx - 1) * k, y - 21 * k); ctx.stroke();
   }
-  // Queue enroulée devant
-  ctx.strokeStyle = CAT_LINE; ctx.lineWidth = 11 * k;
-  ctx.beginPath(); ctx.moveTo(x + 42 * k, y - 10 * k); ctx.quadraticCurveTo(x + 10 * k, y + 4 * k, x - 26 * k, y - 6 * k); ctx.stroke();
-  ctx.strokeStyle = '#f0a04b'; ctx.lineWidth = 6.5 * k;
-  ctx.stroke();
+  // Mèche claire sur le flanc
+  ctx.strokeStyle = 'rgba(230,225,215,.55)'; ctx.lineWidth = 4 * k;
+  ctx.beginPath(); ctx.moveTo(x + 14 * k, y - 14 * k); ctx.quadraticCurveTo(x + 26 * k, y - 18 * k, x + 36 * k, y - 12 * k); ctx.stroke();
+  // Queue très touffue enroulée devant (contour, fourrure, bout plus sombre)
+  ctx.strokeStyle = CAT_LINE; ctx.lineWidth = 19 * k;
+  ctx.beginPath(); ctx.moveTo(x + 44 * k, y - 11 * k); ctx.quadraticCurveTo(x + 10 * k, y + 6 * k, x - 30 * k, y - 6 * k); ctx.stroke();
+  ctx.strokeStyle = fur; ctx.lineWidth = 14 * k; ctx.stroke();
+  ctx.strokeStyle = dark; ctx.lineWidth = 9 * k;
+  ctx.beginPath(); ctx.moveTo(x - 6 * k, y + 0.5 * k); ctx.quadraticCurveTo(x - 20 * k, y - 1 * k, x - 30 * k, y - 6 * k); ctx.stroke();
   ctx.strokeStyle = CAT_LINE; ctx.lineWidth = 2.4 * k;
-  // Tête posée sur les pattes
-  const hx = x - 26 * k, hy = y - 22 * k;
-  catEar(hx - 9 * k, hy - 10 * k, 13 * k, -1, '#f0a04b');
-  catEar(hx + 8 * k, hy - 12 * k, 13 * k, 1, '#f0a04b');
-  ctx.fillStyle = '#f0a04b';
-  ctx.beginPath(); ctx.ellipse(hx, hy, 17 * k, 15 * k, -0.15, 0, TAU); ctx.fill(); ctx.stroke();
+  // Tête posée sur les pattes, collerette crème autour
+  const hx = x - 26 * k, hy = y - 23 * k;
+  ctx.fillStyle = cream;
+  fluffyEllipse(hx + 1 * k, hy + 7 * k, 19 * k, 11 * k, 12, 2.6 * k);
+  ctx.fill(); ctx.stroke();
+  catEar(hx - 10 * k, hy - 10 * k, 14 * k, -1, fur);
+  catEar(hx + 9 * k, hy - 12 * k, 14 * k, 1, fur);
+  // Plumets au bout des oreilles (typiques du Maine Coon)
+  ctx.lineWidth = 1.6 * k;
+  ctx.beginPath(); ctx.moveTo(hx - 9 * k, hy - 20 * k); ctx.lineTo(hx - 11 * k, hy - 26 * k);
+  ctx.moveTo(hx + 10 * k, hy - 22 * k); ctx.lineTo(hx + 12 * k, hy - 28 * k); ctx.stroke();
+  ctx.lineWidth = 2.4 * k;
+  ctx.fillStyle = fur;
+  fluffyEllipse(hx, hy, 17 * k, 15 * k, 12, 1.8 * k, -0.15);
+  ctx.fill(); ctx.stroke();
+  // « M » sombre sur le front et museau crème
+  ctx.strokeStyle = dark; ctx.lineWidth = 2.2 * k;
+  ctx.beginPath(); ctx.moveTo(hx - 7 * k, hy - 7 * k); ctx.lineTo(hx - 4 * k, hy - 12 * k); ctx.lineTo(hx - 1 * k, hy - 8 * k);
+  ctx.lineTo(hx + 2 * k, hy - 13 * k); ctx.lineTo(hx + 5 * k, hy - 8 * k); ctx.stroke();
+  ctx.fillStyle = cream;
+  ctx.beginPath(); ctx.ellipse(hx - 0.5 * k, hy + 6 * k, 7 * k, 4.5 * k, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = CAT_LINE;
   // Yeux fermés + nez
   ctx.lineWidth = 2 * k;
   ctx.beginPath(); ctx.arc(hx - 7 * k, hy - 1 * k, 4 * k, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
   ctx.beginPath(); ctx.arc(hx + 6 * k, hy - 2 * k, 4 * k, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-  ctx.fillStyle = '#ff8fab';
-  ctx.beginPath(); ctx.moveTo(hx - 3 * k, hy + 5 * k); ctx.lineTo(hx + 2 * k, hy + 5 * k); ctx.lineTo(hx - 0.5 * k, hy + 8 * k); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#d98b8b';
+  ctx.beginPath(); ctx.moveTo(hx - 3 * k, hy + 4 * k); ctx.lineTo(hx + 2 * k, hy + 4 * k); ctx.lineTo(hx - 0.5 * k, hy + 7 * k); ctx.closePath(); ctx.fill();
   // « z z z » qui montent
-  ctx.font = `italic 900 ${14 * k}px 'Exo 2', sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (let i = 0; i < 3; i++) {
     const p = ((t * 0.45 + i / 3) % 1);
     ctx.globalAlpha = Math.sin(p * Math.PI) * 0.9;
     ctx.fillStyle = '#9fd8ff';
     ctx.font = `italic 900 ${(10 + p * 10) * k}px 'Exo 2', sans-serif`;
-    ctx.fillText('z', hx + (6 + p * 22) * k, hy - (22 + p * 38) * k);
+    ctx.fillText('z', hx + (6 + p * 22) * k, hy - (26 + p * 38) * k);
   }
   ctx.globalAlpha = 1;
 }
 
-/* Chat gris assis, réveillé : les yeux suivent le curseur (x, y = sol au centre) */
+/* Chat réveillé : tigré argenté à poil court et rayures noires, assis ;
+ * ses yeux (jaune-vert) suivent le curseur. x, y = sol au centre */
 function drawAwakeCat(x, y, k, t) {
   ctx.lineWidth = 2.4 * k; ctx.strokeStyle = CAT_LINE; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const fur = '#8f9bb0', dark = '#6d778a';
+  const fur = '#a7aaae', light = '#cfd1d3', stripe = '#2b2d31';
   // Ombre
   ctx.fillStyle = 'rgba(0,0,0,.35)';
   ctx.beginPath(); ctx.ellipse(x, y, 30 * k, 6 * k, 0, 0, TAU); ctx.fill();
-  // Queue qui remue
+  // Queue qui remue, annelée de noir, bout noir
   const sway = Math.sin(t * 2.4) * 10 * k;
-  ctx.lineWidth = 11 * k;
-  ctx.beginPath(); ctx.moveTo(x + 16 * k, y - 8 * k); ctx.quadraticCurveTo(x + 44 * k, y - 10 * k, x + 38 * k + sway, y - 46 * k); ctx.stroke();
-  ctx.strokeStyle = fur; ctx.lineWidth = 6.5 * k; ctx.stroke();
+  const tail = () => { ctx.beginPath(); ctx.moveTo(x + 16 * k, y - 8 * k); ctx.quadraticCurveTo(x + 44 * k, y - 10 * k, x + 38 * k + sway, y - 46 * k); };
+  ctx.lineWidth = 11 * k; tail(); ctx.stroke();
+  ctx.strokeStyle = fur; ctx.lineWidth = 6.5 * k; tail(); ctx.stroke();
+  ctx.strokeStyle = stripe; ctx.lineWidth = 6.5 * k; ctx.setLineDash([4 * k, 5 * k]); tail(); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = stripe; ctx.beginPath(); ctx.arc(x + 38 * k + sway, y - 46 * k, 3.6 * k, 0, TAU); ctx.fill();
   ctx.strokeStyle = CAT_LINE; ctx.lineWidth = 2.4 * k;
   // Corps assis
   ctx.fillStyle = fur;
-  ctx.beginPath(); ctx.ellipse(x, y - 26 * k, 24 * k, 27 * k, 0, 0, TAU); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#d9dee8'; // poitrail clair
+  ctx.beginPath(); ctx.ellipse(x, y - 26 * k, 24 * k, 27 * k, 0, 0, TAU); ctx.fill();
+  // Rayures noires du corps (découpées à la forme du corps)
+  ctx.save(); ctx.clip();
+  ctx.strokeStyle = stripe; ctx.lineWidth = 3.4 * k;
+  for (const dy of [-44, -34, -24, -14]) {
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(x + s * 25 * k, y + dy * k); ctx.quadraticCurveTo(x + s * 15 * k, y + (dy + 6) * k, x + s * 11 * k, y + (dy + 2) * k); ctx.stroke();
+    }
+  }
+  ctx.restore();
+  ctx.beginPath(); ctx.ellipse(x, y - 26 * k, 24 * k, 27 * k, 0, 0, TAU); ctx.stroke();
+  // Poitrail clair avec colliers sombres
+  ctx.fillStyle = light;
   ctx.beginPath(); ctx.ellipse(x, y - 22 * k, 11 * k, 17 * k, 0, 0, TAU); ctx.fill();
-  // Pattes avant
-  ctx.fillStyle = '#d9dee8';
-  for (const dx of [-8, 8]) { ctx.beginPath(); ctx.ellipse(x + dx * k, y - 3 * k, 7 * k, 5 * k, 0, 0, TAU); ctx.fill(); ctx.stroke(); }
+  ctx.strokeStyle = stripe; ctx.lineWidth = 2.2 * k;
+  for (const dy of [-34, -27]) { ctx.beginPath(); ctx.moveTo(x - 9 * k, y + dy * k); ctx.quadraticCurveTo(x, y + (dy + 4) * k, x + 9 * k, y + dy * k); ctx.stroke(); }
+  ctx.strokeStyle = CAT_LINE; ctx.lineWidth = 2.4 * k;
+  // Pattes avant rayées
+  for (const dx of [-8, 8]) {
+    ctx.fillStyle = light;
+    ctx.beginPath(); ctx.ellipse(x + dx * k, y - 3 * k, 7 * k, 5 * k, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  }
   // Tête
   const hx = x, hy = y - 62 * k;
   catEar(hx - 13 * k, hy - 12 * k, 15 * k, -1, fur);
   catEar(hx + 13 * k, hy - 12 * k, 15 * k, 1, fur);
   ctx.fillStyle = fur;
   ctx.beginPath(); ctx.ellipse(hx, hy, 22 * k, 19 * k, 0, 0, TAU); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = dark; ctx.lineWidth = 2.6 * k; // rayures du front
-  for (const dx of [-6, 0, 6]) { ctx.beginPath(); ctx.moveTo(hx + dx * k, hy - 18 * k); ctx.lineTo(hx + dx * 0.8 * k, hy - 11 * k); ctx.stroke(); }
+  // Museau et joues plus clairs
+  ctx.fillStyle = light;
+  ctx.beginPath(); ctx.ellipse(hx, hy + 8 * k, 11 * k, 7 * k, 0, 0, TAU); ctx.fill();
+  // « M » et rayures noires du front, traits sur les joues
+  ctx.strokeStyle = stripe; ctx.lineWidth = 2.4 * k;
+  ctx.beginPath(); ctx.moveTo(hx - 9 * k, hy - 8 * k); ctx.lineTo(hx - 5 * k, hy - 16 * k); ctx.lineTo(hx, hy - 9 * k); ctx.lineTo(hx + 5 * k, hy - 16 * k); ctx.lineTo(hx + 9 * k, hy - 8 * k); ctx.stroke();
+  for (const dx of [-3, 3]) { ctx.beginPath(); ctx.moveTo(hx + dx * k, hy - 18.5 * k); ctx.lineTo(hx + dx * k, hy - 12 * k); ctx.stroke(); }
+  for (const sd of [-1, 1]) {
+    for (const dy of [1, 6]) { ctx.beginPath(); ctx.moveTo(hx + sd * 21 * k, hy + dy * k); ctx.quadraticCurveTo(hx + sd * 17 * k, hy + (dy - 1) * k, hx + sd * 13 * k, hy + (dy + 1) * k); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(hx + sd * 14 * k, hy - 2 * k); ctx.lineTo(hx + sd * 20 * k, hy - 4 * k); ctx.stroke(); // trait au coin de l'œil
+  }
   ctx.strokeStyle = CAT_LINE;
   // Yeux : suivent le curseur, clignent de temps en temps
   const dx = mouse.x - hx, dy = mouse.y - hy, d = Math.hypot(dx, dy) || 1;
@@ -179,23 +245,23 @@ function drawAwakeCat(x, y, k, t) {
       continue;
     }
     ctx.lineWidth = 1.6 * k;
-    ctx.fillStyle = '#c6f36b';
+    ctx.fillStyle = '#d7cf7e'; // jaune-vert pâle
     ctx.beginPath(); ctx.ellipse(cx, cy, 6 * k, 6.5 * k, 0, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.fillStyle = CAT_LINE;
     ctx.beginPath(); ctx.ellipse(cx + cat.eyes.x, cy + cat.eyes.y, 2.3 * k, 4.6 * k, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc(cx + cat.eyes.x - 1.2 * k, cy + cat.eyes.y - 2 * k, 1.1 * k, 0, TAU); ctx.fill();
   }
-  // Nez, bouche, moustaches
-  ctx.fillStyle = '#ff8fab';
+  // Nez rosé, bouche, moustaches
+  ctx.fillStyle = '#c98585';
   ctx.beginPath(); ctx.moveTo(hx - 3 * k, hy + 6 * k); ctx.lineTo(hx + 3 * k, hy + 6 * k); ctx.lineTo(hx, hy + 9.5 * k); ctx.closePath(); ctx.fill();
   ctx.lineWidth = 1.5 * k;
   ctx.beginPath(); ctx.moveTo(hx, hy + 9.5 * k); ctx.quadraticCurveTo(hx - 3 * k, hy + 13 * k, hx - 6 * k, hy + 11 * k); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(hx, hy + 9.5 * k); ctx.quadraticCurveTo(hx + 3 * k, hy + 13 * k, hx + 6 * k, hy + 11 * k); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.1 * k;
+  ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.1 * k;
   for (const s of [-1, 1]) {
-    for (const wy of [-1.5, 2.5]) {
-      ctx.beginPath(); ctx.moveTo(hx + s * 9 * k, hy + 7 * k); ctx.lineTo(hx + s * 27 * k, hy + (7 + wy * 1.6) * k); ctx.stroke();
+    for (const wy of [-1.5, 1, 3.5]) {
+      ctx.beginPath(); ctx.moveTo(hx + s * 9 * k, hy + 7 * k); ctx.lineTo(hx + s * 28 * k, hy + (7 + wy * 1.6) * k); ctx.stroke();
     }
   }
   return { headX: hx, headTop: hy - 26 * k };
@@ -205,7 +271,7 @@ function drawAwakeCat(x, y, k, t) {
 function drawCats() {
   const k = clamp(Math.min(VW, VH * 1.6) / 1500, 0.6, 1.05);
   const t = performance.now() / 1000;
-  const groundY = VH - 16 * k;
+  const groundY = VH - 2 * k; // les chats sont posés sur le bord bas de l'écran
   ctx.save();
   drawSleepyCat(70 * k, groundY, k, t);
   const head = drawAwakeCat(160 * k, groundY, k, t);

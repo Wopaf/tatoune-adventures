@@ -19,7 +19,7 @@ function enemyAppearance(key, T) {
 }
 
 function renderCodexEnemies() {
-  const items = Object.entries(ENEMY_TYPES).map(([key, T]) => {
+  const items = Object.entries(ENEMY_TYPES).filter(([, T]) => !T.ally).map(([key, T]) => {
     const stats = [
       stat('PV', T.hp),
       stat('Vitesse', T.speed),
@@ -190,7 +190,7 @@ function renderCodexOutfits() {
     <div class="cx-grid compact">${items.join('')}</div>`;
 }
 
-/* Énigme : 5 indices, secrets tant qu'ils n'ont pas été remis dans le repère de Valentin */
+/* Énigme : 4 indices, secrets tant qu'ils n'ont pas été remis dans le repère de Valentin */
 function renderCodexRiddle() {
   const found = SAVE.clues || 0;
   const items = CLUES.map((c, i) => {
