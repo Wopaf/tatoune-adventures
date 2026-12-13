@@ -325,7 +325,8 @@ const OUTFITS = [
 
 /* Les tenues vendues en boutique. Les autres sont « secrètes » : uniquement dans les coffres de boss.
    La tenue de base est offerte et ne se vend pas. */
-const SHOP_OUTFIT_IDS = ['pyjama', 'stripes', 'hoodie', 'football', 'camo', 'overalls', 'hawaii', 'karate', 'basic', 'cyber', 'mecha', 'holo'];
+const SHOP_OUTFIT_IDS = ['basic', 'pyjama', 'hoodie', 'football', 'overalls', 'hawaii', 'karate',
+  'pop-retro', 'pop-sylvan', 'pop-academy', 'pop-dragon', 'pop-midnight']; // 12 ; les « pop- » : popculture.js
 const DEFAULT_OUTFIT = 'tuxedo'; // tenue de départ de Tatoune et de Loanne (la seule débloquée au début)
 for (const o of OUTFITS) o.shop = SHOP_OUTFIT_IDS.includes(o.id);
 

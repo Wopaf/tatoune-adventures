@@ -50,7 +50,7 @@ function startSandbox() {
   gameMode = 'sandbox';
   newRun(null); // mains vides
   WORLD.empty = true;
-  G.sandbox = { room: 'lobby', t: 0, prompt: null, fade: 1, go: null, out: 0, hits: [], total: 0, maxHit: 0, lastWeapon: null };
+  G.sandbox = { room: 'lobby', t: 0, prompt: null, fade: 1, go: null, out: 0, hits: [], total: 0, maxHit: 0, lastWeapon: null, slotNet: 0 };
   enterSbRoom('lobby', 0, 170);
   mouse.down = false;
   showOnly(null);
@@ -728,9 +728,9 @@ for (const id of SB_MODALS) {
 
 /* ---------- Machine à sous ----------
  * Trois rouleaux identiques et indépendants. Trois symboles identiques : gain du tableau ;
- * deux identiques (cloche, étoile, diamant, haut-de-forme) : petit gain.
- * Avec ces poids, la machine rend en moyenne ~76 % des mises (elle gagne toujours à la longue),
- * on gagne quelque chose ~1 fois sur 5, et le jackpot tombe ~1 fois sur 1 331. */
+ * deux identiques : mise remboursée ou petit gain. Environ un tirage sur deux rapporte quelque chose.
+ * Un tirage peut être refait une fois en secret (slotLuck) selon la balance depuis toujours, pour tendre
+ * vers l'équilibre, et une série de pertes est toujours interrompue (SLOT_MAX_LOSSES). */
 /* Symboles dessinés dans le style du jeu : aplats, contour noir épais, reflet blanc, halo néon (glow) */
 const SLOT_OUT = 'stroke="#05060d" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"';
 const SLOT_ART = {
@@ -761,12 +761,12 @@ const SLOT_ART = {
     <path d="M24 21V31" stroke="#7d55c8" stroke-width="3.5" stroke-linecap="round"/>`,
 };
 const SLOT_SYMS = [
-  { art: 'cherry', name: 'Cerise', glow: '#ff2e55', w: 6, three: 4, two: 0 },
-  { art: 'lemon', name: 'Citron', glow: '#ffe23f', w: 5, three: 8, two: 0 },
-  { art: 'bell', name: 'Cloche', glow: '#ffb02e', w: 4, three: 12, two: 1 },
-  { art: 'star', name: 'Étoile', glow: '#22e4ff', w: 3, three: 25, two: 1.5 },
-  { art: 'gem', name: 'Diamant', glow: '#9b5cff', w: 2, three: 50, two: 2 },
-  { art: 'hat', name: 'Haut-de-forme de Valentin', glow: '#ff2e88', w: 2, three: 200, two: 3, jackpot: true },
+  { art: 'cherry', name: 'Cerise', many: 'cerises', glow: '#ff2e55', w: 6, three: 4, two: 1 },
+  { art: 'lemon', name: 'Citron', many: 'citrons', glow: '#ffe23f', w: 5, three: 6, two: 1 },
+  { art: 'bell', name: 'Cloche', many: 'cloches', glow: '#ffb02e', w: 4, three: 10, two: 1.5 },
+  { art: 'star', name: 'Étoile', many: 'étoiles', glow: '#22e4ff', w: 3, three: 20, two: 1.5 },
+  { art: 'gem', name: 'Diamant', many: 'diamants', glow: '#9b5cff', w: 2, three: 40, two: 2 },
+  { art: 'hat', name: 'Haut-de-forme de Valentin', many: 'chapeaux de Valentin', glow: '#ff2e88', w: 2, three: 100, two: 3, jackpot: true },
 ];
 // Symbole en SVG (fenêtre de la machine) et en image (machine dessinée dans la salle de jeux)
 const slotSvg = i => `<svg class="slot-sym" viewBox="0 0 64 64" style="--sg:${SLOT_SYMS[i].glow}" aria-label="${SLOT_SYMS[i].name}">${SLOT_ART[SLOT_SYMS[i].art]}</svg>`;
@@ -776,7 +776,7 @@ const slotImgs = SLOT_SYMS.map(x => {
   return im;
 });
 const SLOT_BETS = [10, 25, 50];
-const slot = { bet: 10, reels: [5, 5, 5], spinning: false, stop: [0, 0, 0], timers: [] };
+const slot = { bet: 10, reels: [5, 5, 5], spinning: false, stop: [0, 0, 0], losses: 0 };
 const slotOpen = () => !$('slot-modal').classList.contains('hidden');
 
 function slotRoll() {
@@ -784,6 +784,26 @@ function slotRoll() {
   let v = Math.random() * total;
   for (let i = 0; i < SLOT_SYMS.length; i++) { v -= SLOT_SYMS[i].w; if (v < 0) return i; }
   return 0;
+}
+
+/* Coup de pouce de -1 à 1 : positif = chance qu'un tirage perdant soit refait, négatif = chance qu'un
+ * tirage gagnant le soit. À l'équilibre la machine rend un peu plus de 100 % des mises, davantage en
+ * déficit, moins en bénéfice. Effet progressif, maximal à ±SLOT_SWING pièces. */
+const SLOT_SWING = 600, SLOT_LUCK = { low: -0.3, mid: 0.12, high: 0.6 };
+const SLOT_MAX_LOSSES = 3; // après 3 pertes d'affilée, le tirage suivant ne peut pas être perdant
+function slotLuck() {
+  const net = (SAVE.stats.slotWon || 0) - (SAVE.stats.slotSpent || 0);
+  const k = clamp(-net / SLOT_SWING, -1, 1); // 1 = gros déficit, -1 = gros bénéfice
+  return SLOT_LUCK.mid + (k > 0 ? k * (SLOT_LUCK.high - SLOT_LUCK.mid) : k * (SLOT_LUCK.mid - SLOT_LUCK.low));
+}
+function slotDraw(luck) {
+  const roll = () => [slotRoll(), slotRoll(), slotRoll()];
+  const won = r => slotPayout(r).mult > 0;
+  let r = roll();
+  if (Math.random() < Math.abs(luck) && won(r) === luck < 0) r = roll();
+  if (slot.losses >= SLOT_MAX_LOSSES) while (!won(r)) r = roll();
+  slot.losses = won(r) ? 0 : slot.losses + 1;
+  return r;
 }
 
 // Gain (multiplicateur de la mise) d'un tirage
@@ -798,77 +818,173 @@ function slotPayout(r) {
 function openSlot() {
   renderSlot();
   openSbModal('slot-modal');
-  $('slot-msg').className = 'slot-msg';
-  $('slot-msg').textContent = 'Choisis ta mise et tire le levier !';
+  if (!slot.spinning) slotMsg('', 'Tente ta chance !', 'Choisis ta mise et tire le levier');
+}
+
+// Bandeau du résultat : cls = 'ok' (gagné), 'even' (remboursé), 'bad' (perdu) ; coins = montant à afficher en grand
+function slotMsg(cls, big, small, coins) {
+  const m = $('slot-msg');
+  m.className = 'slot-msg ' + cls;
+  m.style.removeProperty('--mc');
+  m.innerHTML = `<b class="${coins ? '' : 'txt'}">${big}${coins ? ' ' + ico('coins') : ''}</b><span>${small}</span>`;
+}
+
+// Balance (gains - mises) : depuis l'entrée dans le bac à sable, et depuis toujours
+function renderSlotNet() {
+  const st = SAVE.stats;
+  const show = (id, n) => {
+    $(id).className = n > 0 ? 'up' : n < 0 ? 'down' : '';
+    $(id).innerHTML = `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtScore(Math.abs(n))} ${ico('coins')}`;
+  };
+  show('slot-net-run', G.sandbox ? G.sandbox.slotNet : 0);
+  show('slot-net-all', (st.slotWon || 0) - (st.slotSpent || 0));
 }
 
 function renderSlot() {
   refreshCoins();
+  renderSlotNet();
   $('slot-bets').innerHTML = SLOT_BETS.map(b =>
     `<button class="slot-bet${b === slot.bet ? ' on' : ''}" data-bet="${b}" ${slot.spinning ? 'disabled' : ''}>${b} ${ico('coins')}</button>`).join('');
   for (const el of $('slot-bets').querySelectorAll('button')) el.onclick = () => { slot.bet = +el.dataset.bet; renderSlot(); };
-  for (let k = 0; k < 3; k++) $('slot-r' + k).innerHTML = slotSvg(slot.reels[k]);
-  $('slot-spin').disabled = slot.spinning || SAVE.coins < slot.bet;
+  if (!slot.spinning) for (let k = 0; k < 3; k++) $('slot-r' + k).innerHTML = slotSvg(slot.reels[k]);
   $('slot-pay').innerHTML = SLOT_SYMS.map((x, i) => ({ x, i })).reverse().map(({ x, i }) => {
     const v = slotSvg(i);
     return `<div><span class="pay-syms">${v}${v}${v}</span><b>×${x.three}</b>${x.two ? `<span class="two">${v}${v} ×${frNum(x.two, x.two % 1 ? 1 : 0)}</span>` : '<span class="two"></span>'}</div>`;
   }).join('');
 }
 
+// Levier de la fenêtre : 'pull' = tiré à fond, 'stuck' = bloqué (pas assez de pièces)
+const LEVER_MS = 260; // le levier arrive en bas : les rouleaux partent
+function moveLever(cls) {
+  const el = $('slot-spin');
+  el.classList.remove('pull', 'stuck');
+  void el.offsetWidth; // relance l'animation
+  el.classList.add(cls);
+}
+$('slot-spin').addEventListener('animationend', e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('pull', 'stuck'); });
+
 function slotSpin() {
   if (slot.spinning || SAVE.coins < slot.bet) {
-    if (!slot.spinning) { $('slot-msg').className = 'slot-msg bad'; $('slot-msg').textContent = 'Pas assez de pièces…'; }
+    if (!slot.spinning) { moveLever('stuck'); slotMsg('bad', 'Pas assez de pièces…', 'Baisse ta mise ou reviens plus tard'); }
     return;
   }
-  const bet = slot.bet;
+  const luck = slotLuck(); // d'après la balance avant cette mise
+  const bet = slot.bet, sb = G.sandbox; // partie en cours : gardée même si on quitte pendant le tirage
   SAVE.coins -= bet;
   SAVE.stats.slotSpent = (SAVE.stats.slotSpent || 0) + bet;
+  if (sb) sb.slotNet -= bet;
   persist();
   slot.spinning = true;
-  const result = [slotRoll(), slotRoll(), slotRoll()];
-  const now = performance.now();
-  slot.stop = [now + 700, now + 1050, now + 1400];
+  const result = slotDraw(luck);
+  const now = performance.now(), go = now + LEVER_MS;
+  const duo = result[0] === result[1]; // les deux premiers identiques : le dernier rouleau se fait attendre
+  slot.stop = [go + 1000, go + 1900, go + (duo ? 5400 : 3000)];
+  moveLever('pull');
   playSfx('reload');
-  $('slot-msg').className = 'slot-msg';
-  $('slot-msg').textContent = 'Les rouleaux tournent…';
+  slotMsg('', 'Les rouleaux tournent…', `Mise : ${bet} pièces`);
+  for (let k = 0; k < 3; k++) $('slot-r' + k).parentElement.classList.remove('hit', 'dim', 'match', 'tension');
   $('slot-box').classList.remove('win', 'jackpot');
   renderSlot();
   // Défilement des rouleaux, puis arrêt un par un
   for (let k = 0; k < 3; k++) {
-    const el = $('slot-r' + k);
-    el.parentElement.classList.add('spin');
-    const tick = setInterval(() => { el.innerHTML = slotSvg(Math.floor(Math.random() * SLOT_SYMS.length)); }, 60);
+    const el = $('slot-r' + k), reel = el.parentElement;
+    const slow = k === 2 && duo ? REEL_SLOW_DUO : REEL_SLOW;
+    setTimeout(() => rollReel(el, slot.reels[k], result[k], slot.stop[k], slow), LEVER_MS);
     setTimeout(() => {
-      clearInterval(tick);
       slot.reels[k] = result[k];
       el.innerHTML = slotSvg(result[k]);
-      el.parentElement.classList.remove('spin');
+      reel.classList.remove('spin', 'fast', 'tension');
       playSfx('hit');
-      if (k === 2) slotEnd(bet, result);
+      if (k === 1 && duo) slotTension(result[0]);
+      if (k === 2) slotEnd(bet, result, sb);
     }, slot.stop[k] - now);
   }
 }
 
-function slotEnd(bet, result) {
+/* Bande de symboles qui défile dans un rouleau : vitesse constante, puis long ralentissement
+ * jusqu'au symbole tiré. La bande est aléatoire ; seul l'arrêt (setTimeout de slotSpin) compte pour le jeu. */
+const REEL_SPEED = 17;                        // symboles par seconde à pleine vitesse
+const REEL_EASE = 2.5;                        // plus grand = les derniers symboles passent plus lentement
+const REEL_SLOW = 750, REEL_SLOW_DUO = 2700;  // durée du ralentissement (ms)
+function rollReel(el, from, to, stop, slow) {
+  const reel = el.parentElement, start = performance.now(), total = stop - start;
+  reel.classList.add('spin');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // simple révélation, un rouleau après l'autre
+  const flat = Math.max(0, total - slow);
+  const n = Math.round(REEL_SPEED * (flat + slow / REEL_EASE) / 1000); // symboles parcourus
+  const speed = n / (flat + slow / REEL_EASE);
+  const syms = [to];
+  for (let i = 1; i < n; i++) { // jamais deux fois le même à la suite : on voit bien la bande avancer
+    let v;
+    do v = Math.floor(Math.random() * SLOT_SYMS.length); while (v === syms[i - 1]);
+    syms.push(v);
+  }
+  syms.push(from);
+  el.innerHTML = `<div class="slot-strip">${syms.map(i => `<i>${slotSvg(i)}</i>`).join('')}</div>`;
+  const strip = el.firstChild;
+  let last = 0;
+  const frame = now => {
+    if (!strip.isConnected) return; // rouleau arrêté
+    const t = clamp(now - start, 0, total);
+    const left = t > flat ? 1 - (t - flat) / slow : 1; // part du ralentissement qui reste
+    const pos = t <= flat ? speed * t : speed * (flat + slow / REEL_EASE * (1 - Math.pow(left, REEL_EASE)));
+    strip.style.transform = `translateY(${(pos - n) * 100}%)`;
+    reel.classList.toggle('fast', left > 0.75);
+    // Tic-tac de plus en plus espacé sur le rouleau décisif
+    const step = Math.floor(pos + 0.5);
+    if (step !== last) { last = step; if (slow === REEL_SLOW_DUO && left < 1 && slotOpen()) playSfx('click'); }
+    requestAnimationFrame(frame);
+  };
+  strip.style.transform = `translateY(${-n * 100}%)`;
+  requestAnimationFrame(frame);
+}
+
+// Deux symboles identiques d'entrée : tout se joue sur le dernier rouleau
+function slotTension(sym) {
+  const x = SLOT_SYMS[sym];
+  for (let k = 0; k < 3; k++) {
+    const reel = $('slot-r' + k).parentElement;
+    reel.style.setProperty('--tc', x.glow);
+    reel.classList.add(k < 2 ? 'match' : 'tension');
+  }
+  slotMsg('hope', `Deux ${x.many}…`, `Encore un symbole pour ${x.jackpot ? 'le JACKPOT' : `gagner ×${x.three}`} !`);
+  $('slot-msg').style.setProperty('--mc', x.glow);
+}
+
+// Gros gain : grande animation au centre de l'écran (fx.js)
+const SLOT_BIG = 6; // à partir de ×6 (trois citrons)
+function playSlotFx(p, win, jack) {
+  const x = SLOT_SYMS[p.sym];
+  playFx({
+    color: x.glow, long: true, visual: slotSvg(p.sym), rise: ['coins'], chevs: jack,
+    burst: [x.glow, '#ffe23f', '#ffffff', '#ff2e88'],
+    title: `<span class="ufx-gain coins">${ico('coins')} +${fmtScore(win)}</span>`,
+    sub: jack ? 'Jackpot de Valentin !' : `Gros gain : mise ×${p.mult}`,
+    cls: 'slotfx', sfx: jack ? 'boss' : 'levelup',
+  });
+}
+
+function slotEnd(bet, result, sb) {
   slot.spinning = false;
+  for (let k = 0; k < 3; k++) $('slot-r' + k).parentElement.classList.remove('match', 'tension');
   const p = slotPayout(result);
   const win = Math.floor(bet * p.mult);
-  const msg = $('slot-msg');
   if (win > 0) {
     SAVE.coins += win;
     SAVE.stats.slotWon = (SAVE.stats.slotWon || 0) + win;
+    if (sb) sb.slotNet += win;
     const jack = p.three && SLOT_SYMS[p.sym].jackpot;
     if (jack) SAVE.stats.slotJackpots = (SAVE.stats.slotJackpots || 0) + 1;
     persist();
-    playSfx(jack ? 'boss' : 'levelup');
-    msg.className = 'slot-msg ok';
-    msg.innerHTML = jack ? `JACKPOT DE VALENTIN ! +${fmtScore(win)} ${ico('coins')} Sur un malentendu, ça passe !`
-      : `Gagné : +${fmtScore(win)} ${ico('coins')}` + (win < bet ? ' (une partie de ta mise revient)' : win === bet ? ' (mise remboursée)' : '');
+    const name = `${p.three ? 'Trois' : 'Deux'} ${SLOT_SYMS[p.sym].many} : mise ×${frNum(p.mult, p.mult % 1 ? 1 : 0)}`;
+    if (win === bet) slotMsg('even', 'Mise remboursée', name);
+    else slotMsg('ok', '+' + fmtScore(win), jack ? 'JACKPOT DE VALENTIN ! Sur un malentendu, ça passe !' : name, true);
+    for (let k = 0; k < 3; k++) $('slot-r' + k).parentElement.classList.add(result[k] === p.sym ? 'hit' : 'dim');
     $('slot-box').classList.add(jack ? 'jackpot' : 'win');
-    if (jack) toast(`${ico('party-popper')} Jackpot ! +${fmtScore(win)} pièces`, 'ok');
+    bumpWallet('coins');
+    if (p.mult >= SLOT_BIG && slotOpen()) playSlotFx(p, win, jack); else playSfx('levelup');
   } else {
-    msg.className = 'slot-msg bad';
-    msg.textContent = pick(['Perdu ! La maison gagne toujours…', 'Raté ! Encore un petit dernier ?', 'Rien du tout. Valentin te remercie pour ta pièce.', 'Perdu ! Ce sera pour la prochaine fois.']);
+    slotMsg('bad', '−' + fmtScore(bet), pick(['La maison gagne toujours…', 'Raté ! Encore un petit dernier ?', 'Valentin te remercie pour tes pièces.', 'Ce sera pour la prochaine fois.']), true);
   }
   if (slotOpen()) renderSlot(); else refreshCoins();
 }

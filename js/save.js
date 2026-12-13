@@ -30,7 +30,7 @@ function defaultSave() {
     starterKit: true,     // Smoking appliqué par défaut
     noSunDefault: true,   // les lunettes de soleil ne sont plus portées par défaut (voir normalizeSave)
     boxes: 0,            // coffres de boss pas encore ouverts
-    newItems: { weapons: [], hats: [], outfits: [], riddle: [] }, // débloqués mais pas encore vus dans l'encyclopédie
+    newItems: { weapons: [], hats: [], outfits: [], glasses: [], riddle: [] }, // débloqués mais pas encore vus dans l'encyclopédie
     achievements: { done: [], claimed: [] }, // succès terminés / récompenses récupérées
     converterOff: false, // convertisseur désactivé : le jeu est terminé
     sandboxUnlocked: false, // mode Bac à sable débloqué (programme de l'ordinateur de Valentin)
@@ -101,6 +101,7 @@ function normalizeSave(raw) {
       weapons: Array.isArray(raw.newItems?.weapons) ? renameWeapons(raw.newItems.weapons) : [],
       hats: Array.isArray(raw.newItems?.hats) ? raw.newItems.hats : [],
       outfits: Array.isArray(raw.newItems?.outfits) ? raw.newItems.outfits : [],
+      glasses: Array.isArray(raw.newItems?.glasses) ? raw.newItems.glasses : [],
       riddle: Array.isArray(raw.newItems?.riddle) ? raw.newItems.riddle : [],
     },
     gems: Math.max(0, Math.floor(Number(raw.gems) || 0)),
@@ -173,7 +174,7 @@ function markNew(kind, id) {
   if (!l.includes(id)) l.push(id);
 }
 const isNew = (kind, id) => SAVE.newItems[kind].includes(id);
-const hasNew = kind => (kind ? SAVE.newItems[kind].length > 0 : ['weapons', 'hats', 'outfits', 'riddle'].some(k => SAVE.newItems[k].length));
+const hasNew = kind => (kind ? SAVE.newItems[kind].length > 0 : ['weapons', 'hats', 'outfits', 'glasses', 'riddle'].some(k => SAVE.newItems[k].length));
 function clearNew(kind, id) {
   const l = SAVE.newItems[kind], i = l.indexOf(id);
   if (i < 0) return;

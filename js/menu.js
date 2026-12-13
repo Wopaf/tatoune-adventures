@@ -50,7 +50,7 @@ function openScreen(name) {
   if (name === 'weaponselect') { buildWeaponMenu(); $('weapons').scrollLeft = 0; requestAnimationFrame(refreshWeaponNav); } // après l'affichage de l'écran
   if (name === 'shop') renderShop(true);
   closeModals();
-  if (name === 'character') { renderUpgrades(true); renderCharacter(true); renderHatButton(); renderOutfitButton(); renderGadgetButton(); renderReticleButton(); renderGlassesButton(); startCharacterPreview(); }
+  if (name === 'character') { renderUpgrades(true); renderCharacter(true); renderGadgetButton(); renderReticleButton(); startCharacterPreview(); }
   if (name === 'codex') renderCodex();
   if (name === 'help') renderHelp();
   if (name === 'achievements') renderAchievements(true);
@@ -218,13 +218,14 @@ $('login-cancel').onclick = () => openScreen('menu');
 
 /* ---------- Boutique ---------- */
 let shopTab = 'weapons';
-let shopSel = { weapons: null, hats: null, outfits: null, glasses: null, reticles: null };
+let shopSel = { weapons: null, hats: null, outfits: null, glasses: null, reticles: null, chests: null };
 
 const SHOP_INTRO = {
   weapons: 'Les armes achetées sont débloquées pour toujours : choisis-les au lancement d\'une partie.',
   hats: `Purement esthétiques, visibles en jeu. ${HATS.length - SHOP_HAT_IDS.length} autres chapeaux, secrets, se trouvent uniquement dans les coffres de boss.`,
   outfits: `Changent l'apparence du corps de Tatoune, en jeu. ${OUTFITS.length - SHOP_OUTFIT_IDS.length - 1} autres tenues, secrètes, se trouvent uniquement dans les coffres de boss.`,
-  glasses: 'Purement esthétiques, visibles en jeu sur le visage de Tatoune. Une paire à la fois, ou aucune.',
+  glasses: `Purement esthétiques, visibles en jeu. ${GLASSES.length - SHOP_GLASSES_IDS.length - 1} autres paires, secrètes, se trouvent uniquement dans les coffres de boss.`,
+  chests: 'Chaque coffre contient un chapeau, une tenue ou des lunettes que tu n\'as pas encore, secrets compris, et des pièces.',
   reticles: 'Change la forme de ton curseur de visée en jeu. Il prend toujours la couleur de ton arme et devient rouge quand tu touches.',
 };
 
@@ -269,7 +270,7 @@ function shopItems() {
     });
   }
   if (shopTab === 'glasses') {
-    return GLASSES.map(g => {
+    return GLASSES.filter(g => g.shop).map(g => {
       const owned = isGlassesOwned(g);
       return {
         id: g.id, name: g.name, owned,
@@ -288,6 +289,7 @@ function shopItems() {
       };
     });
   }
+  if (shopTab === 'chests') return CHEST_PACKS.map(p => ({ id: p.id, name: p.name, owned: false, price: p.price, data: p }));
   // Tenues
   return OUTFITS.filter(o => o.shop).map(o => {
     const owned = isOutfitOwned(o);
@@ -304,7 +306,7 @@ const pipsHtml = (l, max) => `<div class="pips">${Array.from({ length: max }, (_
 // animate : rejoue l'animation d'entrée de la liste (ouverture, changement d'onglet) ;
 // pas quand on sélectionne ou achète un article
 // Couleur d'accent d'un article : celle de l'arme, violet pour les chapeaux et les tenues, cyan pour les réticules
-const shopAccent = it => (shopTab === 'weapons' ? it.data.color : shopTab === 'reticles' ? '#3d8bff' : shopTab === 'glasses' ? '#9b5cff' : '#ff5fd2');
+const shopAccent = it => (shopTab === 'weapons' ? it.data.color : shopTab === 'reticles' ? '#3d8bff' : shopTab === 'chests' ? '#ffc21f' : shopTab === 'glasses' ? '#9b5cff' : '#ff5fd2');
 
 // pose : le chapeau ou les lunettes choisis tombent sur la tête de Tatoune en rebondissant
 function renderShop(animate = false, pose = animate) {
@@ -346,6 +348,7 @@ function renderShop(animate = false, pose = animate) {
       if (shopTab === 'hats') drawHatIcon(c, it.data, 64);
       else if (shopTab === 'outfits') drawOutfitIcon(c, it.data, 64);
       else if (shopTab === 'glasses') drawGlassesIcon(c, it.data, 64);
+      else if (shopTab === 'chests') drawChestPackIcon(c, it.data, 64);
       else drawReticleIcon(c, it.data, 64);
     }
     row.onclick = () => { shopSel[shopTab] = it.id; renderShop(false, true); };
@@ -368,16 +371,16 @@ shopObs.observe($('shop-intro')); shopObs.observe($('shop').querySelector('.page
 
 // Article acheté : grande animation avec son dessin (fx.js)
 function playBuyFx(it) {
-  const draw = { hats: drawHatIcon, outfits: drawOutfitIcon, glasses: drawGlassesIcon, reticles: drawReticleIcon }[shopTab];
+  const draw = { hats: drawHatIcon, outfits: drawOutfitIcon, glasses: drawGlassesIcon, reticles: drawReticleIcon, chests: drawChestPackIcon }[shopTab];
   playFx({
     color: shopAccent(it), visual: draw ? fxCanvas(draw, it.data) : it.iconHtml, rise: ['sparkles'],
-    title: `${it.name} <span>${unlockedWord(it.name)} !</span>`,
+    title: shopTab === 'chests' ? `${it.data.n > 1 ? it.data.n + ' coffres' : 'Coffre'} <span>${it.data.n > 1 ? 'achetés' : 'acheté'} !</span>` : `${it.name} <span>${unlockedWord(it.name)} !</span>`,
   });
 }
 
 // Le chapeau ou les lunettes (item) tombent sur Tatoune et rebondissent.
 // draw(objet) redessine l'aperçu avec l'objet donné ; canvas s'écrase un peu à chaque impact.
-const POSE_MS = 800;
+const POSE_MS = 450;
 const POSE_HITS = [[.364, 1], [.727, .45], [.909, .2]]; // impacts du rebond : instant, force
 function poseItem(canvas, item, draw) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(item); return; }
@@ -417,6 +420,11 @@ function renderShopDetail(it, pose = false) {
     body = `
       <div class="sd-desc">${it.data.desc}</div>
       <div class="sd-desc sd-note">S'équipe ici ou depuis la page Personnages.</div>`;
+  } else if (shopTab === 'chests') {
+    const left = [HATS.filter(h => !isHatOwned(h)), OUTFITS.filter(o => !isOutfitOwned(o)), GLASSES.filter(g => !isGlassesOwned(g))].reduce((n, l) => n + l.length, 0);
+    body = `
+      <div class="sd-desc">${it.data.desc}</div>
+      <div class="sd-desc sd-note">${left ? `Encore ${left} objet${left > 1 ? 's' : ''} à découvrir.` : 'Collection complète : les coffres ne donnent plus que des pièces.'}</div>`;
   } else {
     const p = it.data, l = it.level;
     body = `
@@ -455,11 +463,12 @@ function renderShopDetail(it, pose = false) {
 
   const tag = shopTab === 'weapons' ? 'Arme' : shopTab === 'hats' ? (SAVE.hat === it.id ? 'Chapeau · équipé' : 'Chapeau')
     : shopTab === 'reticles' ? (equippedReticle() === it.data ? 'Réticule · équipé' : 'Réticule')
+    : shopTab === 'chests' ? (SAVE.boxes ? `${SAVE.boxes} à ouvrir` : it.data.n > 1 ? `${it.data.n} coffres` : 'Coffre')
     : shopTab === 'glasses' ? (SAVE.glass === it.id ? 'Lunettes · portées' : 'Lunettes')
     : equippedOutfit() === it.data ? 'Tenue · portée' : 'Tenue';
   el.style.setProperty('--ic', shopAccent(it));
   const visual = shopTab === 'hats' || shopTab === 'outfits' || shopTab === 'glasses' ? '<canvas class="sd-hat"></canvas>'
-    : shopTab === 'reticles' ? '<canvas class="sd-ret"></canvas>'
+    : shopTab === 'reticles' || shopTab === 'chests' ? '<canvas class="sd-ret"></canvas>'
     : `<div class="sd-icon">${it.iconHtml || ico(it.icon)}</div>`;
   el.innerHTML = `
     ${visual}
@@ -468,6 +477,7 @@ function renderShopDetail(it, pose = false) {
     ${body}
     <div class="sd-foot">
       ${shopTab === 'reticles' ? `<button class="sd-test secondary">${ico('crosshair')} Tester</button>` : ''}
+      ${shopTab === 'chests' && SAVE.boxes ? `<button class="sd-open secondary">${ico('gift')} Ouvrir un coffre · ${SAVE.boxes}</button>` : ''}
       ${action}
     </div>`;
 
@@ -487,7 +497,9 @@ function renderShopDetail(it, pose = false) {
 
   // Aperçu d'un réticule : en grand, sur fond sombre
   const retCanvas = el.querySelector('.sd-ret');
-  if (retCanvas) drawReticleIcon(retCanvas, it.data, 140);
+  if (retCanvas) (shopTab === 'chests' ? drawChestPackIcon : drawReticleIcon)(retCanvas, it.data, shopTab === 'chests' ? 180 : 140);
+  const openBtn = el.querySelector('.sd-open');
+  if (openBtn) openBtn.onclick = () => { document.querySelector('.ufx')?.remove(); openChestModal(); };
   const testBtn = el.querySelector('.sd-test');
   if (testBtn) testBtn.onclick = () => openReticleTest(it.data);
 
@@ -496,27 +508,23 @@ function renderShopDetail(it, pose = false) {
     equipBtn.onclick = () => {
       if (shopTab === 'reticles') {
         equipReticle(it.id);
-        toast(`${ico('locate-fixed')} <b>${it.name}</b> équipé`);
         renderShop();
         return;
       }
       if (shopTab === 'glasses') {
         const on = SAVE.glass !== it.id;
         equipGlasses(on ? it.id : null);
-        toast(on ? `${ico('glasses')} <b>${it.name}</b> portées` : `${ico('glasses')} Lunettes retirées`);
         renderShop();
         return;
       }
       if (shopTab === 'outfits') {
         const on = equippedOutfit() !== it.data;
         equipOutfit(on ? it.id : null);
-        toast(on ? `${ico('shirt')} <b>${it.name}</b> portée` : `${ico('shirt')} Retour au t-shirt cyan`);
         renderShop();
         return;
       }
       const on = SAVE.hat !== it.id;
       equipHat(on ? it.id : null);
-      toast(on ? `${ico('top-hat')} <b>${it.name}</b> équipé` : `${ico('top-hat')} Chapeau retiré`);
       renderShop();
     };
   }
@@ -525,7 +533,7 @@ function renderShopDetail(it, pose = false) {
   if (btn) {
     btn.onclick = () => {
       const ok = shopTab === 'weapons' ? buyWeapon(it.data) : shopTab === 'hats' ? buyHat(it.data)
-        : shopTab === 'reticles' ? buyReticle(it.data) : shopTab === 'glasses' ? buyGlasses(it.data) : buyOutfit(it.data);
+        : shopTab === 'reticles' ? buyReticle(it.data) : shopTab === 'glasses' ? buyGlasses(it.data) : shopTab === 'chests' ? buyChests(it.data) : buyOutfit(it.data);
       if (ok) {
         playBuyFx(it);
         bumpWallet('coins');
@@ -548,7 +556,7 @@ const curGlasses = () => (isLoanne() ? loanneGlasses() : equippedGlasses());
 function setCharWho(who) {
   charWho = who;
   $('equip-modal').classList.toggle('who-loanne', isLoanne());
-  renderHatButton(); renderOutfitButton(); renderGlassesButton();
+  renderEquipList(true);
 }
 // Bouton « Personnaliser » de chaque vitrine : ouvre la fenêtre d'équipement du personnage
 function openEquipModal(who) {
@@ -559,68 +567,42 @@ function openEquipModal(who) {
 }
 for (const b of document.querySelectorAll('.char-custom')) b.onclick = () => { playSfx('click'); openEquipModal(b.dataset.who); };
 
-// Chapeau équipé (bouton de la page Personnages)
-function renderHatButton() {
-  const cur = curHat();
-  $('char-hat-name').textContent = cur ? cur.name : 'Aucun';
-  const c = $('char-hat-icon');
-  if (cur) drawHatIcon(c, cur, 40);
-  else { c.width = c.height = 0; }
-  $('char-hat-btn').classList.toggle('empty', !cur);
-}
-
-// Tenue portée (bouton de la page Personnages)
-function renderOutfitButton() {
-  const cur = curOutfit();
-  $('char-outfit-name').textContent = cur ? cur.name : '';
-  const c = $('char-outfit-icon');
-  if (cur) drawOutfitIcon(c, cur, 40);
-  else { c.width = c.height = 0; }
-  $('char-outfit-btn').classList.toggle('empty', !cur);
-}
-
 // Gadget équipé (bouton de la page Personnages)
 const gadgetIcon = g => ico(g.icon, 'gadget-ico').replace('<svg ', `<svg style="color:${g.color}" `);
 function renderGadgetButton() {
   const g = equippedGadget();
   $('char-gadget-name').textContent = g.name;
   $('char-gadget-icon').innerHTML = gadgetIcon(g);
+  $('char-gadget-meta').innerHTML = `
+    <span class="gc-chip">${ico('refresh-cw')} ${g.cd} s</span>
+    <span class="gc-chip">${g.dur ? `${ico('timer')} ${g.dur} s` : `${ico('zap')} Instantané`}</span>
+    <kbd>Espace</kbd>`;
   $('char-gadget-desc').textContent = g.desc || '';
   $('char-gadget-btn').style.setProperty('--eq', g.color); // la tuile prend la couleur du gadget
-}
-
-// Lunettes portées (bouton de la page Personnages)
-function renderGlassesButton() {
-  const cur = curGlasses();
-  $('char-glasses-name').textContent = cur ? cur.name : 'Aucunes';
-  const c = $('char-glasses-icon');
-  if (cur) drawGlassesIcon(c, cur, 42);
-  else { c.width = c.height = 0; }
-  $('char-glasses-btn').classList.toggle('empty', !cur);
 }
 
 // Réticule équipé (bouton de la page Personnages)
 function renderReticleButton() {
   const r = equippedReticle();
   $('char-reticle-name').textContent = r.name;
-  drawReticleIcon($('char-reticle-icon'), r, 40);
+  $('char-reticle-meta').innerHTML = `<span class="gc-chip">${ico('crosshair')} ${RETICLES.filter(isReticleOwned).length} / ${RETICLES.length} débloqués</span>`;
+  $('char-reticle-desc').textContent = r.desc || '';
+  drawReticleIcon($('char-reticle-icon'), r, 52);
 }
 
-/* Fenêtre de choix : uniquement les chapeaux / tenues débloqués
+/* Listes de choix : uniquement les objets débloqués
  * (+ « aucun » pour les chapeaux ; la tenue de base fait office de « aucune ») */
 const PICKERS = {
   hat: {
     title: `${ico('top-hat')} Choisis ton chapeau`, all: () => HATS, owned: h => isHatOwned(h) || (isLoanne() && h.id === LOANNE_HAT),
     current: () => curHat(), none: 'Aucun', draw: drawHatIcon,
-    equip: h => (isLoanne() ? equipLoanne('hat', h ? h.id : null) : equipHat(h ? h.id : null)), refresh: () => renderHatButton(),
-    done: h => (h ? `${ico('top-hat')} <b>${h.name}</b> équipé` : `${ico('top-hat')} Chapeau retiré`),
+    equip: h => (isLoanne() ? equipLoanne('hat', h ? h.id : null) : equipHat(h ? h.id : null)), refresh: () => renderEquipList(),
     word: ['chapeau', 'chapeaux', 'débloqués'], color: '#ff5fd2',
   },
   outfit: {
     title: `${ico('shirt')} Choisis ta tenue`, all: () => OUTFITS, owned: isOutfitOwned,
     current: () => curOutfit(), none: null, draw: drawOutfitIcon,
-    equip: o => (isLoanne() ? equipLoanne('outfit', o ? o.id : null) : equipOutfit(o.id)), refresh: () => { renderOutfitButton(); },
-    done: o => `${ico('shirt')} <b>${o.name}</b> portée`,
+    equip: o => (isLoanne() ? equipLoanne('outfit', o ? o.id : null) : equipOutfit(o.id)), refresh: () => renderEquipList(),
     word: ['tenue', 'tenues', 'débloquées'], color: '#3d8bff',
   },
   gadget: {
@@ -637,33 +619,27 @@ const PICKERS = {
       <span class="gc-desc">${g.desc}</span>
       ${on ? `<span class="gc-badge">${ico('check')} Équipé</span>` : ''}`,
     equip: g => equipGadget(g.id), refresh: () => { renderGadgetButton(); renderCharacter(); },
-    done: g => `${gadgetIcon(g)} <b>${g.name}</b> équipé`,
     note: 'Le gadget se lance avec <b>Espace</b> pendant la partie.',
   },
   glasses: {
     title: `${ico('glasses')} Choisis tes lunettes`, all: () => GLASSES, owned: isGlassesOwned,
     current: () => curGlasses(), none: 'Aucunes', draw: drawGlassesIcon,
-    equip: g => (isLoanne() ? equipLoanne('glass', g ? g.id : null) : equipGlasses(g ? g.id : null)), refresh: () => renderGlassesButton(),
-    done: g => (g ? `${ico('glasses')} <b>${g.name}</b> portées` : `${ico('glasses')} Lunettes retirées`),
-    word: ['paire de lunettes', 'lunettes', 'débloquées'], color: '#9b5cff', where: "s'achètent à la boutique",
+    equip: g => (isLoanne() ? equipLoanne('glass', g ? g.id : null) : equipGlasses(g ? g.id : null)), refresh: () => renderEquipList(),
+    word: ['paire de lunettes', 'lunettes', 'débloquées'], color: '#9b5cff',
     empty: "Aucune paire de lunettes pour l'instant : achètes-en à la boutique.",
   },
   reticle: {
     title: `${ico('locate-fixed')} Choisis ton réticule`, all: () => RETICLES, owned: isReticleOwned,
     current: () => equippedReticle(), none: null, draw: (c, r, s) => drawReticleIcon(c, r, s),
     equip: r => equipReticle(r.id), refresh: () => renderReticleButton(),
-    done: r => `${ico('locate-fixed')} <b>${r.name}</b> équipé`,
     word: ['réticule', 'réticules', 'débloqués'], color: '#3d8bff', where: "s'achètent à la boutique",
   },
 };
-function openPickModal(kind) {
+// Remplit grid avec les objets débloqués ; picked() est appelé après un choix
+function fillPicker(kind, grid, note, picked) {
   const P = PICKERS[kind];
-  $('hat-modal-title').innerHTML = P.title;
-  const grid = $('hat-grid');
   grid.innerHTML = '';
-  grid.classList.toggle('gadgets', kind === 'gadget');
   if (P.color) grid.style.setProperty('--gc', P.color); // couleur des cartes (chapeau rose, tenue bleue, réticule cyan)
-  $('hat-modal').classList.toggle('gadgets', kind === 'gadget');
   const cur = P.current();
   const owned = P.all().filter(P.owned);
   const tile = item => {
@@ -673,36 +649,50 @@ function openPickModal(kind) {
       b.className = 'gadget-card' + (on ? ' on' : '');
       b.style.setProperty('--gc', item.color);
       b.innerHTML = P.card(item, on);
-      b.onclick = () => { P.equip(item); $('hat-modal').classList.add('hidden'); P.refresh(); toast(P.done(item)); };
-      grid.appendChild(b);
-      return;
+    } else {
+      b.className = 'hat-tile' + (on ? ' on' : '') + (item ? '' : ' none');
+      b.style.setProperty('--i', grid.children.length);
+      const ic = document.createElement('span');
+      ic.className = 'ht-icon';
+      if (item) { const c = document.createElement('canvas'); ic.appendChild(c); P.draw(c, item, 64); }
+      else ic.innerHTML = ico('x');
+      b.appendChild(ic);
+      b.insertAdjacentHTML('beforeend', `<span class="ht-name">${item ? item.name : P.none}</span>${on ? `<span class="gc-badge">${ico('check')} Équipé</span>` : ''}`);
     }
-    b.className = 'hat-tile' + (on ? ' on' : '') + (item ? '' : ' none');
-    b.style.setProperty('--i', grid.children.length);
-    const ic = document.createElement('span');
-    ic.className = 'ht-icon';
-    if (item) { const c = document.createElement('canvas'); ic.appendChild(c); P.draw(c, item, 64); }
-    else ic.innerHTML = ico('x');
-    b.appendChild(ic);
-    b.insertAdjacentHTML('beforeend', `<span class="ht-name">${item ? item.name : P.none}</span>${on ? `<span class="gc-badge">${ico('check')} Équipé</span>` : ''}`);
-    b.onclick = () => {
-      P.equip(item);
-      $('hat-modal').classList.add('hidden'); // la fenêtre d'équipement reste ouverte derrière
-      P.refresh();
-      toast(P.done(item));
-    };
+    b.onclick = () => { P.equip(item); picked(); P.refresh(); };
     grid.appendChild(b);
   };
   if (P.none) tile(null);
   for (const it of owned) tile(it);
-  if (P.note) { $('hat-modal-note').innerHTML = P.note; showModal('hat-modal'); return; }
+  if (P.note) { note.innerHTML = P.note; return; }
   const total = P.all().length, missing = total - owned.length;
   const [one, many, got] = P.word;
-  $('hat-modal-note').innerHTML = owned.length
+  note.innerHTML = owned.length
     ? `${owned.length} / ${total} ${many} ${got}${missing ? ` · les autres ${P.where || "s'achètent à la boutique ou se trouvent dans les coffres de boss"}` : ' : collection complète !'}`
     : (P.empty || `Aucun ${one} pour l'instant : achètes-en à la boutique ou ouvre des coffres de boss.`);
+}
+
+// Fenêtre de choix du gadget ou du réticule
+function openPickModal(kind) {
+  $('hat-modal-title').innerHTML = PICKERS[kind].title;
+  $('hat-grid').classList.toggle('gadgets', kind === 'gadget');
+  $('hat-modal').classList.toggle('gadgets', kind === 'gadget');
+  fillPicker(kind, $('hat-grid'), $('hat-modal-note'), () => $('hat-modal').classList.add('hidden'));
   showModal('hat-modal');
 }
+
+// Fenêtre « Personnaliser » : onglets Chapeaux / Tenues / Lunettes, liste à droite du personnage.
+// fresh : onglet ou personnage changé (cartes animées, liste en haut) ; sinon on garde la position
+let equipTab = 'hat';
+function renderEquipList(fresh = false) {
+  const grid = $('equip-list'), top = grid.scrollTop, hadFocus = grid.contains(document.activeElement);
+  for (const t of document.querySelectorAll('[data-equiptab]')) t.classList.toggle('active', t.dataset.equiptab === equipTab);
+  grid.classList.toggle('still', !fresh);
+  fillPicker(equipTab, grid, $('equip-note'), () => {});
+  grid.scrollTop = fresh ? 0 : top;
+  if (hadFocus) grid.querySelector('.on')?.focus({ preventScroll: true });
+}
+for (const t of document.querySelectorAll('[data-equiptab]')) t.onclick = () => { equipTab = t.dataset.equiptab; renderEquipList(true); };
 
 /* ---------- Essai d'un réticule (bouton « Tester » de la boutique) ----------
  * Petit stand de tir : des cibles bougent, le réticule suit la souris,
@@ -796,6 +786,7 @@ function showModal(id) {
 }
 // Échap : ferme seulement la fenêtre du dessus (ex. le choix du chapeau, et pas la fenêtre d'équipement derrière)
 function closeTopModal() {
+  if (chestOpen()) return true;
   const open = [...document.querySelectorAll('.modal:not(.hidden)')];
   if (!open.length) return false;
   open[open.length - 1].classList.add('hidden');
@@ -808,14 +799,12 @@ function closeModals() {
   return any;
 }
 for (const m of document.querySelectorAll('.modal')) {
+  if (m.id === 'chest-modal') continue; // coffre : se ferme seulement avec « Merci ! » (chest.js)
   m.addEventListener('pointerdown', e => { if (e.target === m) m.classList.add('hidden'); }); // clic sur le fond : ferme cette fenêtre
   m.querySelector('.modal-close').onclick = () => m.classList.add('hidden');
 }
-$('char-hat-btn').onclick = () => openPickModal('hat');
-$('char-outfit-btn').onclick = () => openPickModal('outfit');
 $('char-gadget-btn').onclick = () => openPickModal('gadget');
 $('char-reticle-btn').onclick = () => openPickModal('reticle');
-$('char-glasses-btn').onclick = () => openPickModal('glasses');
 $('char-upg-btn').onclick = () => { renderUpgrades(true); showModal('upg-modal'); };
 
 /* ---------- Coffres de boss ---------- */
@@ -836,6 +825,17 @@ $('btn-freecoins').onclick = () => {
   refreshCoins();
   playSfx('levelup');
   toast(`${ico('coins')} <b>+${FREE_COINS} pièces</b> !`, 'ok');
+};
+
+// Bouton de test : débloque tous les cosmétiques (chapeaux, tenues, lunettes, réticules), secrets compris
+$('btn-allcosmetics').onclick = () => {
+  const lists = { hats: HATS, outfits: OUTFITS, glasses: GLASSES, reticles: RETICLES };
+  for (const [k, list] of Object.entries(lists)) SAVE[k] = [...new Set([...SAVE[k], ...list.map(x => x.id)])];
+  persist();
+  checkAchievements();
+  renderCharacter();
+  playSfx('levelup');
+  toast(`${ico('shirt')} <b>Tous les cosmétiques</b> sont débloqués !`, 'ok');
 };
 
 // Bouton de test : remet l'énigme à zéro (indices récupérés, fin du jeu, visites du repère)
@@ -865,25 +865,28 @@ $('btn-resetitems').onclick = e => {
   idle();
   const def = defaultSave();
   for (const k of ['weapons', 'hats', 'hat', 'outfits', 'outfit', 'glasses', 'glass', 'reticles', 'reticle', 'loanne', 'achievements']) SAVE[k] = def[k];
-  Object.assign(SAVE.newItems, { weapons: [], hats: [], outfits: [] });
+  Object.assign(SAVE.newItems, { weapons: [], hats: [], outfits: [], glasses: [] });
   checkAchievements(true); // succès déjà remplis : sans messages
   persist();
-  refreshNewDots(); renderHatButton(); renderOutfitButton(); renderCharacter();
+  refreshNewDots(); renderCharacter();
   playSfx('levelup');
   toast(`${ico('undo-2')} Objets débloqués et succès réinitialisés.`, 'ok');
 };
 
 /* Boutons de test : cachés, visibles seulement après avoir tapé le code secret dans le menu.
- * Ils disparaissent dès qu'on quitte le menu ou qu'on recharge la page. */
+ * Ils disparaissent dès qu'on quitte le menu ou qu'on recharge la page.
+ * Le même code, tapé pendant une partie du mode Histoire, lance directement la fin de partie. */
 const TEST_CODE = '0159';
 let testTyped = '';
 window.addEventListener('keydown', e => {
-  if (state !== 'menu') { testTyped = ''; return; }
+  const inRun = state === 'playing' && G && G.mode === 'story' && !G.lair && !G.sandbox;
+  if (e.repeat || (state !== 'menu' && !inRun)) { testTyped = ''; return; }
   const d = /^(Digit|Numpad)(\d)$/.exec(e.code);
   if (!d) return;
   testTyped = (testTyped + d[2]).slice(-TEST_CODE.length);
   if (testTyped === TEST_CODE) {
     testTyped = '';
+    if (inRun) { debugEndRun(); return; }
     $('test-tools').classList.remove('hidden');
     toast(`${ico('settings')} Outils de test activés`, 'ok');
   }
@@ -906,7 +909,6 @@ for (const page of document.querySelectorAll('.overlay.page')) {
 let charRaf = 0;
 function startCharacterPreview() {
   cancelAnimationFrame(charRaf);
-  const W = 150, H = 168;   // fenêtre « Personnaliser »
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const prep = (id, w, h) => {
     const c = $(id);
@@ -914,7 +916,9 @@ function startCharacterPreview() {
     c.style.width = w + 'px'; c.style.height = h + 'px';
     return c.getContext('2d');
   };
-  const gE = prep('equip-canvas', W, H);
+  // Fenêtre « Personnaliser » : le dessin suit aussi la taille de sa vitrine
+  const eStage = $('equip-canvas').parentElement;
+  let EW = 0, EH = 0, gE;
   // Vitrines de Tatoune et Loanne : le dessin suit la taille de la vitrine (donc celle de la fenêtre)
   const stage = $('char-canvas').parentElement;
   let CW = 0, CH = 0, gT, gL;
@@ -934,10 +938,12 @@ function startCharacterPreview() {
     drawPlayerPreview(gT, CW, CH, t, equippedHat(), equippedOutfit(), equippedGlasses());
     gL.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawPlayerPreview(gL, CW, CH, t + 0.37, loanneHat(), loanneOutfit(), loanneGlasses(), 'loanne');
-    // Fenêtre « Personnaliser » ouverte : le personnage habillé, à gauche des tuiles
+    // Fenêtre « Personnaliser » ouverte : le personnage habillé, à gauche de la liste
     if (!$('equip-modal').classList.contains('hidden')) {
+      const h = Math.max(120, Math.floor(Math.min(eStage.clientHeight - 20, eStage.clientWidth * 1.05)));
+      if (h !== EH) { EH = h; EW = Math.round(h * 0.95); gE = prep('equip-canvas', EW, EH); }
       gE.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawPlayerPreview(gE, W, H, t, curHat(), curOutfit(), curGlasses(), charWho);
+      drawPlayerPreview(gE, EW, EH, t, curHat(), curOutfit(), curGlasses(), charWho);
     }
     charRaf = requestAnimationFrame(loop);
   };

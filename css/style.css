@@ -111,12 +111,12 @@ button:disabled:where(:not(.rack-item)), button:disabled:hover:where(:not(.rack-
   transform: skewX(-12deg); box-shadow: none; text-shadow: none;
 }
 /* Reflet qui traverse le bouton au survol (boutons d'action seulement, pas les tuiles ni les cartes) */
-:is(.btns button, #pausebtn, #reroll, #dlg-skip, .tc-start, .tuto-finish, .sd-buy, .upg-open, .login-btns button, #slot-spin)::after {
+:is(.btns button, #pausebtn, #reroll, #dlg-skip, .tc-start, .tuto-finish, .sd-buy, .upg-open, .login-btns button)::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(105deg, transparent 0 38%, rgba(255, 255, 255, .5) 50%, transparent 62% 100%) no-repeat;
   background-size: 260% 100%; background-position: 120% 0;
 }
-:is(.btns button, #pausebtn, #reroll, #dlg-skip, .tc-start, .tuto-finish, .sd-buy, .upg-open, .login-btns button, #slot-spin):is(:hover, .pad-focus):not(:disabled)::after { animation: neonSweep .7s var(--snap) both; }
+:is(.btns button, #pausebtn, #reroll, #dlg-skip, .tc-start, .tuto-finish, .sd-buy, .upg-open, .login-btns button):is(:hover, .pad-focus):not(:disabled)::after { animation: neonSweep .7s var(--snap) both; }
 .btns { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
 :where(button)::before, :where(button)::after { border-radius: inherit; } /* reflets et fonds des boutons */
 /* Éléments qui ressemblent à des boutons : même arrondi */
@@ -1476,7 +1476,6 @@ body.fs-open #mutebtn { right: 178px; }
 .chest-modal.opened .chest-box { pointer-events: none; }
 .chest-modal.opened .chest-box button { pointer-events: auto; }
 .chest-modal.opened :is(.chest-head, .chest-stage, .chest-hint) { display: none; }
-.chest-box .modal-close { position: absolute; top: 24px; right: 28px; z-index: 2; }
 
 .chest-head { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 4px; }
 .chest-tag {
@@ -1788,7 +1787,7 @@ body.fs-open #mutebtn { right: 178px; }
 .hat-tile { animation: cardIn .4s var(--pop) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
 
 /* Boutique : bouton « Tester » d'un réticule + stand de tir */
-.sd-test { align-self: stretch; margin-bottom: 4px; }
+:is(.sd-test, .sd-open) { align-self: stretch; margin-bottom: 4px; }
 .ret-test-box { width: min(720px, 100%); }
 .ret-test-canvas {
   display: block; width: 100%; aspect-ratio: 16 / 9; cursor: none; touch-action: none;
@@ -2124,9 +2123,7 @@ body.fs-open #mutebtn { right: 178px; }
 }
 .equip-grid { gap: 12px; margin-top: 4px; }
 
-#char-hat-btn { --eq: var(--pink); }
-#char-outfit-btn { --eq: var(--blue); }
-#char-reticle-btn { --eq: var(--accent); }
+#char-reticle-btn { --eq: #a56bff; }
 .equip-tile {
   --eq: var(--accent);
   position: relative; gap: 4px; padding: 14px 8px 10px;
@@ -2260,6 +2257,41 @@ body.fs-open #mutebtn { right: 178px; }
  * (compensée par des marges négatives, la mise en page ne bouge pas) et entrée plus douce. */
 #weapons.cards { padding-top: 34px; padding-bottom: 56px; margin-top: -16px; margin-bottom: -34px; }
 #weapons.cards > .card { animation-name: weaponIn; }
+/* Même habillage que les cartes de mode : couleur de l'arme, rayures, losange derrière l'arme, liseré en bas */
+#weapons .card.weapon {
+  --s-line: 85%; display: flex; flex-direction: column; padding: 20px 16px 18px; overflow: hidden;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--wc) 7%, transparent) 16px 30px) bottom / 100% 62% no-repeat,
+    radial-gradient(circle at 50% 78px, color-mix(in srgb, var(--wc) 40%, transparent), transparent 190px),
+    linear-gradient(180deg, color-mix(in srgb, var(--wc) 18%, #0a0e22), #0a0e22 75%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--wc) 26%, transparent), inset 0 -4px 0 var(--wc);
+}
+#weapons .card.weapon:not(.locked):is(:hover, :focus-visible, .pad-focus) { box-shadow: 0 0 28px color-mix(in srgb, var(--wc) 55%, transparent), inset 0 -4px 0 var(--wc); }
+#weapons .card.weapon .icon {
+  position: relative; isolation: isolate; display: grid; place-items: center; flex: none;
+  width: 116px; height: 116px; margin: 0 auto 10px; font-size: 46px; color: var(--wc); filter: none;
+}
+#weapons .card.weapon .icon::before, #weapons .card.weapon .icon::after {
+  content: ''; position: absolute; z-index: -1; inset: 18px; rotate: 45deg; border: 3px solid var(--wc); border-radius: 12px;
+}
+#weapons .card.weapon .icon::before {
+  background: radial-gradient(circle, color-mix(in srgb, var(--wc) 26%, #0a0e22), #0a0e22 75%);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--wc) 50%, transparent);
+}
+#weapons .card.weapon .icon::after { border-width: 2px; animation: gadgetWave 2.4s ease-out infinite; }
+#weapons .card.weapon .icon .wpn-ico { filter: drop-shadow(3px 4px 0 rgba(0, 0, 0, .6)); }
+#weapons .card.weapon .icon .ico { margin: 0; }
+#weapons .card.weapon .name { color: #fff; font-size: 22px; line-height: 1.15; text-shadow: 0 0 14px color-mix(in srgb, var(--wc) 80%, transparent); }
+#weapons .card.weapon .stats { margin-top: auto; padding-top: 12px; }
+#weapons .card.weapon .stat .sval { color: #fff; }
+#weapons .card.weapon .special {
+  display: grid; place-content: center; min-height: 42px; margin-top: 12px; padding: 4px 8px; color: #fff; line-height: 1.25;
+  background: rgba(5, 7, 20, .6); border-radius: 8px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wc) 55%, transparent);
+}
+#weapons .card.weapon .mode-go { --rc: var(--wc); margin-top: 12px; }
+#weapons .card.weapon.locked .special { display: block; margin-top: auto; min-height: 0; padding: 8px; }
+#weapons .card.weapon.locked .icon::after { display: none; }
+@media (max-width: 520px) { .ws-carousel .ws-nav { display: none; } } /* téléphone : on fait défiler au doigt */
 @keyframes weaponIn { from { opacity: 0; translate: 0 32px; rotate: 3deg; scale: .92; } }
 
 /* Boutique : grande fiche de droite au même design que les cartes de gadgets */
@@ -2388,7 +2420,6 @@ body.fs-open #mutebtn { right: 178px; }
 .upg-card .upg-sub { margin-top: 4px; }
 
 /* Lunettes : 5e tuile d'équipement (violet) */
-#char-glasses-btn { --eq: var(--violet); }
 .char-equip .equip-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 1400px) { .char-equip .equip-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1000px) { .char-equip .equip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -2939,30 +2970,25 @@ body.fs-open #mutebtn { right: 178px; }
 .char-card.loanne .char-custom { border-color: var(--red); box-shadow: 0 0 10px rgba(255, 77, 94, .35); text-shadow: 0 0 6px rgba(255, 77, 94, .8); }
 .char-card.loanne .char-custom:hover { background: var(--red); box-shadow: 0 0 16px rgba(255, 77, 94, .65); }
 
-/* Fenêtre d'équipement */
-#equip-modal .modal-box { display: block; width: min(820px, 94vw); padding-bottom: 22px; }
-#equip-modal .modal-box.char-equip { padding-top: 18px; }
-#equip-modal .equip-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; }
-#equip-modal.who-loanne .equip-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#equip-modal.who-loanne #char-reticle-btn { display: none; } /* Loanne : pas de réticule */
+/* Fenêtre « Personnaliser » : le personnage à gauche ; à droite les onglets et la liste des objets */
+#equip-modal .modal-box { align-items: stretch; width: min(1040px, 100%); height: min(86vh, 680px); max-height: none; padding: 18px 22px; }
+#equip-modal .equip-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 22px; }
+#equip-modal .equip-stage { width: 100%; height: 100%; max-height: none; padding: 0; align-self: stretch; }
+#equip-modal .equip-stage .char-canvas { position: absolute; left: 50%; bottom: 16%; translate: -50% 0; }
+#equip-modal .equip-stage .cs-pad { bottom: 16%; width: 210px; height: 46px; }
+#equip-modal .equip-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+#equip-modal .equip-tabs { justify-content: flex-start; padding-left: 6px; }
+#equip-modal .hat-grid { flex: 1; min-height: 0; overflow-y: auto; align-content: start; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+#equip-modal .hat-grid.still .hat-tile { animation: none; }
 @media (max-width: 760px) {
-  #equip-modal .equip-grid, #equip-modal.who-loanne .equip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #equip-modal .modal-box { height: 92vh; padding: 14px; }
+  #equip-modal .equip-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 190px minmax(0, 1fr); gap: 12px; }
+  #equip-modal .equip-stage .char-canvas { bottom: 10px; }
+  #equip-modal .equip-stage .cs-pad { bottom: 12px; width: 124px; height: 28px; }
+  #equip-modal .equip-tabs { gap: 6px; flex-wrap: nowrap; justify-content: center; padding: 0; }
+  #equip-modal .equip-tabs .tab { padding: 7px 9px; font-size: 12px; }
+  #equip-modal .hat-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
 }
-
-#equip-modal .equip-grid, #equip-modal.who-loanne .equip-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-
-/* Fenêtre « Personnaliser » : le personnage à gauche, les tuiles d'équipement à droite */
-#equip-modal .modal-box { width: min(640px, 94vw); }
-#equip-modal .equip-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; margin-top: 14px; }
-#equip-modal .equip-stage { width: 200px; height: 206px; padding-bottom: 14px; }
-#equip-modal .equip-stage .cs-pad { bottom: 18px; width: 124px; height: 28px; }
-#equip-modal .equip-grid, #equip-modal.who-loanne .equip-grid { grid-template-columns: 1fr; margin-top: 0; gap: 10px; }
-@media (max-width: 600px) {
-  #equip-modal .equip-body { grid-template-columns: 1fr; justify-items: center; }
-  #equip-modal .equip-grid, #equip-modal.who-loanne .equip-grid { width: 100%; }
-}
-/* Tuiles Chapeau / Tenue / Lunettes empilées, sur toute la largeur de la colonne de droite */
-#equip-modal .equip-grid { width: 100%; justify-content: stretch; align-content: center; }
 
 /* Dialogues : Loanne toujours à gauche de Tatoune */
 .dlg-left-group { display: flex; align-items: flex-end; animation: heroIn .5s var(--pop); }
@@ -3003,9 +3029,36 @@ body.fs-open #mutebtn { right: 178px; }
 #modes .card.mode:is(:hover, :focus-visible, .pad-focus) .icon { transform: rotate(225deg) scale(1.1); box-shadow: 0 0 30px var(--rc); }
 #modes .card.mode:is(:hover, :focus-visible, .pad-focus) .icon .ico { transform: rotate(-225deg); }
 #modes .card.mode .name { color: var(--rc); font-size: 26px; }
-#modes .card.mode .desc { min-height: 76px; }
+#modes .card.mode .desc { min-height: 76px; margin-bottom: 14px; }
 #modes .card.mode .special { margin-top: auto; padding-top: 12px; font: italic 700 12px var(--font); color: var(--mute); }
 #modes .card.mode .special .ico { color: var(--rc); }
+/* Même habillage que les tuiles gadget / réticule : couleur du mode, rayures, onde autour de l'emblème */
+#modes .card.mode {
+  --s-color: var(--rc); --s-line: 85%; overflow: hidden;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--rc) 8%, transparent) 16px 30px) bottom / 100% 60% no-repeat,
+    radial-gradient(circle at 50% 78px, color-mix(in srgb, var(--rc) 42%, transparent), transparent 210px),
+    linear-gradient(180deg, color-mix(in srgb, var(--rc) 20%, #0a0e22), #0a0e22 75%);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--rc) 28%, transparent), inset 0 -4px 0 var(--rc);
+}
+#modes .card.mode:is(:hover, :focus-visible, .pad-focus) { box-shadow: 0 0 34px color-mix(in srgb, var(--rc) 55%, transparent), inset 0 -4px 0 var(--rc); }
+#modes .card.mode .icon { position: relative; }
+#modes .card.mode .icon::after {
+  content: ''; position: absolute; inset: 0; border: 2px solid var(--rc); border-radius: 12px; pointer-events: none;
+  animation: gadgetWave 2.4s ease-out infinite;
+}
+#modes .card.mode .name { color: #fff; font-size: 32px; letter-spacing: 1px; text-shadow: 0 0 14px color-mix(in srgb, var(--rc) 80%, transparent); }
+#modes .card.mode .special {
+  padding: 5px 12px; margin-top: auto; color: #fff; background: rgba(5, 7, 20, .6); border-radius: 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 55%, transparent);
+}
+.mode-go {
+  display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px;
+  font: italic 900 18px var(--font); text-transform: uppercase; color: var(--rc);
+}
+.mode-go .ico { margin: 0; filter: drop-shadow(0 0 6px var(--rc)); transition: translate .2s var(--snap); }
+:is(#modes, #weapons) .card:is(:hover, .pad-focus):not(.locked) .mode-go .ico { translate: 6px 0; }
+#modes .card.mode.locked .icon::after { display: none; }
 #modes .card.mode.locked { cursor: var(--cur-no); opacity: .55; filter: grayscale(.85); }
 #modes .card.mode.locked:is(:hover, :focus-visible, .pad-focus) .icon { transform: rotate(45deg); box-shadow: none; }
 #modes .card.mode.locked:is(:hover, :focus-visible, .pad-focus) .icon .ico { transform: rotate(-45deg); }
@@ -3034,44 +3087,128 @@ body.fs-open #mutebtn { right: 178px; }
 /* =====================================================================
  *  Bac à sable : machine à sous et râtelier (sandbox.js)
  * ===================================================================== */
-.slot-box { width: min(560px, 100%); }
+/* Les pièces au-dessus du panneau, à gauche (même pastille que dans le menu) */
+#slot-modal { padding: 14px 24px; }
+.slot-wrap { position: relative; animation: popIn .3s var(--pop); width: min(560px, 100%); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
+.slot-wrap > * { pointer-events: auto; }
+.slot-wrap > .wallet-chip { font-size: 24px; padding: 5px 18px; }
+.slot-box { animation: none; width: 100%; max-height: min(calc(100vh - 86px), 740px); overflow-y: auto; }
 .slot-reels {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 14px;
   background: #3a0620; border: 3px solid var(--black); box-shadow: inset 0 0 24px rgba(0, 0, 0, .6);
 }
 .slot-reel {
-  height: 110px; display: grid; place-items: center; overflow: hidden; font-size: 62px;
+  position: relative; height: 110px; display: grid; place-items: center; overflow: hidden; font-size: 62px;
   background: linear-gradient(180deg, var(--mute), #fff 30%, #fff 70%, var(--mute)); border: 3px solid var(--black);
 }
-.slot-reel span { display: block; line-height: 1; }
-.slot-reel.spin span { filter: blur(2px); animation: slotSpin .12s linear infinite; }
-.slot-reel:not(.spin) span { animation: slotStop .3s var(--pop); }
-@keyframes slotSpin { from { transform: translateY(-16px); } to { transform: translateY(16px); } }
-@keyframes slotStop { from { transform: translateY(-22px); } to { transform: none; } }
+.slot-reel span { display: block; width: 100%; line-height: 1; }
+/* Bande de symboles : chaque case fait la hauteur du rouleau (défilement : rollReel, sandbox.js) */
+.slot-strip { position: absolute; inset: 0; will-change: transform; }
+.slot-strip i { display: grid; place-items: center; height: 100%; }
+.slot-reel.fast .slot-strip { filter: blur(2px); }
+.slot-reel:not(.spin) span { animation: slotStop .28s ease-out; }
+@keyframes slotStop { 40% { transform: translateY(9px); } }
+/* Suspense : deux symboles identiques, le dernier rouleau ralentit */
+.slot-reel.match { box-shadow: 0 0 0 3px var(--tc), 0 0 18px var(--tc); }
+.slot-reel.tension { animation: slotTension .55s ease-in-out infinite alternate; }
+@keyframes slotTension {
+  from { box-shadow: 0 0 0 2px var(--tc), 0 0 8px var(--tc); }
+  to { box-shadow: 0 0 0 5px var(--tc), 0 0 34px var(--tc); transform: scale(1.045); }
+}
 .slot-box.win .slot-reels { animation: slotWin .6s ease-out 2; }
 .slot-box.jackpot .slot-reels { animation: slotJack .3s ease-in-out 8; }
 @keyframes slotWin { 50% { box-shadow: 0 0 30px var(--lime), inset 0 0 24px rgba(0, 0, 0, .6); } }
 @keyframes slotJack { 50% { box-shadow: 0 0 50px var(--yellow), inset 0 0 24px rgba(255, 226, 63, .5); transform: scale(1.03); } }
-.slot-msg { min-height: 22px; text-align: center; font: italic 800 15px var(--font); color: var(--ink-soft); }
-.slot-msg.ok { color: var(--lime); }
-.slot-msg.bad { color: var(--red-soft); }
-.slot-controls { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+/* Résultat du tirage : bandeau avec le montant en grand */
+.slot-msg {
+  --mc: var(--accent); min-height: 72px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 6px 12px; text-align: center; border-radius: 10px; color: var(--ink-soft); font: italic 700 14px var(--font);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mc) 26%, transparent) 25% 75%, transparent);
+}
+.slot-msg b { font: italic 900 36px/1.05 var(--font); color: #fff; display: inline-flex; align-items: center; gap: 8px; }
+.slot-msg b.txt { font-size: 22px; }
+.slot-msg.ok { --mc: var(--lime); }
+.slot-msg.ok b { color: var(--lime); text-shadow: 0 0 16px color-mix(in srgb, var(--lime) 70%, transparent); animation: slotRes .5s var(--pop); }
+.slot-msg.hope b { animation: slotRes .3s var(--pop); }
+.slot-msg.even { --mc: var(--yellow); }
+.slot-msg.even b { color: var(--yellow); animation: slotRes .5s var(--pop); }
+.slot-msg.bad { --mc: var(--red); }
+.slot-msg.bad b { color: var(--red-soft); animation: slotRes .3s var(--pop); }
+@keyframes slotRes { from { transform: scale(.4); opacity: 0; } }
+/* Rouleaux gagnants allumés, les autres s'éteignent */
+.slot-reel { transition: filter .2s; }
+.slot-reel.dim { filter: brightness(.42); }
+.slot-reel.hit { box-shadow: 0 0 0 3px var(--lime), 0 0 20px var(--lime); }
+.slot-reel.hit .slot-sym { animation: slotHit .45s ease-in-out 4; }
+@keyframes slotHit { 50% { transform: scale(1.14); } }
+.slot-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 22px; }
 .slot-bets { display: flex; justify-content: center; gap: 10px; }
 /* Symboles dessinés (SVG, voir SLOT_ART dans sandbox.js) */
 .slot-sym { display: block; filter: drop-shadow(0 0 6px var(--sg)); }
-.slot-reel .slot-sym { width: 78px; height: 78px; }
+.slot-reel .slot-sym { width: min(78px, 92%); height: 78px; margin: 0 auto; }
 .slot-pay .slot-sym { display: inline-block; width: 20px; height: 20px; vertical-align: middle; filter: none; }
 .slot-pay .pay-syms, .slot-pay .two { display: inline-flex; align-items: center; gap: 1px; }
 .slot-bet { padding: 7px 14px; font-size: 14px; background: var(--panel2); }
 .slot-bet.on { background: var(--yellow); color: var(--black); }
 .slot-bet .ico { color: var(--coin); }
 .slot-bet.on .ico { color: var(--black); }
-#slot-spin { padding: 10px 22px; }
-.slot-wallet { text-align: center; font: italic 800 15px var(--font); color: var(--coin); }
+.slot-hint { font-size: 13px; color: var(--mute); }
+/* Levier à l'extérieur du panneau, sur son flanc droit. --lv : 1 = en haut, -1 = en bas (la tige pivote vers nous) */
+@property --lv { syntax: '<number>'; inherits: true; initial-value: 1; }
+#slot-spin.slot-lever {
+  position: absolute; left: calc(100% - 2px); top: 127px; width: 62px; height: 146px; padding: 0; /* accroché au bord droit du panneau, à hauteur des rouleaux */ border: 0; background: none; box-shadow: none; transform: none;
+  --lv: 1; transition: --lv .2s var(--snap);
+}
+#slot-spin.slot-lever:is(:hover, .pad-focus) { --lv: .88; }
+.slot-lever i { position: absolute; left: 50%; top: 50%; pointer-events: none; }
+.lv-plate {
+  width: 30px; height: 84px; margin: -42px 0 0 -31px; border: 3px solid var(--black); border-left: 0; border-radius: 0 10px 10px 0;
+  background: linear-gradient(90deg, #3a0620, #7a1040); box-shadow: inset -3px 0 0 rgba(255, 255, 255, .14);
+}
+.lv-rod {
+  width: 12px; height: 54px; margin: -54px 0 0 -6px; border: 3px solid var(--black); border-radius: 5px;
+  background: linear-gradient(90deg, #8d97b8, #fff 45%, #7680a4);
+  transform-origin: 50% 100%; transform: scaleY(var(--lv));
+}
+.lv-hub {
+  width: 28px; height: 28px; margin: -14px 0 0 -14px; border: 3px solid var(--black); border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff, #8d97b8 60%, #5b6488);
+}
+.lv-ball {
+  width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 3px solid var(--black); border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff 0 9%, #ff7d9a 18%, #ff2e55 50%, #b00f35);
+  box-shadow: 0 0 12px rgba(255, 46, 85, .55);
+  transform: translateY(calc(var(--lv) * -54px)) scale(calc(1.07 - var(--lv) * .07)); /* plus grosse en bas : elle vient vers nous */
+}
+.slot-lever:is(:hover, .pad-focus) .lv-ball { box-shadow: 0 0 20px rgba(255, 46, 85, .95); }
+#slot-spin.slot-lever.pull { animation: leverPull .95s both; }
+#slot-spin.slot-lever.stuck { animation: leverStuck .35s ease-out; }
+@keyframes leverPull {
+  0% { --lv: 1; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  28% { --lv: -1; }
+  40% { --lv: -1; animation-timing-function: cubic-bezier(.3, 0, .5, 1); }
+  72% { --lv: 1.06; }
+  85% { --lv: .93; }
+  100% { --lv: 1; }
+}
+@keyframes leverStuck { 30% { --lv: .7; } 60% { --lv: 1.04; } }
+.slot-net { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; text-align: center; }
+.slot-net div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: rgba(255, 255, 255, .04); }
+.slot-net span { font-size: 12px; color: var(--mute); }
+.slot-net b { font: italic 800 20px var(--font); color: var(--ink-soft); }
+.slot-net b.up { color: var(--lime); }
+.slot-net b.down { color: var(--red-soft); }
 .slot-pay { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; font-size: 13px; }
 .slot-pay div { display: flex; align-items: center; gap: 8px; padding: 3px 8px; background: rgba(255, 255, 255, .04); }
 .slot-pay b { color: var(--yellow); }
 .slot-pay .two { margin-left: auto; color: var(--mute); font-size: 12px; }
+/* Écran étroit : place pour le levier à droite */
+@media (max-width: 720px) { #slot-modal { padding: 14px 66px 14px 14px; } }
+@media (max-width: 520px) {
+  .slot-pay { grid-template-columns: 1fr; }
+  .slot-net div { justify-content: space-between; padding: 8px 4px; }
+  .slot-net b { font-size: 17px; }
+}
 
 .rack-box { width: min(660px, 100%); }
 .rack-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; overflow-y: auto; padding: 4px 8px 8px 4px; }
@@ -3114,6 +3251,16 @@ body.fs-open #mutebtn { right: 178px; }
 .tuto-card {
   width: min(952px, 100%); display: flex; align-items: center; gap: 22px; padding: 16px 22px; cursor: var(--cur-pointer); transition: transform .15s var(--pop), box-shadow .15s;
 }
+#tuto-card { /* même habillage que les cartes de mode */
+  --s-line: 85%; overflow: hidden;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--lime) 7%, transparent) 16px 30px) right / 55% 100% no-repeat,
+    radial-gradient(circle at 56px 50%, color-mix(in srgb, var(--lime) 32%, transparent), transparent 220px),
+    linear-gradient(100deg, color-mix(in srgb, var(--lime) 14%, #0a0e22), #0a0e22 75%);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--lime) 22%, transparent), inset 4px 0 0 var(--lime);
+}
+#tuto-card:is(:hover, :focus-visible, .pad-focus) { box-shadow: 0 0 30px color-mix(in srgb, var(--lime) 45%, transparent), inset 4px 0 0 var(--lime); }
+#tuto-card .tc-name { color: #fff; font-size: 28px; text-shadow: 0 0 14px color-mix(in srgb, var(--lime) 70%, transparent); }
 .tuto-card:hover, .tuto-card:focus-visible { transform: translateY(-3px); outline: none; }
 .tc-icon {
   flex: none; width: 54px; height: 54px; margin: 6px; display: grid; place-items: center; font-size: 26px;
@@ -3243,6 +3390,7 @@ html.dom-cursor .neo-cursor.on { display: block; }
 #character.page { overflow: hidden; padding-bottom: 28px; }
 #character .char-body { width: min(1560px, 100%); flex: 1 1 auto; min-height: 0; display: flex; }
 #character .cp {
+  width: 100%; /* sinon la page rétrécit quand les textes du gadget et du réticule sont courts */
   flex: 1 1 auto; min-height: 0; max-height: 860px; display: grid; gap: 16px;
   grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr);
 }
@@ -3272,7 +3420,7 @@ html.dom-cursor .neo-cursor.on { display: block; }
 /* --- Gadget et Réticule : tuile couchée, icône à gauche, texte à droite --- */
 #character .char-equip { display: flex; flex-direction: column; overflow: visible; }
 #character .char-equip h3 { align-self: flex-start; }
-#character .char-equip .equip-grid { flex: 1 1 auto; grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
+#character .char-equip .equip-grid { flex: 1 1 auto; display: flex; width: 100%; margin-top: 6px; } /* une seule tuile, toujours sur toute la largeur */
 #character .char-equip .equip-tile {
   display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; row-gap: 3px;
   align-content: center; justify-items: start; padding: 12px 16px; text-align: left;
@@ -3282,6 +3430,49 @@ html.dom-cursor .neo-cursor.on { display: block; }
 #character .char-equip .equip-tile b { grid-column: 2; grid-row: 3; }
 #character .char-equip .eq-desc { grid-column: 2; grid-row: 4; margin: 0; text-align: left; }
 #character .char-equip .equip-tile::before, #character .char-equip .equip-tile::after { grid-column: auto; }
+/* Gadget et réticule : tuile à leur couleur (--eq), rayures, emblème qui pulse et flèche à droite */
+#character :is(#char-gadget-btn, #char-reticle-btn) {
+  --gc: var(--eq); --s-line: 85%;
+  grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 20px; row-gap: 5px; padding: 12px 18px; overflow: hidden;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--eq) 9%, transparent) 16px 30px) right / 55% 100% no-repeat,
+    radial-gradient(circle at 60px 50%, color-mix(in srgb, var(--eq) 42%, transparent), transparent 210px),
+    linear-gradient(100deg, color-mix(in srgb, var(--eq) 20%, #0a0e22), #0a0e22 75%);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--eq) 28%, transparent), inset 4px 0 0 var(--eq);
+}
+#character :is(#char-gadget-btn, #char-reticle-btn):is(:hover, :focus-visible, .pad-focus) { box-shadow: 0 0 28px color-mix(in srgb, var(--eq) 55%, transparent), inset 4px 0 0 var(--eq); }
+#character :is(#char-gadget-btn, #char-reticle-btn) .eq-icon { grid-row: 1 / span 3; font-size: 36px; width: 84px; height: 84px; }
+#character :is(#char-gadget-btn, #char-reticle-btn) .eq-icon::after { /* onde en losange autour de l'emblème */
+  content: ''; position: absolute; inset: 9px; rotate: 45deg; border: 2px solid var(--eq); border-radius: 9px; pointer-events: none;
+  animation: gadgetWave 2.4s ease-out infinite;
+}
+@keyframes gadgetWave { from { scale: 1; opacity: .8; } 70%, to { scale: 1.45; opacity: 0; } }
+#character :is(#char-gadget-btn, #char-reticle-btn) .eq-icon .ico { transition: scale .25s var(--pop), rotate .25s var(--pop); }
+#character :is(#char-gadget-btn, #char-reticle-btn):is(:hover, .pad-focus) .eq-icon .ico { scale: 1.18; rotate: -8deg; }
+#character #char-reticle-btn canvas { filter: drop-shadow(0 0 5px var(--eq)); transition: scale .25s var(--pop), rotate .25s var(--pop); }
+#character #char-reticle-btn:is(:hover, .pad-focus) canvas { scale: 1.15; rotate: 90deg; }
+#character :is(#char-gadget-btn, #char-reticle-btn) b { grid-row: 1; align-self: end; font-size: 25px; line-height: 1.1; letter-spacing: 1px; }
+#character :is(#char-gadget-btn, #char-reticle-btn) .gc-meta { grid-column: 2; grid-row: 2; justify-content: flex-start; align-items: center; flex-wrap: nowrap; white-space: nowrap; gap: 8px; padding-left: 3px; }
+#character :is(#char-gadget-btn, #char-reticle-btn) .gc-meta kbd { font-size: 11px; padding: 1px 8px; }
+/* Description sur toute la largeur, hauteur toujours réservée : la tuile garde la même taille quel que soit le choix */
+#character :is(#char-gadget-btn, #char-reticle-btn) { flex: 1 1 100%; width: 100%; min-width: 0; }
+#character :is(#char-gadget-btn, #char-reticle-btn) .eq-desc { grid-column: 2 / -1; grid-row: 3; min-height: 2.7em; opacity: 1; }
+#character :is(#char-gadget-btn, #char-reticle-btn) .eq-go { grid-column: 3; grid-row: 1 / span 2; align-self: center; color: var(--eq); transition: translate .2s var(--snap); }
+#character :is(#char-gadget-btn, #char-reticle-btn) .eq-go .ico { width: 30px; height: 30px; margin: 0; filter: drop-shadow(0 0 6px var(--eq)); }
+#character :is(#char-gadget-btn, #char-reticle-btn):is(:hover, .pad-focus) .eq-go { translate: 6px 0; }
+@media (max-width: 1450px) {
+  #character :is(#char-gadget-btn, #char-reticle-btn) { column-gap: 14px; padding: 12px 14px; }
+  #character :is(#char-gadget-btn, #char-reticle-btn) b { font-size: 21px; }
+  #character :is(#char-gadget-btn, #char-reticle-btn) .eq-desc { min-height: 4.05em; }
+}
+@media (min-width: 1001px) and (max-width: 1180px) { #char-gadget-btn .gc-meta kbd { display: none; } }
+@media (max-width: 520px) {
+  #character :is(#char-gadget-btn, #char-reticle-btn) { column-gap: 12px; padding: 12px; }
+  #character :is(#char-gadget-btn, #char-reticle-btn) .eq-icon { width: 62px; height: 62px; font-size: 27px; }
+  #character :is(#char-gadget-btn, #char-reticle-btn) .gc-meta { gap: 6px; }
+  #character :is(#char-gadget-btn, #char-reticle-btn) .gc-meta kbd { display: none; } /* pas de clavier sur téléphone */
+  #character :is(#char-gadget-btn, #char-reticle-btn) .eq-go .ico { width: 22px; height: 22px; }
+}
 #character .char-equip .char-note { margin: 10px 0 0; font-size: 12px; }
 #character .gadget-note { color: var(--red-soft); }
 #character .gadget-note .ico { color: var(--red); }
@@ -3296,11 +3487,29 @@ html.dom-cursor .neo-cursor.on { display: block; }
   text-align: left; transform: none;
 }
 /* Vert : la couleur des points d'amélioration */
-.upg-open, .upg-open:hover { background: var(--lime); border-color: var(--lime); color: var(--black); }
-.upg-open { box-shadow: 0 0 8px rgba(125, 255, 106, .5), 0 0 20px rgba(125, 255, 106, .25); }
-.upg-open:hover { transform: translateY(-2px); box-shadow: 0 0 12px rgba(125, 255, 106, .75), 0 0 26px rgba(125, 255, 106, .4); }
 .upg-open:active { transform: translateY(1px); }
-.upg-open > .ico { width: 28px; height: 28px; margin: 0; }
+/* Même habillage que les tuiles gadget / réticule, en vert et sans liseré */
+#char-upg-btn, #char-upg-btn:hover {
+  overflow: hidden; color: #fff; border: 1px solid color-mix(in srgb, var(--lime) 85%, transparent);
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--lime) 10%, transparent) 16px 30px) right / 55% 100% no-repeat,
+    radial-gradient(circle at 44px 50%, color-mix(in srgb, var(--lime) 45%, transparent), transparent 190px),
+    linear-gradient(100deg, color-mix(in srgb, var(--lime) 24%, #0a0e22), #0a0e22 80%);
+}
+#char-upg-btn { box-shadow: 0 0 16px color-mix(in srgb, var(--lime) 32%, transparent); }
+#char-upg-btn:is(:hover, :focus-visible, .pad-focus) { transform: translateY(-2px); box-shadow: 0 0 28px color-mix(in srgb, var(--lime) 60%, transparent); }
+.uo-icon { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; color: var(--lime); }
+.uo-icon::before, .uo-icon::after { content: ''; position: absolute; inset: 7px; rotate: 45deg; border: 2px solid var(--lime); border-radius: 7px; }
+.uo-icon::before { background: #0a0e22; box-shadow: 0 0 12px color-mix(in srgb, var(--lime) 55%, transparent); }
+.uo-icon::after { animation: gadgetWave 2.4s ease-out infinite; }
+.uo-icon .ico { position: relative; z-index: 1; width: 23px; height: 23px; margin: 0; filter: drop-shadow(0 0 5px var(--lime)); transition: scale .25s var(--pop), translate .25s var(--pop); }
+#char-upg-btn:is(:hover, .pad-focus) .uo-icon .ico { scale: 1.15; translate: 0 -2px; }
+#char-upg-btn .uo-text { flex: 1; min-width: 0; }
+#char-upg-btn .uo-text b { color: #fff; text-shadow: 0 0 12px color-mix(in srgb, var(--lime) 75%, transparent); }
+#char-upg-btn .uo-text small { color: var(--lime); opacity: 1; }
+.uo-go { flex: none; display: grid; color: var(--lime); transition: translate .2s var(--snap); }
+.uo-go .ico { width: 26px; height: 26px; margin: 0; filter: drop-shadow(0 0 6px var(--lime)); }
+#char-upg-btn:is(:hover, .pad-focus) .uo-go { translate: 5px 0; }
 .uo-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .uo-text b { font: 19px/1.1 var(--title); letter-spacing: 1px; }
 .uo-text small { font: italic 600 12px var(--font); letter-spacing: 0; text-transform: none; opacity: .85; }
@@ -3602,3 +3811,52 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 #choices.cats .card { border-width: 2px; }
 #choices.cats .card .desc { min-height: 40px; }
 .cat-count { margin-top: auto; padding-top: 8px; font: italic 800 12px var(--font); letter-spacing: .5px; color: var(--rc); }
+
+/* Cartes d'atouts et de catégories (niveau supérieur) : même habillage que les cartes de mode et d'arme */
+#choices .card {
+  --s-line: 85%; width: 264px; display: flex; flex-direction: column; align-items: center; padding: 46px 18px 18px;
+  min-height: 424px; /* même hauteur pour tous : celle de l'atout au texte le plus long (Drones incendiaires) */ overflow: hidden;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--rc) 8%, transparent) 16px 30px) bottom / 100% 55% no-repeat,
+    radial-gradient(circle at 50% 100px, color-mix(in srgb, var(--rc) 42%, transparent), transparent 200px),
+    linear-gradient(180deg, color-mix(in srgb, var(--rc) 20%, #0a0e22), #0a0e22 75%);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--rc) 28%, transparent), inset 0 -4px 0 var(--rc);
+}
+#choices .card:is(:hover, :focus-visible, .pad-focus) { box-shadow: 0 0 34px color-mix(in srgb, var(--rc) 55%, transparent), inset 0 -4px 0 var(--rc); }
+#choices .card .icon { position: relative; flex: none; }
+#choices .card .icon::after {
+  content: ''; position: absolute; inset: 0; border: 2px solid var(--rc); border-radius: 12px; pointer-events: none;
+  animation: gadgetWave 2.4s ease-out infinite;
+}
+#choices .card .name { color: #fff; font-size: 25px; line-height: 1.15; margin-bottom: 8px; text-shadow: 0 0 14px color-mix(in srgb, var(--rc) 80%, transparent); }
+#choices .card .lvlgauge { align-self: stretch; }
+#choices .card .desc { font-size: 14px; color: var(--ink); margin-bottom: 14px; }
+#choices .card .mode-go { margin-top: auto; }
+#choices .card:is(:hover, .pad-focus) .mode-go .ico { translate: 6px 0; }
+#choices .card .icon { width: 72px; height: 72px; margin: 14px auto 26px; font-size: 34px; }
+#choices .card .key { color: #fff; box-shadow: inset 0 0 0 1px var(--rc); }
+#choices .card .rar { left: 46px; right: 46px; } /* centrée sur la carte */
+#choices .card .cat-count {
+  margin-top: auto; padding: 5px 12px; color: #fff; background: rgba(5, 7, 20, .6); border-radius: 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 55%, transparent);
+}
+#choices .card .cat-count + .mode-go { margin-top: 12px; }
+@media (max-width: 520px) { /* téléphone : cartes empilées, donc plus compactes */
+  #choices .card { width: 280px; min-height: 308px; padding: 40px 16px 14px; }
+  #choices .card .icon { width: 50px; height: 50px; margin: 8px auto 16px; font-size: 25px; }
+  #choices .card .name { font-size: 22px; margin-bottom: 4px; }
+  #choices .card .desc { min-height: 0; margin-bottom: 6px; }
+  #choices .card .mode-go { display: none; }
+}
+@media (max-height: 760px) and (min-width: 521px) { /* écran peu haut : « Relancer » reste visible */
+  #choices .card { min-height: 324px; padding: 40px 16px 14px; }
+  #choices .card .icon { width: 52px; height: 52px; margin: 8px auto 16px; font-size: 26px; }
+  #choices .card .name { font-size: 22px; margin-bottom: 4px; }
+  #choices .card .lvlgauge { margin-bottom: 6px; }
+  #choices .card .desc { font-size: 13px; margin-bottom: 8px; }
+  #lu-title { margin-bottom: 0; }
+}
+
+/* Scène de mort (death.js) : l'interface s'efface */
+#hud { transition: opacity .35s; }
+#hud.dying { opacity: 0; }

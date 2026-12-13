@@ -220,6 +220,27 @@ function drawChestPickup(g, x, y, s, t) {
 /* =====================================================================
  *  Fenêtre d'ouverture
  * ===================================================================== */
+/* Icône d'un lot de coffres (boutique) : un coffre devant, les autres derrière */
+function drawChestPackIcon(canvas, pack, size) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = canvas.height = size * dpr;
+  canvas.style.width = canvas.style.height = size + 'px';
+  const g = canvas.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // x, y du bas du coffre et largeur, en part de la taille de l'icône (du fond vers l'avant)
+  const spots = { 1: [[.5, .84, .8]], 3: [[.5, .55, .46], [.27, .88, .46], [.73, .88, .46]],
+    5: [[.3, .45, .38], [.7, .45, .38], [.5, .67, .4], [.22, .9, .4], [.78, .9, .4]] }[pack.n];
+  for (const [x, y, w] of spots) {
+    g.save();
+    g.translate(x * size, y * size);
+    g.scale(w * size / CHEST_W, w * size / CHEST_W);
+    drawChest(g);
+    g.restore();
+  }
+}
+
+const chestOpen = () => !$('chest-modal').classList.contains('hidden');
+
 function openChestModal() {
   const r = openBox();
   if (!r) return;
@@ -230,7 +251,8 @@ function openChestModal() {
   });
   chest.last = performance.now();
   // Mise à jour immédiate de la page Personnages (la récompense est déjà enregistrée)
-  renderHatButton(); renderOutfitButton(); renderCharacter(); refreshCoins(); refreshMenuChest(); refreshNewDots();
+  renderCharacter(); refreshCoins(); refreshMenuChest(); refreshNewDots();
+  if (state === 'shop') renderShop(); // ouvert depuis la boutique : nombre de coffres et objets à jour
 
   const m = $('chest-modal');
   m.classList.remove('opened');
@@ -238,6 +260,7 @@ function openChestModal() {
   m.querySelector('.ufx')?.remove();
   $('chest-actions').innerHTML = '';
   $('chest-left').textContent = SAVE.boxes > 0 ? `Encore ${SAVE.boxes} ${SAVE.boxes > 1 ? 'coffres' : 'coffre'}` : 'Dernier coffre';
+  document.activeElement?.blur(); // Entrée ne doit pas rappuyer sur le bouton resté derrière
   showModal('chest-modal');
   sizeChestCanvas();
   cancelAnimationFrame(chest.raf);
@@ -354,17 +377,19 @@ function chestLand() {
 function chestExplode() {
   chest.phase = 'open'; chest.t = 0; chest.charge = 1;
   $('chest-modal').classList.add('opened'); // le coffre et le titre laissent la place à l'animation
-  if (chest.result.hat || chest.result.outfit) chestItemFx(); else chestCoinsFx(true);
+  if (chestItem(chest.result)) chestItemFx(); else chestCoinsFx(true);
 }
+
+const chestItem = r => r.hat || r.outfit || r.glasses; // objet gagné (null : seulement des pièces)
 
 // Objet gagné : il s'écrase dans le losange, le coffre vole en éclats
 function chestItemFx() {
-  const r = chest.result, item = r.hat || r.outfit;
+  const r = chest.result, item = chestItem(r);
   playFx({
     color: '#22a7ff', hold: true, parent: $('chest-modal'), burst: CHEST_BITS, rise: ['sparkles'],
-    visual: r.hat ? fxCanvas(drawHatIcon, item) : fxCanvas(drawOutfitIcon, item),
+    visual: fxCanvas(r.hat ? drawHatIcon : r.outfit ? drawOutfitIcon : drawGlassesIcon, item),
     title: `${item.name} <span>${unlockedWord(item.name)} !</span>`,
-    sub: (r.hat ? 'Nouveau chapeau' : 'Nouvelle tenue') + (item.shop ? '' : ' · objet secret'),
+    sub: (r.hat ? 'Nouveau chapeau' : r.outfit ? 'Nouvelle tenue' : 'Nouvelles lunettes') + (item.shop ? '' : ' · objet secret'),
   });
 }
 
@@ -466,7 +491,7 @@ function drawChestParts(g) {
    Étape 2 : les pièces → « Merci ! » (ou coffre suivant) */
 function chestReveal() {
   chest.revealed = true;
-  if (!chest.result.hat && !chest.result.outfit) { chestCoinsReady(); return; }
+  if (!chestItem(chest.result)) { chestCoinsReady(); return; }
   chest.phase = 'item';
   chestActions([['Suivant ' + ico('chevron-right'), '', () => { chestCoinsFx(false); chestCoinsReady(); }]]);
 }
@@ -493,7 +518,7 @@ function chestActions(list) {
 }
 
 $('chest-modal').addEventListener('pointerdown', e => {
-  if ((chest.phase !== 'charge' && chest.phase !== 'drop') || e.target.closest('.modal-close')) return;
+  if (chest.phase !== 'charge' && chest.phase !== 'drop') return;
   chestTap();
   e.stopImmediatePropagation();
 });

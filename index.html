@@ -99,8 +99,8 @@
         <button id="btn-play" class="big"><svg class="ico i-play"><use href="#i-play"/></svg> Lancer une partie</button>
         <button id="btn-character" class="secondary"><svg class="ico i-users"><use href="#i-users"/></svg> Personnages</button>
         <button id="btn-shop" class="secondary"><svg class="ico i-shopping-cart"><use href="#i-shopping-cart"/></svg> Boutique</button>
-        <button id="opencodex" class="secondary"><svg class="ico i-book-open"><use href="#i-book-open"/></svg> Encyclopédie<span class="new-dot hidden" data-new-for="all" title="Nouveautés débloquées"></span></button>
         <button id="btn-achievements" class="secondary"><svg class="ico i-trophy"><use href="#i-trophy"/></svg> Succès<span id="ach-dot" class="new-dot hidden" title="Récompenses à récupérer"></span></button>
+        <button id="opencodex" class="secondary"><svg class="ico i-book-open"><use href="#i-book-open"/></svg> Encyclopédie<span class="new-dot hidden" data-new-for="all" title="Nouveautés débloquées"></span></button>
         <button id="btn-help" class="secondary"><svg class="ico i-circle-help"><use href="#i-circle-help"/></svg> Aide</button>
       </div>
       <button id="menu-chest" class="menu-chest hidden" type="button"></button>
@@ -108,6 +108,7 @@
       <div id="test-tools" class="test-tools hidden">
         <button id="btn-freebox" class="text-btn" type="button"><svg class="ico i-gift"><use href="#i-gift"/></svg> Gagner un coffre</button>
         <button id="btn-freecoins" class="text-btn" type="button"><svg class="ico i-coins"><use href="#i-coins"/></svg> Gagner 500 pièces</button>
+        <button id="btn-allcosmetics" class="text-btn" type="button"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Débloquer tous les cosmétiques</button>
         <button id="btn-resetriddle" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> Réinitialiser l'énigme</button>
         <button id="btn-resetitems" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser objets et succès</span></button>
       </div>
@@ -234,8 +235,10 @@
             <div class="equip-grid">
               <button id="char-gadget-btn" class="equip-tile eq-wide" title="Changer de gadget (Espace en jeu)">
                 <span id="char-gadget-icon" class="eq-icon gadget-icon"></span>
-                <small>Gadget · Espace</small><b id="char-gadget-name">Dash</b>
+                <b id="char-gadget-name">Dash</b>
+                <span id="char-gadget-meta" class="gc-meta"></span>
                 <span id="char-gadget-desc" class="eq-desc"></span>
+                <span class="eq-go"><svg class="ico i-chevron-right"><use href="#i-chevron-right"/></svg></span>
               </button>
             </div>
             <p class="char-note gadget-note"><svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Loanne t'apporte parfois son soutien en utilisant ses gadgets secrets.</p>
@@ -243,9 +246,12 @@
           <section class="char-panel char-equip char-reticle">
             <h3>Réticule</h3>
             <div class="equip-grid">
-              <button id="char-reticle-btn" class="equip-tile" title="Changer de réticule">
+              <button id="char-reticle-btn" class="equip-tile eq-wide" title="Changer de réticule">
                 <span class="eq-icon"><canvas id="char-reticle-icon"></canvas></span>
-                <small>Réticule</small><b id="char-reticle-name">Croix</b>
+                <b id="char-reticle-name">Croix</b>
+                <span id="char-reticle-meta" class="gc-meta"></span>
+                <span id="char-reticle-desc" class="eq-desc"></span>
+                <span class="eq-go"><svg class="ico i-chevron-right"><use href="#i-chevron-right"/></svg></span>
               </button>
             </div>
             <p class="char-note">Le viseur affiché à la place de la souris pendant la partie.</p>
@@ -255,8 +261,9 @@
           <h3>Statistiques</h3>
           <div id="char-stats" class="char-grid"></div>
           <button id="char-upg-btn" class="upg-open" title="Bonus permanents, achetés avec des points d'amélioration">
-            <svg class="ico i-trending-up"><use href="#i-trending-up"/></svg>
+            <span class="uo-icon"><svg class="ico i-trending-up"><use href="#i-trending-up"/></svg></span>
             <span class="uo-text"><b>Améliorations</b><small id="char-upg-count"></small></span>
+            <span class="uo-go"><svg class="ico i-chevron-right"><use href="#i-chevron-right"/></svg></span>
           </button>
         </section>
       </div>
@@ -280,6 +287,7 @@
         <button data-shoptab="outfits" class="tab"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Tenues</button>
         <button data-shoptab="glasses" class="tab"><svg class="ico i-glasses"><use href="#i-glasses"/></svg> Lunettes</button>
         <button data-shoptab="reticles" class="tab"><svg class="ico i-locate-fixed"><use href="#i-locate-fixed"/></svg> Réticules</button>
+        <button data-shoptab="chests" class="tab"><svg class="ico i-gift"><use href="#i-gift"/></svg> Coffres</button>
       </nav>
       <p id="shop-intro" class="page-intro"></p>
       <div class="shop-main">
@@ -394,7 +402,7 @@
       </section>
       <section>
         <h3><svg class="ico i-gift"><use href="#i-gift"/></svg> Coffres et chapeaux</h3>
-        <p>Ramasse le <b>coffre</b> lâché par chaque boss. Tu l'ouvres ensuite depuis le <b>menu principal</b> : il contient à chaque fois un <b>chapeau</b> ou une <b>tenue</b> que tu n'as pas encore, et des <b>pièces</b>. Une partie des chapeaux s'achète dans la boutique ; les <b>chapeaux secrets</b> ne se trouvent que dans les coffres. Ils s'équipent depuis la page Personnages, et l'onglet Chapeaux de l'encyclopédie montre combien il t'en reste à découvrir.</p>
+        <p>Ramasse le <b>coffre</b> lâché par chaque boss. Tu l'ouvres ensuite depuis le <b>menu principal</b> : il contient à chaque fois un <b>chapeau</b>, une <b>tenue</b> ou des <b>lunettes</b> que tu n'as pas encore, et des <b>pièces</b>. Une partie des chapeaux s'achète dans la boutique ; les <b>chapeaux secrets</b> ne se trouvent que dans les coffres. Ils s'équipent depuis la page Personnages, et l'onglet Chapeaux de l'encyclopédie montre combien il t'en reste à découvrir.</p>
       </section>
     </div>
     <div id="help-story" class="lore hidden" data-help-panel="story"></div>
@@ -410,11 +418,12 @@
     </header>
     <div class="page-body">
     <div class="tabs">
-      <button data-tab="enemies" class="tab active">Ennemis</button>
+      <button data-tab="upgrades" class="tab active">Atouts</button>
+      <button data-tab="enemies" class="tab">Ennemis</button>
       <button data-tab="weapons" class="tab">Armes<span class="new-dot hidden" data-new-for="weapons"></span></button>
       <button data-tab="hats" class="tab">Chapeaux<span class="new-dot hidden" data-new-for="hats"></span></button>
       <button data-tab="outfits" class="tab">Tenues<span class="new-dot hidden" data-new-for="outfits"></span></button>
-      <button data-tab="upgrades" class="tab">Atouts</button>
+      <button data-tab="glasses" class="tab">Lunettes<span class="new-dot hidden" data-new-for="glasses"></span></button>
       <button data-tab="riddle" class="tab">Énigme<span class="new-dot hidden" data-new-for="riddle"></span></button>
     </div>
     <div id="codexbody"></div>
@@ -535,7 +544,6 @@
   <!-- Fenêtre : ouverture d'un coffre de boss (animée, voir chest.js) -->
   <div id="chest-modal" class="modal chest-modal hidden" role="dialog" aria-modal="true" aria-label="Ouverture d'un coffre">
     <div class="chest-box">
-      <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
       <div class="chest-head">
         <span class="chest-tag"><svg class="ico i-gift"><use href="#i-gift"/></svg> Coffre de boss</span>
         <span id="chest-left" class="chest-left"></span>
@@ -573,20 +581,15 @@
           <canvas id="equip-canvas" class="char-canvas"></canvas>
           <span class="cs-beam"></span>
         </div>
-            <div class="equip-grid">
-              <button id="char-hat-btn" class="equip-tile" title="Changer de chapeau">
-                <span class="eq-icon"><canvas id="char-hat-icon"></canvas></span>
-                <small>Chapeau</small><b id="char-hat-name">aucun</b>
-              </button>
-              <button id="char-outfit-btn" class="equip-tile" title="Changer de tenue">
-                <span class="eq-icon"><canvas id="char-outfit-icon"></canvas></span>
-                <small>Tenue</small><b id="char-outfit-name">T-shirt cyan</b>
-              </button>
-              <button id="char-glasses-btn" class="equip-tile" title="Changer de lunettes">
-                <span class="eq-icon"><canvas id="char-glasses-icon"></canvas></span>
-                <small>Lunettes</small><b id="char-glasses-name">Aucunes</b>
-              </button>
-            </div>
+        <div class="equip-side">
+          <div class="tabs equip-tabs">
+            <button class="tab" data-equiptab="hat"><svg class="ico i-top-hat"><use href="#i-top-hat"/></svg> Chapeaux</button>
+            <button class="tab" data-equiptab="outfit"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Tenues</button>
+            <button class="tab" data-equiptab="glasses"><svg class="ico i-glasses"><use href="#i-glasses"/></svg> Lunettes</button>
+          </div>
+          <div id="equip-list" class="hat-grid"></div>
+          <p id="equip-note" class="modal-note"></p>
+        </div>
       </div>
     </div>
   </div>
@@ -617,6 +620,8 @@
 
   <!-- Bac à sable : machine à sous (sandbox.js) -->
   <div id="slot-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="slot-title">
+    <div class="slot-wrap">
+    <span class="wallet-chip coins" title="Tes pièces"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
     <div id="slot-box" class="modal-box slot-box">
       <header class="modal-head">
         <h3 id="slot-title"><svg class="ico i-dices"><use href="#i-dices"/></svg> Machine à sous</h3>
@@ -627,14 +632,19 @@
         <div class="slot-reel"><span id="slot-r1">🎩</span></div>
         <div class="slot-reel"><span id="slot-r2">🎩</span></div>
       </div>
-      <div id="slot-msg" class="slot-msg"></div>
+      <div id="slot-msg" class="slot-msg" role="status"></div>
       <div class="slot-controls">
         <div id="slot-bets" class="slot-bets"></div>
-        <button id="slot-spin" class="big"><svg class="ico i-play"><use href="#i-play"/></svg> Tirer le levier <kbd>Espace</kbd></button>
+        <span class="slot-hint">Levier : clic ou <kbd>Espace</kbd></span>
       </div>
-      <div class="slot-wallet"><svg class="ico i-coins"><use href="#i-coins"/></svg> <span class="coincount">0</span> pièces</div>
+      <div class="slot-net">
+        <div><span>Balance de la partie</span><b id="slot-net-run">0</b></div>
+        <div><span>Balance depuis toujours</span><b id="slot-net-all">0</b></div>
+      </div>
       <div id="slot-pay" class="slot-pay"></div>
-      <p class="modal-note">La machine garde en moyenne un quart des mises… mais sur un malentendu, le jackpot peut tomber !</p>
+      <p class="modal-note">La chance tourne : plus tu perds, plus la machine est généreuse… et inversement !</p>
+    </div>
+    <button id="slot-spin" class="slot-lever" title="Tirer le levier (Espace)" aria-label="Tirer le levier"><i class="lv-plate"></i><i class="lv-rod"></i><i class="lv-hub"></i><i class="lv-ball"></i></button>
     </div>
   </div>
 
@@ -670,12 +680,14 @@
   <script src="js/reticles.js"></script>
   <script src="js/glasses.js"></script>
   <script src="js/outfits.js"></script>
+  <script src="js/popculture.js"></script>
   <script src="js/gadgets.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/fx.js"></script>
   <script src="js/enemies.js"></script>
   <script src="js/upgrades.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/death.js"></script>
   <script src="js/companion.js"></script>
   <script src="js/cats.js"></script>
   <script src="js/lair.js"></script>

@@ -7,7 +7,7 @@
  * ===================================================================== */
 const codexEl = document.getElementById('codex');
 const codexBody = document.getElementById('codexbody');
-let codexTab = 'enemies';
+let codexTab = 'upgrades';
 
 const stat = (label, value) => `<span>${label} <b>${value}</b></span>`;
 
@@ -205,6 +205,34 @@ function renderCodexOutfits() {
     <div class="cx-grid compact">${items.join('')}</div>`;
 }
 
+function renderCodexGlasses() {
+  const secrets = GLASSES.filter(g => !isGlassesKnown(g)).length;
+  const items = GLASSES.map(g => {
+    if (!isGlassesKnown(g)) {
+      return `
+      <div class="cx-item locked secret">
+        <div class="cx-visual cx-secret">?</div>
+        <div class="cx-info">
+          <div class="cx-name">Lunettes secrètes</div>
+        </div>
+      </div>`;
+    }
+    const have = isGlassesOwned(g);
+    const tag = have ? `<span class="cx-tag">${ico('check')} POSSÉDÉES</span>` : '';
+    return `
+      <div class="cx-item${have ? '' : ' locked'}" data-nk="glasses" data-nid="${g.id}" style="--rc:#3d8bff">
+        <div class="cx-visual"><canvas data-glasses="${g.id}"></canvas></div>
+        <div class="cx-info">
+          <div class="cx-name">${g.name}${tag}</div>
+        </div>
+      </div>`;
+  });
+  return `
+    <p class="cx-intro">Lunettes et masques obtenus : <b>${GLASSES.filter(isGlassesOwned).length} / ${GLASSES.length}</b> · Encore à découvrir : <b>${secrets}</b><br>
+    ${SHOP_GLASSES_IDS.length} paires sont vendues dans la boutique. Les ${GLASSES.length - SHOP_GLASSES_IDS.length - 1} autres ne se trouvent que dans les coffres lâchés par les boss.</p>
+    <div class="cx-grid compact">${items.join('')}</div>`;
+}
+
 /* Énigme : 4 indices, secrets tant qu'ils n'ont pas été remis dans le repère de Valentin */
 function renderCodexRiddle() {
   const found = SAVE.clues || 0;
@@ -236,7 +264,7 @@ function renderCodexRiddle() {
     <div class="cx-grid riddle">${items.join('')}</div>`;
 }
 
-/* Pastilles orange : bouton Encyclopédie du menu et onglets Armes / Chapeaux / Tenues */
+/* Pastilles orange : bouton Encyclopédie du menu et onglets Armes / Chapeaux / Tenues / Lunettes */
 function refreshNewDots() {
   for (const d of document.querySelectorAll('[data-new-for]')) {
     const k = d.dataset.newFor;
@@ -251,6 +279,7 @@ function renderCodex() {
     codexTab === 'weapons' ? renderCodexWeapons() :
     codexTab === 'hats' ? renderCodexHats() :
     codexTab === 'outfits' ? renderCodexOutfits() :
+    codexTab === 'glasses' ? renderCodexGlasses() :
     codexTab === 'riddle' ? renderCodexRiddle() :
     renderCodexUpgrades();
   if (codexTab === 'upgrades') {
@@ -262,6 +291,7 @@ function renderCodex() {
   // Icônes des chapeaux connus
   for (const c of codexBody.querySelectorAll('canvas[data-hat]')) drawHatIcon(c, hatById(c.dataset.hat), 60);
   for (const c of codexBody.querySelectorAll('canvas[data-outfit]')) drawOutfitIcon(c, outfitById(c.dataset.outfit), 60);
+  for (const c of codexBody.querySelectorAll('canvas[data-glasses]')) drawGlassesIcon(c, glassesById(c.dataset.glasses), 60);
   // Nouveautés : pastille orange sur la carte, retirée au survol
   for (const card of codexBody.querySelectorAll('[data-nk]')) {
     const { nk, nid } = card.dataset;

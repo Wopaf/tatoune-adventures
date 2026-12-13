@@ -56,6 +56,13 @@ function playMusic(name) {
   if (t.audio.paused) t.audio.play().catch(() => {});
 }
 
+/* Vitesse de la musique de la partie (1 = normale) : elle ralentit et devient grave à la mort (death.js) */
+function musicSpeed(v) {
+  const a = MUSIC_TRACKS.game.audio;
+  a.preservesPitch = v === 1;
+  a.playbackRate = v;
+}
+
 /* Baisse (true) ou remet (false) le volume de la musique en cours, en douceur */
 function duckMusic(on) {
   musicDucked = on;

@@ -96,6 +96,7 @@ function padPoll(now) {
   const dy = (down(PAD.DOWN) ? 1 : 0) - (down(PAD.UP) ? 1 : 0);
 
   if (state === 'playing') padGame(p, L, R, dx, dy, pressed, down);
+  else if (state === 'dying') { if (pressed(PAD.START)) onKey('Escape'); } // passe la scène de mort
   else padMenu(dt, L, R, dx, dy, pressed);
 
   for (let i = 0; i < p.buttons.length; i++) padPrev[i] = down(i);
@@ -258,6 +259,7 @@ function padConfirm(layer) {
 function padBack() {
   if (state === 'dialogue') { onKey('Escape'); return; }
   if (state === 'levelup' || state === 'gameover') return; // pas de retour possible ici
+  if (chestOpen()) return; // un coffre se ferme seulement avec « Merci ! »
   if (state === 'menu' || state === 'start') { closeModals(); return; }
   onKey('Escape');
 }

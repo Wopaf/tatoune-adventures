@@ -32,7 +32,8 @@ function buildModeMenu() {
       <div class="icon">${ico(m.icon)}</div>
       <div class="name">${m.name}</div>
       <div class="desc">${m.desc}</div>
-      <div class="special">${locked ? `${ico('lock')} Verrouillé · à débloquer sur l'ordinateur de Valentin` : modeRecord(m.id)}</div>`;
+      <div class="special">${locked ? `${ico('lock')} À débloquer sur l'ordinateur de Valentin` : modeRecord(m.id)}</div>
+      <div class="mode-go">${locked ? `${ico('lock')} Verrouillé` : `Jouer ${ico('chevron-right')}`}</div>`;
     card.onclick = () => {
       if (locked) { playSfx('click'); toast(`${ico('lock')} Le Bac à sable est verrouillé : trouve le programme « Débloqué Bac à sable » sur l'ordinateur de Valentin.`); return; }
       chooseMode(m.id);

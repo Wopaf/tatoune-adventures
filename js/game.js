@@ -44,7 +44,7 @@ const ui = {
 /* =====================================================================
  *  État global
  * ===================================================================== */
-let state = 'menu';            // menu | modeselect | weaponselect | shop | codex | help | dialogue | playing | levelup | paused | gameover | computer | sbmodal
+let state = 'menu';            // menu | modeselect | weaponselect | shop | codex | help | dialogue | playing | levelup | paused | dying | gameover | computer | sbmodal
 let G = null;                  // données de la partie
 let S = null;                  // statistiques du joueur (modifiées par les atouts)
 let player = null;
@@ -142,6 +142,10 @@ function setAutoAim(on) {
 }
 
 function onKey(code) {
+  if (state === 'dying') { // scène de mort : Échap ou Entrée pour la passer (death.js)
+    if (code === 'Escape' || code === 'Enter' || code === 'NumpadEnter') endDeath();
+    return;
+  }
   if (state === 'clues') { // repère : panneau des énigmes
     if (code === 'KeyF' || code === 'Escape') toggleCluePanel(false);
     return;
@@ -167,7 +171,6 @@ function onKey(code) {
   }
   if (state === 'playing') {
     if (code === 'Escape' || code === 'KeyP') setPause(true);
-    else if (code === 'KeyM' && G.mode === 'story') debugEndRun(); // test : lance directement la fin de partie
     else if (code === 'Space') useGadget();
     else if (code === 'KeyR') { if (player.reloadT <= 0 && player.ammo < magSize()) startReload(); }
     else if (code === 'KeyT') setAutoAim(!autoAim);
@@ -177,7 +180,7 @@ function onKey(code) {
     if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') advanceDialogue();
     else if (code === 'Escape') endDialogue();
   } else if (state === 'menu') {
-    if (code === 'Escape') closeModals(); // fenêtre d'ouverture de coffre
+    if (code === 'Escape' && !chestOpen()) closeModals(); // un coffre se ferme seulement avec « Merci ! »
   } else if (['codex', 'modeselect', 'weaponselect', 'shop', 'character', 'help', 'achievements'].includes(state)) {
     if (code === 'Escape' && !closeTopModal()) openScreen(state === 'weaponselect' ? 'modeselect' : 'menu');
     else if (state === 'weaponselect' && (code === 'ArrowLeft' || code === 'ArrowRight')) scrollWeapons(code === 'ArrowLeft' ? -1 : 1);
@@ -221,7 +224,8 @@ function buildWeaponMenu() {
         <div class="icon"><svg class="ico i-lock"><use href="#i-lock"/></svg></div>
         <div class="name">${w.name}</div>
         <div class="desc">Arme verrouillée.</div>
-        <div class="special"><svg class="ico i-shopping-cart"><use href="#i-shopping-cart"/></svg> Boutique : ${w.price} pièces</div>`;
+        <div class="special"><svg class="ico i-shopping-cart"><use href="#i-shopping-cart"/></svg> Boutique : ${w.price} pièces</div>
+        <div class="mode-go">${ico('lock')} Verrouillée</div>`;
       ui.weapons.appendChild(card);
       continue;
     }
@@ -231,7 +235,8 @@ function buildWeaponMenu() {
       <div class="name">${w.name}</div>
       <div class="desc">${w.desc}</div>
       <div class="stats">${weaponBarsHtml(w, true)}</div>
-      <div class="special">${w.special}</div>`;
+      <div class="special">${w.special}</div>
+      <div class="mode-go">Choisir ${ico('chevron-right')}</div>`;
     card.onclick = () => startGame(w);
     ui.weapons.appendChild(card);
   }
@@ -405,7 +410,7 @@ function newRun(w) {
   iconImage(gadget.icon, gadget.color); // picto chargé d'avance pour l'animation de lancement
   ui.gadgetGem.title = `${gadget.name} (Espace)`;
   ui.gadgetGem.style.setProperty('--gc', gadget.color);
-  ui.hud.classList.remove('hidden', 'lair', 'survivor', 'sandbox', 'sb-train', 'tutorial');
+  ui.hud.classList.remove('hidden', 'lair', 'survivor', 'sandbox', 'sb-train', 'tutorial', 'dying');
   ui.hud.classList.add(gameMode);
 }
 
@@ -432,11 +437,11 @@ function gameOver(abandoned = false) {
   ui.hud.classList.remove('lair');
   $('lair-action').classList.add('hidden');
   if (G.mode === 'survivor') { survivorGameOver(abandoned); showOnly(ui.gameover); return; } // modes.js
-  const test = !!G.testEnd; // fin lancée avec M : la partie n'est pas comptée
+  const test = !!G.testEnd; // fin lancée avec le code 0159 : la partie n'est pas comptée
   const coins = test ? 0 : computeCoins(G);
   const gems = test ? 0 : computeGems(G);
   if (test) {
-    $('goscore').innerHTML = '<em>Fin de test (touche M) : partie non comptée</em>';
+    $('goscore').innerHTML = '<em>Fin de test (code 0159) : partie non comptée</em>';
   } else {
     recordRun(G, coins, gems, player.level, weapon.id);
     const { entry, rank } = recordScore(G, weapon.id);
@@ -489,7 +494,7 @@ function endRunView() {
   G = null;
   WORLD.empty = false;
   canvas.style.cursor = '';
-  ui.hud.classList.remove('lair', 'survivor', 'sandbox', 'sb-train', 'tutorial');
+  ui.hud.classList.remove('lair', 'survivor', 'sandbox', 'sb-train', 'tutorial', 'dying');
   $('lair-action').classList.add('hidden');
   ui.hud.classList.add('hidden');
 }
@@ -624,7 +629,8 @@ function renderCategories(types) {
       <div class="icon">${ico(T.icon)}</div>
       <div class="name">${T.label}</div>
       <div class="desc">${T.desc}</div>
-      <div class="cat-count">${n} atout${n > 1 ? 's' : ''} disponible${n > 1 ? 's' : ''}</div>`;
+      <div class="cat-count">${n} atout${n > 1 ? 's' : ''} disponible${n > 1 ? 's' : ''}</div>
+      <div class="mode-go">Choisir ${ico('chevron-right')}</div>`;
     card.onclick = () => pickChoice(c);
     ui.choices.appendChild(card);
   });
@@ -646,7 +652,8 @@ function renderChoices(list) {
       <div class="icon">${upgradeIcon(u)}</div>
       <div class="name">${u.name}</div>
       ${lvlLine}
-      <div class="desc">${upgradeDesc(u)}</div>`;
+      <div class="desc">${upgradeDesc(u)}</div>
+      <div class="mode-go">Choisir ${ico('chevron-right')}</div>`;
     card.onclick = () => pickChoice(u);
     ui.choices.appendChild(card);
   });
@@ -762,9 +769,7 @@ function damagePlayer(amount) {
   addText(player.x, player.y - 22, '-' + Math.round(dmg), '#ff5252', 24);
   burst(player.x, player.y, '#ff5252', 10, 200);
   if (player.hp > 0) catEvent(player.hp < S.maxHp * 0.3 ? 'lowhp' : 'hit');
-  if (player.hp <= 0) {
-    gameOver();
-  }
+  if (player.hp <= 0) startDeath(); // petite scène, puis gameOver (death.js)
   return true;
 }
 
@@ -2860,6 +2865,7 @@ function render() {
   ctx.save();
   ctx.translate(VW / 2, VH / 2);
   ctx.scale(VIEW_SCALE, VIEW_SCALE);
+  if (G.death) deathCamera(); // zoom sur Tatoune (death.js)
   ctx.translate(-G.cam.x + shx, -G.cam.y + shy);
 
   if (G.sandbox) drawTrainingRoom(); // salle d'entraînement : sol, murs, râtelier, porte (sandbox.js)
@@ -2967,7 +2973,7 @@ function render() {
 
   drawAllyClone(); // atout Clonage
   drawAlly(!!G.sandbox); // salle d'entraînement : Loanne regarde, sans arme
-  drawPlayer();
+  if (!G.death) drawPlayer();
   drawAllyOverlay(); // bulle de Loanne par-dessus les personnages
   if (G.plasmaT > 0) { // Bouclier plasma
     ctx.save();
@@ -3057,7 +3063,9 @@ function render() {
   }
   ctx.globalAlpha = 1;
 
+  if (G.death) drawDeathWorld(); // voile rouge, puis Tatoune par-dessus (death.js)
   ctx.restore();
+  if (G.death) { drawDeathOverlay(); return; }
 
   // Flèche vers le boss hors écran
   if (G.boss && !onScreen(G.boss.x, G.boss.y, 0)) {
@@ -3190,6 +3198,7 @@ function frame(now) {
   last = now;
   if (dt > 0.05) dt = 0.05;
   if (state === 'playing') update(dt);
+  else if (state === 'dying') updateDeath(dt); // death.js
   if (G) updateHud();
   render();
   requestAnimationFrame(frame);

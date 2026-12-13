@@ -62,10 +62,10 @@ const LORE = [
     title: '<svg class="ico i-users"><use href="#i-users"/></svg> La famille clonée',
     text: `<b>Loanne</b>, toujours partante pour tout : elle a échappé aux capsules et se bat à tes côtés.<br>
     <b>Les Mini Valentin</b>, petites copies du Techno-Sorcier, imprimées par centaines chaque nuit.<br>
-    <b>Capucine</b>, la plus petite, toujours pressée, toujours la première partout.<br>
-    <b>Adélaïde</b>, championne incontestée du lance-pierre aux fêtes de famille : sa copie vise juste… et loin.<br>
-    <b>Thérèse</b>, la grand-mère, cheffe de la tribu. Même copiée, les petits se rassemblent autour d'elle.<br>
-    <b>Jéjé</b>, l'oncle costaud, ancien rugbyman. Sa copie ne connaît qu'un réglage : <i>foncer</i>.`,
+    <b>Capucine</b>, la plus jeune cousine de Tatoune et Loanne, toujours pressée, toujours la première partout.<br>
+    <b>Adélaïde</b>, leur autre cousine, championne incontestée du lance-pierre aux fêtes de famille : sa copie vise juste… et loin.<br>
+    <b>Thérèse</b>, leur tante, cheffe de la tribu. Même copiée, les petits se rassemblent autour d'elle.<br>
+    <b>Jéjé</b>, leur père, un costaud, ancien rugbyman. Sa copie ne connaît qu'un réglage : <i>foncer</i>.`,
   },
   {
     title: '<svg class="ico i-target"><use href="#i-target"/></svg> La quête',
@@ -152,7 +152,7 @@ const DIALOGUES = [
     cond: s => s.runs >= 1,
     lines: [
       ['mechant', 'Mes Capucines sont mes préférées. Petites, rapides, obéissantes.'],
-      ['tatoune', 'La vraie Capucine n\'a jamais obéi à personne.'],
+      ['tatoune', 'Ma cousine Capucine, la vraie, n\'a jamais obéi à personne.'],
       ['mechant', '… J\'ai corrigé ce défaut.'],
       ['loanne', 'Corrigé ? On va la retrouver, la vraie. Avec tous ses défauts.'],
     ],
@@ -161,7 +161,7 @@ const DIALOGUES = [
     id: 'adelaide',
     cond: s => s.bestWave >= 3,
     lines: [
-      ['tatoune', 'Adélaïde ne ferait jamais de mal à une mouche.'],
+      ['tatoune', 'Ma cousine Adélaïde ne ferait jamais de mal à une mouche.'],
       ['mechant', 'La vraie, peut-être. La mienne vise les mouches. Et toi.'],
       ['tatoune', 'Elle visait déjà mal au lance-pierre, ton clone n\'y changera rien.'],
       ['mechant', 'Elle visait mal ? … Je vais vérifier les réglages.'],
@@ -172,19 +172,19 @@ const DIALOGUES = [
     id: 'therese',
     cond: s => s.bestWave >= 5,
     lines: [
-      ['tatoune', 'Tu as cloné Mamie Thérèse… Tu n\'as donc aucune limite ?'],
+      ['tatoune', 'Tu as cloné tante Thérèse… Tu n\'as donc aucune limite ?'],
       ['mechant', 'Elle fait une générale parfaite. Les petites Capucines l\'écoutent au doigt et à l\'œil.'],
       ['tatoune', 'La vraie Thérèse t\'aurait déjà privé de dessert pour dix ans.'],
       ['mechant', 'Heureusement, la mienne ne fait pas de desserts. Seulement des cercles de projectiles.'],
-      ['loanne', 'Mamie va être furieuse quand elle saura ça. Et elle saura.'],
+      ['loanne', 'Tata va être furieuse quand elle saura ça. Et elle saura.'],
     ],
   },
   {
     id: 'jeje',
     cond: s => s.bestWave >= 10,
     lines: [
-      ['mechant', 'As-tu croisé mon Jéjé ? Je l\'ai réglé sur « charge ». Uniquement « charge ».'],
-      ['tatoune', 'Le vrai Jéjé sait au moins freiner.'],
+      ['mechant', 'As-tu croisé la copie de ton père ? Je l\'ai réglé sur « charge ». Uniquement « charge ».'],
+      ['tatoune', 'Mon vrai père sait au moins freiner.'],
       ['mechant', 'Les freins étaient en option. Je n\'ai pas pris l\'option.'],
       ['loanne', 'Pas de freins ? Alors on s\'écarte, et il fonce dans le mur.'],
     ],

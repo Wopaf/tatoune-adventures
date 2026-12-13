@@ -1,0 +1,275 @@
+'use strict';
+
+/* =====================================================================
+ *  Histoire : lore et dialogues de début de partie
+ *  Variables utilisables dans les dialogues :
+ *    {villain} nom du méchant · {weapon} arme choisie · {best} meilleure vague · {final} vague du boss final
+ * ===================================================================== */
+const VILLAIN_NAME = 'Valentin le Techno-Sorcier';
+
+const SPEAKERS = {
+  tatoune: { name: 'Tatoune', side: 'left' },
+  mechant: { name: VILLAIN_NAME, side: 'right' },
+};
+
+/* ---------- Lore (affiché dans l'encyclopédie, onglet Histoire) ---------- */
+const LORE = [
+  {
+    title: '🏡 Avant',
+    text: `Au bout d'un petit chemin bordé de tilleuls vivait une famille bruyante, joyeuse et un peu trop nombreuse pour la table du salon.
+    <b>Tatoune</b> en était le cœur battant : toujours là pour un coup de main, une bêtise ou un fou rire.`,
+  },
+  {
+    title: '🎩 Valentin le Techno-Sorcier',
+    text: `On l'appelle <b>Valentin le Techno-Sorcier</b>. Autrefois inventeur brillant et solitaire, mi-ingénieur mi-magicien, il a passé sa vie enfermé dans son laboratoire sous la colline,
+    à regarder par la fenêtre cette famille qui riait sans lui. Sa jalousie est devenue une obsession :
+    <i>« Si je ne peux pas avoir de famille, alors j'en fabriquerai une. Une famille parfaite. Une famille qui obéit. »</i>`,
+  },
+  {
+    title: '🧪 La Fabrique',
+    text: `Pendant une nuit d'orage, <b>${VILLAIN_NAME}</b> a enlevé toute la famille de Tatoune et l'a plongée dans un profond sommeil, enfermée dans des capsules de verre.
+    Grâce à sa machine, le <b>Duplicateur</b>, il copie chaque membre de la famille encore et encore.
+    Les copies ont le même visage, la même voix… mais le regard vide. Elles n'obéissent qu'à un seul ordre : <b>anéantir Tatoune</b>.`,
+  },
+  {
+    title: '✨ Les éclats de souvenirs',
+    text: `Quand une copie est vaincue, elle se dissout en <b>éclats de souvenirs</b> : un rire, un repas de famille, une dispute pour la télécommande…
+    En les ramassant, Tatoune se rappelle pourquoi il faut se battre, et gagne en puissance à chaque niveau.
+    Certains souvenirs résonnent entre eux : ce sont les <b>synergies</b>.`,
+  },
+  {
+    title: '🪙 Le Brocanteur',
+    text: `Les copies laissent derrière elles des <b>pièces</b> tombées des rouages de la Fabrique.
+    Un vieil ami de la famille, le <b>Brocanteur</b>, les échange contre des armes et de l'équipement.
+    Il ne pose jamais de questions, mais il glisse toujours un bonbon à la menthe dans chaque commande.`,
+  },
+  {
+    title: '👨‍👩‍👧‍👦 La famille clonée',
+    text: `<b>Loanne</b>, toujours partante pour tout : Valentin la produit par centaines.<br>
+    <b>Capucine</b>, la plus petite, toujours pressée, toujours la première partout.<br>
+    <b>Adélaïde</b>, championne incontestée du lance-pierre aux fêtes de famille : sa copie vise juste… et loin.<br>
+    <b>Thérèse</b>, la grand-mère, cheffe de la tribu. Même copiée, les petits se rassemblent autour d'elle.<br>
+    <b>Jéjé</b>, l'oncle costaud, ancien rugbyman. Sa copie ne connaît qu'un réglage : <i>foncer</i>.`,
+  },
+  {
+    title: '🎯 La quête',
+    text: `Chaque copie détruite affaiblit le Duplicateur. Si Tatoune tient assez longtemps face aux vagues,
+    la Fabrique finira par s'enrayer… et le chemin vers les capsules, sous la colline, s'ouvrira.
+    Une famille, ça ne se fabrique pas. <b>Ça se protège.</b>`,
+  },
+  {
+    title: '⚡ Le combat final',
+    text: `Quand Tatoune survit assez longtemps, <b>Valentin le Techno-Sorcier</b> descend lui-même dans l'arène, haut-de-forme vissé sur la tête et visière néon allumée.
+    Spirales de projectiles, téléportations, renforts de clones… et quand il est à bout, il passe en <b>surcharge</b>.
+    Chaque défaite le rend plus prudent : la fois suivante, il attend <b>une vague de plus</b> avant de se montrer, le temps de renforcer son armée.`,
+  },
+];
+
+/* ---------- Dialogues de début de partie ----------
+ * first : dialogue de la toute première partie
+ * cond  : condition d'apparition (reçoit les stats de sauvegarde)
+ */
+const DIALOGUES = [
+  {
+    id: 'intro', first: true,
+    lines: [
+      ['mechant', 'Tiens, tiens… Tatoune. Je t\'attendais.'],
+      ['tatoune', 'Où est ma famille ?!'],
+      ['mechant', 'En sécurité. Endormie dans mes capsules, sous la colline. Ils ne manquent de rien… sauf de toi.'],
+      ['tatoune', 'Libère-les tout de suite !'],
+      ['mechant', 'Les libérer ? Je les ai améliorés ! Regarde : une Loanne, deux Loanne… cent Loanne ! Une famille qui obéit, enfin.'],
+      ['tatoune', 'Ce ne sont que des copies. Ma vraie famille, je vais la chercher.'],
+      ['mechant', 'Alors survis, Tatoune. Mon armée t\'attend… et elle a tes yeux.'],
+    ],
+  },
+  {
+    id: 'again',
+    cond: s => s.runs >= 1,
+    lines: [
+      ['mechant', 'Encore toi ? Tu ne lâches donc jamais rien ?'],
+      ['tatoune', 'Jamais quand il s\'agit de ma famille.'],
+      ['mechant', 'Parfait. J\'ai imprimé deux cents Loanne cette nuit. Elles ont hâte de te serrer dans leurs bras.'],
+      ['tatoune', 'Elles serrent un peu trop fort, tes copies.'],
+    ],
+  },
+  {
+    id: 'weapon',
+    cond: s => s.runs >= 1,
+    lines: [
+      ['mechant', '{weapon} ? Sérieusement ? Contre mon armée ?'],
+      ['tatoune', 'Ça a très bien marché la dernière fois.'],
+      ['mechant', 'La dernière fois, je n\'avais pas encore réglé le Duplicateur sur « vitesse maximale ».'],
+      ['tatoune', 'Alors je tirerai plus vite.'],
+    ],
+  },
+  {
+    id: 'record',
+    cond: s => s.bestWave >= 2,
+    lines: [
+      ['mechant', 'Vague {best}… c\'est ton record, n\'est-ce pas ? Pathétique.'],
+      ['tatoune', 'Aujourd\'hui, je fais mieux.'],
+      ['mechant', 'C\'est ce que tu dis à chaque fois.'],
+      ['tatoune', 'Et à chaque fois, je reviens.'],
+    ],
+  },
+  {
+    id: 'why',
+    cond: s => s.runs >= 2,
+    lines: [
+      ['tatoune', 'Pourquoi tu fais tout ça ?'],
+      ['mechant', 'Parce que toi, tu as une famille qui t\'aime. Moi, je n\'avais que mes machines.'],
+      ['mechant', 'Alors j\'ai décidé de fabriquer la mienne. Plus grande. Plus obéissante. Meilleure.'],
+      ['tatoune', 'Une famille, ça ne se fabrique pas. Ça se protège.'],
+      ['mechant', 'Belles paroles. Voyons combien de vagues elles tiennent.'],
+    ],
+  },
+  {
+    id: 'capucine',
+    cond: s => s.runs >= 1,
+    lines: [
+      ['mechant', 'Mes Capucines sont mes préférées. Petites, rapides, obéissantes.'],
+      ['tatoune', 'La vraie Capucine n\'a jamais obéi à personne.'],
+      ['mechant', '… J\'ai corrigé ce défaut.'],
+    ],
+  },
+  {
+    id: 'adelaide',
+    cond: s => s.bestWave >= 3,
+    lines: [
+      ['tatoune', 'Adélaïde ne ferait jamais de mal à une mouche.'],
+      ['mechant', 'La vraie, peut-être. La mienne vise les mouches. Et toi.'],
+      ['tatoune', 'Elle visait déjà mal au lance-pierre, ton clone n\'y changera rien.'],
+      ['mechant', 'Elle visait mal ? … Je vais vérifier les réglages.'],
+    ],
+  },
+  {
+    id: 'therese',
+    cond: s => s.bestWave >= 5,
+    lines: [
+      ['tatoune', 'Tu as cloné Mamie Thérèse… Tu n\'as donc aucune limite ?'],
+      ['mechant', 'Elle fait une générale parfaite. Les petites Capucines l\'écoutent au doigt et à l\'œil.'],
+      ['tatoune', 'La vraie Thérèse t\'aurait déjà privé de dessert pour dix ans.'],
+      ['mechant', 'Heureusement, la mienne ne fait pas de desserts. Seulement des cercles de projectiles.'],
+    ],
+  },
+  {
+    id: 'jeje',
+    cond: s => s.bestWave >= 10,
+    lines: [
+      ['mechant', 'As-tu croisé mon Jéjé ? Je l\'ai réglé sur « charge ». Uniquement « charge ».'],
+      ['tatoune', 'Le vrai Jéjé sait au moins freiner.'],
+      ['mechant', 'Les freins étaient en option. Je n\'ai pas pris l\'option.'],
+    ],
+  },
+  {
+    id: 'tired',
+    cond: s => s.runs >= 4,
+    lines: [
+      ['mechant', 'Combien de fois vas-tu encore revenir, Tatoune ?'],
+      ['tatoune', 'Autant de fois qu\'il le faudra.'],
+      ['mechant', 'Ma Fabrique tourne jour et nuit. Mes copies ne se fatiguent jamais.'],
+      ['tatoune', 'Moi non plus.'],
+    ],
+  },
+  {
+    id: 'final',
+    cond: s => s.runs >= 1 && s.wins === 0,
+    lines: [
+      ['mechant', 'Tiens bon jusqu\'à la vague {final}, Tatoune… et je viendrai m\'occuper de toi en personne.'],
+      ['tatoune', 'Enfin ! J\'en ai assez de tes copies.'],
+      ['mechant', 'Prépare-toi. Mes sorts et mes machines ne pardonnent pas.'],
+    ],
+  },
+  {
+    id: 'revenge',
+    cond: s => s.wins >= 1,
+    lines: [
+      ['mechant', 'Tu m\'as battu, je l\'admets. Mais un Techno-Sorcier apprend de ses erreurs.'],
+      ['tatoune', 'Et pourtant, ma famille est toujours dans tes capsules.'],
+      ['mechant', 'Cette fois, je n\'arriverai qu\'à la vague {final}. D\'ici là, mon armée t\'aura usé jusqu\'à l\'os.'],
+      ['tatoune', 'Je t\'attendrai. Comme la dernière fois.'],
+    ],
+  },
+];
+
+const DIALOGUE_KEY = 'tatoune.lastDialogue';
+
+function pickDialogue() {
+  const s = SAVE.stats;
+  if (s.runs === 0) return DIALOGUES.find(d => d.first);
+  let last = null;
+  try { last = localStorage.getItem(DIALOGUE_KEY); } catch { /* rien */ }
+  let pool = DIALOGUES.filter(d => !d.first && (!d.cond || d.cond(s)) && d.id !== last);
+  if (!pool.length) pool = DIALOGUES.filter(d => !d.first && (!d.cond || d.cond(s)));
+  if (!pool.length) return DIALOGUES.find(d => d.first);
+  const d = pick(pool);
+  try { localStorage.setItem(DIALOGUE_KEY, d.id); } catch { /* rien */ }
+  return d;
+}
+
+function fillVars(text) {
+  return text
+    .replaceAll('{villain}', VILLAIN_NAME)
+    .replaceAll('{weapon}', weapon ? weapon.name : 'Cette arme')
+    .replaceAll('{best}', SAVE.stats.bestWave)
+    .replaceAll('{final}', SAVE.finalWave);
+}
+
+/* ---------- Lecteur de dialogue ---------- */
+const dlg = {
+  el: $('dialogue'), name: $('dlg-name'), text: $('dlg-text'),
+  pLeft: $('dlg-left'), pRight: $('dlg-right'),
+  lines: [], i: 0, shown: 0, full: '', timer: null, onDone: null,
+};
+
+function startDialogue(dialogue, onDone) {
+  dlg.lines = dialogue.lines;
+  dlg.i = 0;
+  dlg.onDone = onDone;
+  state = 'dialogue';
+  showOnly(dlg.el);
+  showLine();
+}
+
+function showLine() {
+  const [who, raw] = dlg.lines[dlg.i];
+  const sp = SPEAKERS[who];
+  dlg.full = fillVars(raw);
+  dlg.shown = 0;
+  dlg.name.textContent = sp.name;
+  dlg.name.className = 'dlg-name ' + sp.side;
+  dlg.pLeft.classList.toggle('active', sp.side === 'left');
+  dlg.pRight.classList.toggle('active', sp.side === 'right');
+  dlg.text.textContent = '';
+  clearInterval(dlg.timer);
+  dlg.timer = setInterval(() => {
+    dlg.shown++;
+    dlg.text.textContent = dlg.full.slice(0, dlg.shown);
+    if (dlg.shown >= dlg.full.length) clearInterval(dlg.timer);
+  }, 28);
+}
+
+function advanceDialogue() {
+  if (state !== 'dialogue') return;
+  if (dlg.shown < dlg.full.length) {      // termine la ligne d'un coup
+    clearInterval(dlg.timer);
+    dlg.shown = dlg.full.length;
+    dlg.text.textContent = dlg.full;
+    return;
+  }
+  dlg.i++;
+  if (dlg.i < dlg.lines.length) showLine();
+  else endDialogue();
+}
+
+function endDialogue() {
+  clearInterval(dlg.timer);
+  const done = dlg.onDone;
+  dlg.onDone = null;
+  if (done) done();
+}
+
+dlg.el.addEventListener('click', e => {
+  if (e.target.id === 'dlg-skip') endDialogue();
+  else advanceDialogue();
+});

@@ -612,7 +612,8 @@ HATS.sort((a, b) => a.price - b.price); // boutique et page Personnages : du moi
 
 /* Les chapeaux vendus en boutique. Tous les autres sont « secrets » :
    on ne peut les obtenir que dans les coffres de boss. */
-const SHOP_HAT_IDS = ['cap', 'bucket', 'ninja', 'beret', 'beanie', 'party', 'straw', 'chef', 'cowboy', 'hardhat', 'cyberhelm', 'visor'];
+const SHOP_HAT_IDS = ['cap', 'beanie', 'straw', 'chef', 'cowboy', 'cyberhelm',
+  'pop-creatureears', 'pop-pixelcap', 'pop-feather', 'pop-mohawk', 'pop-wings', 'pop-hood']; // 12 ; les « pop- » : popculture.js
 for (const h of HATS) h.shop = SHOP_HAT_IDS.includes(h.id);
 
 const hatById = id => HATS.find(h => h.id === id) || null;
@@ -637,32 +638,51 @@ function equipHat(id) {
 /* =====================================================================
  *  Coffres de boss
  *  Chaque boss lâche un coffre. Ouvert dans la page Personnages, il donne à chaque fois :
- *  un chapeau OU une tenue pas encore obtenus (au hasard) + des pièces.
+ *  un chapeau, une tenue OU des lunettes pas encore obtenus (au hasard) + des pièces.
  *  Quand tout est obtenu, l'objet est remplacé par un bonus de pièces.
  * ===================================================================== */
 const BOX_COINS_MIN = 50, BOX_COINS_MAX = 300;
 const BOX_NO_HAT_BONUS = 200; // pièces en plus quand il n'y a plus rien à gagner
 
-/* Ouvre un coffre : renvoie { hat, outfit (l'un des deux, ou aucun), coins } (null s'il n'y a pas de coffre) */
+/* Coffres vendus en boutique (n = nombre de coffres). Un coffre donne au plus 500 pièces quand la collection
+ * est complète : le prix par coffre reste au-dessus, pour qu'acheter des coffres ne rapporte jamais de pièces. */
+const CHEST_PACKS = [
+  { id: 'chest1', name: 'Coffre', n: 1, price: 600, desc: 'Un coffre de boss, sans le boss. Livré sans égratignure.' },
+  { id: 'chest3', name: 'Lot de 3 coffres', n: 3, price: 1700, desc: 'Trois coffres pour un peu moins cher. Le Brocanteur jure qu\'il n\'a pas regardé dedans.' },
+  { id: 'chest5', name: 'Lot de 5 coffres', n: 5, price: 2700, desc: 'Cinq coffres d\'un coup, pour les collectionneurs pressés.' },
+];
+function buyChests(p) {
+  if (SAVE.coins < p.price) return false;
+  SAVE.coins -= p.price;
+  SAVE.boxes += p.n;
+  persist();
+  return true;
+}
+
+/* Ouvre un coffre : renvoie { hat, outfit, glasses (un seul des trois, ou aucun), coins } (null s'il n'y a pas de coffre) */
 function openBox() {
   if (SAVE.boxes <= 0) return null;
   SAVE.boxes--;
   SAVE.stats.boxesOpened = (SAVE.stats.boxesOpened || 0) + 1;
   const missingHats = HATS.filter(h => !isHatOwned(h));
   const missingOutfits = OUTFITS.filter(o => !isOutfitOwned(o));
-  // Pile ou face entre chapeau et tenue (s'il en reste des deux sortes)
+  const missingGlasses = GLASSES.filter(g => !isGlassesOwned(g));
+  // Au hasard entre chapeau, tenue et lunettes (parmi les sortes qui restent)
   const kinds = [];
   if (missingHats.length) kinds.push('hat');
   if (missingOutfits.length) kinds.push('outfit');
+  if (missingGlasses.length) kinds.push('glasses');
   const kind = kinds.length ? pick(kinds) : null;
   const hat = kind === 'hat' ? pick(missingHats) : null;
   const outfit = kind === 'outfit' ? pick(missingOutfits) : null;
+  const glasses = kind === 'glasses' ? pick(missingGlasses) : null;
   if (hat) { SAVE.hats.push(hat.id); markNew('hats', hat.id); }
   if (outfit) { SAVE.outfits.push(outfit.id); markNew('outfits', outfit.id); }
+  if (glasses) { SAVE.glasses.push(glasses.id); markNew('glasses', glasses.id); }
   const coins = Math.round(rand(BOX_COINS_MIN, BOX_COINS_MAX) / 5) * 5 + (kind ? 0 : BOX_NO_HAT_BONUS); // arrondi à 5 pièces
   SAVE.coins += coins;
   persist();
-  return { hat, outfit, coins };
+  return { hat, outfit, glasses, coins };
 }
 
 /* Dessine un chapeau dans le repère de la tête (utilisé par drawCharacter) */

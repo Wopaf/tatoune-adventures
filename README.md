@@ -33,7 +33,7 @@ Ouvre `index.html` dans un navigateur récent (Chrome, Edge, Firefox). Aucune in
 - **Vagues d'ennemis** de plus en plus difficiles, avec un boss toutes les 5 vagues (Thérèse et Jéjé en alternance).
 - **Boss final** : Valentin le Techno-Sorcier arrive à la vague 15, après Thérèse (vague 5) et Jéjé (vague 10). Le battre gagne la partie, et à chaque victoire il revient une vague plus tard.
 - **66 atouts** proposés à chaque niveau (3 au choix, même chance pour tous), classés et colorés par type : feu, glace, électrique, puissance de feu, munitions, armes auxiliaires, drones, survie, mobilité. Tous les 3 niveaux, on choisit d'abord une catégorie parmi 3, puis un de ses atouts.
-- **Pièces et points d'amélioration** : en fin de partie on gagne des pièces et des points d'amélioration (flèche verte). La boutique vend armes, chapeaux et tenues contre des pièces ; les points achètent les améliorations permanentes dans la page Personnage. Les coffres de boss donnent un chapeau ou une tenue, et des pièces.
+- **Pièces et points d'amélioration** : en fin de partie on gagne des pièces et des points d'amélioration (flèche verte). La boutique vend armes, chapeaux et tenues contre des pièces ; les points achètent les améliorations permanentes dans la page Personnage. Les coffres de boss donnent un chapeau, une tenue ou des lunettes, et des pièces. La boutique vend 12 chapeaux, 12 tenues et 12 paires de lunettes, ainsi que des coffres ; les autres sont secrets et ne se trouvent que dans les coffres.
 - **Tableau des scores** (menu principal) : tes 10 meilleures parties et un classement mondial en ligne (Firebase), où chaque joueur apparaît avec son pseudo et son meilleur score. Mise en place : voir FIREBASE.md.
 - **Histoire** : un dialogue entre Tatoune et Valentin au début de chaque partie, et le lore complet dans l'onglet Histoire de la page Aide.
 - **Encyclopédie**, fiche **Personnage** avec l'historique de toutes les parties, page **Aide** (contrôles et explications du jeu).
@@ -61,6 +61,7 @@ js/enemies.js     Types d'ennemis, boss et apparition par vague
 js/fx.js          Grande animation de récompense (améliorations, achats, coffres, succès)
 js/upgrades.js    Atouts de niveau, classés et colorés par type
 js/game.js        Moteur du jeu (boucle, joueur, tirs, ennemis, rendu)
+js/death.js       Scène de mort de Tatoune (ralenti, zoom, écran rouge) avant l'écran de score
 js/cats.js        Les deux chats en bas à gauche (dessin, yeux qui suivent la souris, commentaires)
 js/chest.js       Fenêtre animée d'ouverture des coffres de boss
 js/story.js       Lore et dialogues

@@ -312,9 +312,15 @@ const GLASSES = [
 ];
 GLASSES.sort((a, b) => a.price - b.price); // boutique et page Personnages : du moins cher au plus cher
 
+/* Les lunettes vendues en boutique. Les autres sont « secrètes » : uniquement dans les coffres de boss.
+   Les lunettes de soleil sont offertes et ne se vendent pas. */
+const SHOP_GLASSES_IDS = ['round', 'heart', 'pixel', 'shutter', 'valentin', 'capucine', 'jeje', 'adelaide', 'therese',
+  'pop-cinema', 'pop-domino', 'pop-goggles']; // 12 ; les « pop- » : popculture.js
+
 const glassesById = id => GLASSES.find(g => g.id === id) || null;
 const DEFAULT_GLASSES = 'sun'; // lunettes de soleil : débloquées dès le départ
 const isGlassesOwned = g => g.id === DEFAULT_GLASSES || SAVE.glasses.includes(g.id);
+const isGlassesKnown = g => g.shop || isGlassesOwned(g); // connues : vendues, offertes ou déjà obtenues
 const equippedGlasses = () => { const g = SAVE.glass && glassesById(SAVE.glass); return g && isGlassesOwned(g) ? g : null; };
 
 /* ---------- Accessoires des clones (jamais vendus) ---------- */
@@ -441,6 +447,7 @@ function buyGlasses(g) {
   if (isGlassesOwned(g) || SAVE.coins < g.price) return false;
   SAVE.coins -= g.price;
   SAVE.glasses.push(g.id);
+  markNew('glasses', g.id);
   persist();
   return true;
 }
@@ -467,8 +474,8 @@ function drawGlassesIcon(canvas, g, size) {
   try {
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, size, size);
-    const u = size * 0.75; // les lunettes font environ ±0,6 u de large
-    c.translate(size / 2, size / 2 - GL_EYE_Y * u);
+    const u = size * 0.75 * (g.iconScale || 1); // iconScale : masques plus grands que des lunettes ; les lunettes font environ ±0,6 u de large
+    c.translate(size / 2, size / 2 - (g.iconY ?? GL_EYE_Y) * u); // iconY : milieu du dessin (en u)
     drawGlasses(g, u, false);
   } finally {
     ctx = saved;

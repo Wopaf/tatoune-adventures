@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tatoune Adventure's</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Exo+2:ital,wght@0,400;0,600;0,800;1,700;1,900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="xpbar"><div id="xpfill"></div><span id="lvltext">Niv. 1</span></div>
+
+    <div id="hud-bottom">
+      <div class="bar hp"><div id="hpfill"></div><span id="hptext">100 / 100</span></div>
+      <div class="bar dash"><div id="dashfill"></div><span>Dash</span></div>
+    </div>
+
+    <div id="hud-left">
+      <button id="pausebtn" class="secondary" title="Pause (Échap)">⏸ Pause <kbd>Échap</kbd></button>
+      <div id="timer">00:00</div>
+    </div>
+
+    <div id="hud-center">
+      <div id="wave">Vague 1</div>
+      <div id="finalprog" title="Progression jusqu'au boss final">
+        <div class="fp-track"><div id="fpfill"></div></div>
+        <span id="fptext">Valentin : vague 10</span>
+        <span class="fp-boss">🎩</span>
+      </div>
+    </div>
+
+    <div id="hud-right">
+      <div id="kills">💀 0</div>
+      <div id="aimmode">Visée : souris (F)</div>
+    </div>
+
+    <div id="bossbar" class="hidden">
+      <div id="bossname">Boss</div>
+      <div class="bossbg"><div id="bossfill"></div></div>
+    </div>
+
+    <div id="upglist"></div>
+    <div id="banner"></div>
+  </div>
+
+  <!-- Menu principal -->
+  <div id="menu" class="overlay menu-main">
+    <div class="menu-left">
+      <h1>Tatoune<br>Adventure's</h1>
+      <p class="tagline">Valentin le Techno-Sorcier a cloné ta famille. Survis à son armée et ramène-les à la maison.</p>
+      <div class="coinbox">🪙 <span class="coincount">0</span> pièces</div>
+      <div class="mainmenu">
+        <button id="btn-play" class="big">▶ Lancer une partie</button>
+        <button id="btn-character" class="secondary">👤 Personnage</button>
+        <button id="btn-shop" class="secondary">🛒 Boutique</button>
+        <button id="opencodex" class="secondary">📖 Encyclopédie</button>
+        <button id="btn-controls" class="secondary">🎮 Contrôles</button>
+        <button id="btn-howto" class="secondary">❓ Comment jouer ?</button>
+      </div>
+      <div id="records" class="records"></div>
+      <div class="game-version">v0.2.0</div>
+    </div>
+    <div class="menu-right">
+      <div class="vs-scene">
+        <div class="portrait tatoune active hero">
+          <div class="p-body"></div><div class="p-head"><i class="p-hair"></i><i class="p-eyes"></i></div>
+        </div>
+        <div class="vs">VS</div>
+        <div class="portrait mechant active hero">
+          <div class="p-body"></div><div class="p-head"><i class="p-hair"></i><i class="p-eyes"></i></div><i class="p-hat"></i>
+        </div>
+      </div>
+      <p class="menu-quote">« Une famille, ça ne se fabrique pas. Ça se protège. »</p>
+    </div>
+  </div>
+
+  <!-- Choix de l'arme -->
+  <div id="weaponselect" class="overlay hidden">
+    <h2>Choisis ton arme</h2>
+    <div id="weapons" class="cards"></div>
+    <button class="back secondary">← Retour</button>
+  </div>
+
+  <!-- Personnage -->
+  <div id="character" class="overlay hidden">
+    <h2>👤 Personnage</h2>
+    <div class="char-layout">
+      <div class="char-hero">
+        <div class="portrait tatoune active big">
+          <div class="p-body"></div><div class="p-head"><i class="p-hair"></i><i class="p-eyes"></i></div>
+        </div>
+        <div class="char-name">Tatoune</div>
+        <div class="char-sub">Face à l'armée des copies</div>
+      </div>
+      <div class="char-panels">
+        <div class="char-panel">
+          <h3>⚔️ Statistiques de départ</h3>
+          <p class="char-note">Valeurs au début d'une partie, passifs de la boutique inclus.</p>
+          <div id="char-stats" class="char-grid"></div>
+        </div>
+        <div class="char-panel">
+          <h3>📊 Historique de toutes tes parties</h3>
+          <div id="char-history" class="char-grid"></div>
+        </div>
+      </div>
+    </div>
+    <button class="back secondary">← Retour</button>
+  </div>
+
+  <!-- Boutique -->
+  <div id="shop" class="overlay hidden">
+    <button class="back secondary">← Retour</button>
+    <div class="shop-wrap">
+      <!-- Comptoir du Brocanteur -->
+      <header class="shop-head">
+        <div class="portrait brocanteur active">
+          <div class="p-body"></div><div class="p-head"><i class="p-hair"></i><i class="p-eyes"></i><i class="p-stache"></i></div><i class="p-cap"></i>
+        </div>
+        <div class="shop-talk">
+          <div class="shop-title">🛒 Chez le Brocanteur</div>
+          <div id="shop-bubble" class="bubble">Bienvenue !</div>
+        </div>
+        <div class="shop-wallet">
+          <span>Ta bourse</span>
+          <b>🪙 <span class="coincount">0</span></b>
+        </div>
+      </header>
+
+      <div class="shop-main">
+        <nav class="shop-cats">
+          <button data-shoptab="weapons" class="cat active"><span>🔫</span> Armes</button>
+          <button data-shoptab="passives" class="cat"><span>✨</span> Passifs</button>
+          <p class="shop-info">Tous les achats sont permanents et s'appliquent à chaque nouvelle partie.</p>
+        </nav>
+        <div id="shop-list" class="shop-list"></div>
+        <aside id="shop-detail" class="shop-detail"></aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contrôles -->
+  <div id="controls" class="overlay hidden">
+    <h2>🎮 Contrôles</h2>
+    <div class="keylist">
+      <div><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> <i>ou</i> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <i>ou</i> <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><span>Se déplacer</span></div>
+      <div><kbd>Souris</kbd><span>Viser</span></div>
+      <div><kbd>Clic gauche</kbd><span>Tirer (maintenir)</span></div>
+      <div><kbd>R</kbd><span>Recharger</span></div>
+      <div><kbd>Espace</kbd><span>Dash (esquive invulnérable)</span></div>
+      <div><kbd>F</kbd><span>Activer / couper la visée automatique</span></div>
+      <div><kbd>Échap</kbd> <i>ou</i> <kbd>P</kbd><span>Pause</span></div>
+      <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>Choisir une amélioration</span></div>
+      <div><kbd>R</kbd><span>Relancer les améliorations proposées</span></div>
+      <div><kbd>⛶</kbd><span>Bouton en bas à droite : plein écran</span></div>
+    </div>
+    <button class="back secondary">← Retour</button>
+  </div>
+
+  <!-- Comment jouer -->
+  <div id="howto" class="overlay hidden">
+    <h2>❓ Comment jouer ?</h2>
+    <div class="howto">
+      <section>
+        <h3>🎯 Le but</h3>
+        <p>Survis aux vagues d'ennemis de plus en plus nombreuses et résistantes (30 secondes chacune) jusqu'à l'arrivée de <b>Valentin le Techno-Sorcier</b>, puis bats-le pour gagner la partie. La barre en haut au centre montre combien de vagues il reste avant le combat final.</p>
+      </section>
+      <section>
+        <h3>🔫 Tirer et recharger</h3>
+        <p>Maintiens le <b>clic gauche</b> pour tirer vers ta souris. Les balles de ton chargeur sont affichées sous ton personnage. Quand il est vide, ou si tu arrêtes de tirer pendant 1 seconde, ton arme se recharge toute seule. La barre au-dessus de ta tête montre la progression.</p>
+      </section>
+      <section>
+        <h3>💨 Esquiver</h3>
+        <p>Le <b>dash</b> (Espace) te propulse et te rend invulnérable un court instant : parfait pour traverser une horde ou éviter la charge de Jéjé. Sa recharge est visible sous ta barre de vie.</p>
+      </section>
+      <section>
+        <h3>💎 Expérience et niveaux</h3>
+        <p>Les ennemis lâchent des <b>orbes d'XP</b>. Approche-toi : elles sont aspirées vers toi. À chaque niveau, choisis <b>1 amélioration parmi 3</b>. Les relances du tirage s'achètent dans la boutique.</p>
+      </section>
+      <section>
+        <h3>🔗 Synergies</h3>
+        <p>Certaines améliorations se combinent ! Quand tu possèdes les bonnes, des cartes <b>Synergie</b> rouges apparaissent (ex. : Balles incendiaires → Combustion). Chaque carte indique avec quoi elle se combine.</p>
+      </section>
+      <section>
+        <h3>👑 Les boss</h3>
+        <p>Toutes les 5 vagues, un boss arrive : <b>Thérèse</b> ou <b>Jéjé</b>. Une flèche rouge indique leur position s'ils sont hors de l'écran. Ils lâchent un cœur et un aimant à leur mort.</p>
+        <p>À la vague 10, <b>Valentin</b> vient en personne : c'est le <b>boss final</b>. Le battre te fait gagner la partie et des pièces bonus. À chaque victoire, il reviendra <b>une vague plus tard</b> la partie suivante.</p>
+      </section>
+      <section>
+        <h3>🪙 Pièces et boutique</h3>
+        <p>À la fin de chaque partie, tu gagnes des <b>pièces</b> selon les ennemis tués, la vague atteinte, les boss vaincus et le temps survécu. Dépense-les dans la <b>boutique</b> pour débloquer de nouvelles armes et des passifs permanents.</p>
+      </section>
+      <section>
+        <h3>❤️ Bonus au sol</h3>
+        <p>Les <b>cœurs</b> rendent 30 PV et les <b>aimants</b> attirent toute l'XP présente sur la carte.</p>
+      </section>
+    </div>
+    <button class="back secondary">← Retour</button>
+  </div>
+
+  <!-- Encyclopédie -->
+  <div id="codex" class="overlay hidden">
+    <h2>📖 Encyclopédie</h2>
+    <div class="tabs">
+      <button data-tab="story" class="tab">Histoire</button>
+      <button data-tab="enemies" class="tab active">Ennemis</button>
+      <button data-tab="weapons" class="tab">Armes</button>
+      <button data-tab="upgrades" class="tab">Améliorations</button>
+    </div>
+    <div id="codexbody"></div>
+    <button id="closecodex" class="back secondary">← Retour</button>
+  </div>
+
+  <!-- Dialogue de début de partie -->
+  <div id="dialogue" class="overlay dialogue hidden">
+    <div class="dlg-stage">
+      <div id="dlg-left" class="portrait tatoune">
+        <div class="p-body"></div><div class="p-head"><i class="p-hair"></i><i class="p-eyes"></i></div>
+      </div>
+      <div id="dlg-right" class="portrait mechant">
+        <div class="p-body"></div><div class="p-head"><i class="p-hair"></i><i class="p-eyes"></i></div><i class="p-hat"></i>
+      </div>
+    </div>
+    <div class="dlg-box">
+      <div id="dlg-name" class="dlg-name left">Tatoune</div>
+      <div id="dlg-text" class="dlg-text"></div>
+      <div class="dlg-hint">Clic / Espace / Entrée : continuer</div>
+      <button id="dlg-skip" class="secondary">Passer ⏭</button>
+    </div>
+  </div>
+
+  <!-- Montée de niveau -->
+  <div id="levelup" class="overlay hidden">
+    <h2>Niveau supérieur !</h2>
+    <p class="sub">Choisis une amélioration (touches 1, 2, 3)</p>
+    <div id="choices" class="cards"></div>
+    <button id="reroll">🎲 Relancer (0)</button>
+  </div>
+
+  <!-- Pause -->
+  <div id="pause" class="overlay hidden">
+    <h2>Pause</h2>
+    <div id="pausestats" class="statgrid"></div>
+    <div class="btns">
+      <button id="resume">Reprendre</button>
+      <button id="quit" class="secondary">Quitter</button>
+    </div>
+  </div>
+
+  <!-- Game over -->
+  <div id="gameover" class="overlay hidden">
+    <h2 id="gotitle">Game Over</h2>
+    <div id="gocoins" class="coinbox big"></div>
+    <div id="gostats" class="statgrid"></div>
+    <div class="btns">
+      <button id="restart">Rejouer</button>
+      <button id="tomenu" class="secondary">Menu principal</button>
+    </div>
+  </div>
+
+  <!-- Plein écran (visible partout) -->
+  <button id="fullscreen" title="Plein écran">⛶</button>
+
+  <script src="js/utils.js"></script>
+  <script src="js/weapons.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/enemies.js"></script>
+  <script src="js/upgrades.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/story.js"></script>
+  <script src="js/codex.js"></script>
+  <script src="js/menu.js"></script>
+</body>
+</html>

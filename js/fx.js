@@ -57,7 +57,8 @@ function playFx(o) {
 
 /* « débloqué » accordé avec le nom de l'article (d'après son premier mot) */
 const FX_FEM = ['casquette', 'couronne', 'toque', 'auréole', 'visière', 'marinière', 'salopette', 'chemise', 'combinaison',
-  'armure', 'tenue', 'veste', 'croix', 'lunette', 'étoile', 'cible'];
+  'armure', 'tenue', 'veste', 'croix', 'lunette', 'étoile', 'cible',
+  'cuirasse', 'carapace', 'tunique', 'robe', 'toge', 'exo', 'capuche', 'crête', 'coiffure', 'coiffe', 'gelée', 'soucoupe'];
 const FX_FEM_PL = ['lunettes', 'oreilles'], FX_MASC_PL = ['chevrons', 'crochets'];
 function unlockedWord(name) {
   const w = name.toLowerCase().split(/[\s-]/)[0];

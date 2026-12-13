@@ -2,7 +2,7 @@
 
 /* =====================================================================
  *  Fin de partie : le repère secret de Valentin
- *  Après la victoire contre Valentin (ou la touche M pour tester) :
+ *  Après la victoire contre Valentin (ou le code 0159 tapé en jeu, pour tester) :
  *    1. les ennemis disparaissent, un aimant ramasse toute l'XP (sans atout), fondu au noir ;
  *    2. Tatoune arrive dans un couloir et monte jusqu'à une porte coulissante ;
  *    3. le bureau de Valentin : câbles, ordinateurs, écrans, et 4 capsules avec la famille (Loanne, elle, accompagne Tatoune) ;
@@ -102,7 +102,7 @@ const LAIR_GIVE_LINES = [
 const lairActionBtn = $('lair-action');
 
 /* ---------- Lancement de la fin de partie ---------- */
-// Touche M en jeu : fin de partie immédiate pour tester (partie non comptée)
+// Code 0159 tapé en jeu (voir TEST_CODE dans menu.js) : fin de partie immédiate pour tester (partie non comptée)
 function debugEndRun() {
   if (!G || G.won || G.lair) return;
   G.testEnd = true;
