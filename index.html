@@ -15,16 +15,18 @@
   <!-- HUD -->
   <div id="hud" class="hidden">
     <div id="cat-bubble" class="cat-bubble hidden"></div>
-    <div id="xpbar"><div id="xpfill"></div><span id="lvltext">Niv. 1</span></div>
 
     <div id="hud-bottom">
-      <div class="bar hp"><div id="hptrail"></div><div id="hpfill"></div><span id="hptext">100 / 100</span></div>
+      <div class="hud-bars">
+        <div class="bar hp"><div id="hptrail"></div><div id="hpfill"></div><span id="hptext">100 / 100</span></div>
+        <div class="bar xp"><div id="xpfill"></div><span id="lvltext">Niv. 1</span></div>
+      </div>
       <!-- Gadget : losange dont le contour se remplit pendant la recharge -->
       <div id="gadget-gem" class="gadget-gem">
         <svg viewBox="0 0 100 100" aria-hidden="true">
-          <polygon class="gg-bg" points="50,6 94,50 50,94 6,50"/>
-          <polygon class="gg-track" points="50,6 94,50 50,94 6,50"/>
-          <polygon id="gadget-ring" class="gg-ring" points="50,6 94,50 50,94 6,50" pathLength="100" stroke-dasharray="100 100"/>
+          <path class="gg-bg" d="M50 9.7 A9 9 0 0 1 56.4 12.4 L87.6 43.6 A9 9 0 0 1 87.6 56.4 L56.4 87.6 A9 9 0 0 1 43.6 87.6 L12.4 56.4 A9 9 0 0 1 12.4 43.6 L43.6 12.4 A9 9 0 0 1 50 9.7 Z"/>
+          <path class="gg-track" d="M50 9.7 A9 9 0 0 1 56.4 12.4 L87.6 43.6 A9 9 0 0 1 87.6 56.4 L56.4 87.6 A9 9 0 0 1 43.6 87.6 L12.4 56.4 A9 9 0 0 1 12.4 43.6 L43.6 12.4 A9 9 0 0 1 50 9.7 Z"/>
+          <path id="gadget-ring" class="gg-ring" d="M50 9.7 A9 9 0 0 1 56.4 12.4 L87.6 43.6 A9 9 0 0 1 87.6 56.4 L56.4 87.6 A9 9 0 0 1 43.6 87.6 L12.4 56.4 A9 9 0 0 1 12.4 43.6 L43.6 12.4 A9 9 0 0 1 50 9.7 Z" pathLength="100" stroke-dasharray="100 100"/>
         </svg>
         <span id="gadget-icon" class="gg-icon"></span>
         <kbd>Espace</kbd>
@@ -47,7 +49,7 @@
 
     <div id="hud-right">
       <div id="kills"><svg class="ico i-skull"><use href="#i-skull"/></svg> <span id="killcount">0</span></div>
-      <div id="aimmode">Visée : souris (F)</div>
+      <button id="aimmode" type="button" class="secondary" aria-pressed="false" title="Activer / couper la visée automatique"><svg class="ico i-crosshair"><use href="#i-crosshair"/></svg> Visée auto <b id="aim-state">OFF</b> <kbd id="aim-key">T</kbd></button>
     </div>
 
     <div id="bossbar" class="hidden">
@@ -56,6 +58,13 @@
     </div>
 
     <div id="upglist"></div>
+    <!-- Didacticiel : consigne de l'étape en cours (tutorial.js) -->
+    <div id="tuto-panel" class="tuto-panel">
+      <div class="tuto-head"><span id="tuto-step" class="tuto-step"></span><span id="tuto-title" class="tuto-title"></span></div>
+      <div id="tuto-text" class="tuto-text"></div>
+      <div class="tuto-bar"><i id="tuto-fill"></i></div>
+      <button id="tuto-finish" class="tuto-finish hidden" type="button"><svg class="ico i-check"><use href="#i-check"/></svg> Terminer le didacticiel</button>
+    </div>
     <div id="banner"></div>
     <button id="lair-clues-btn" class="lair-clues-btn" type="button" title="Énigmes connues (F)"><svg class="ico i-book-open-text"><use href="#i-book-open-text"/></svg> Énigmes <kbd>F</kbd></button>
     <button id="lair-action" class="lair-action hidden" type="button"><svg class="ico i-zap"><use href="#i-zap"/></svg> <span>Libérer</span> <kbd>Espace</kbd></button>
@@ -71,7 +80,7 @@
   <div id="login" class="overlay hidden">
     <form id="login-form" class="login-box" autocomplete="off">
       <h2>Bienvenue !</h2>
-      <p class="login-text">Choisis ton pseudo pour commencer. C'est ton compte : il apparaîtra dans le classement mondial.
+      <p class="login-text">Choisis ton pseudo pour commencer. C'est ton compte : il apparaîtra dans le classement.
         Sur un autre appareil, retape le même pseudo pour retrouver ton compte.</p>
       <input id="login-name" maxlength="16" placeholder="Ton pseudo" spellcheck="false">
       <div id="login-msg" class="login-msg"></div>
@@ -86,7 +95,6 @@
   <div id="menu" class="overlay menu-main">
     <div class="menu-left">
       <h1 class="logo"><img src="assets/logo.png" alt="Tatoune Adventure's" draggable="false"></h1>
-      <div class="coinbox"><svg class="ico i-coins"><use href="#i-coins"/></svg> <span class="coincount">0</span> pièces · <span class="gem"><svg class="ico i-gem"><use href="#i-gem"/></svg> <span class="gemcount">0</span> points</span></div>
       <div class="mainmenu">
         <button id="btn-play" class="big"><svg class="ico i-play"><use href="#i-play"/></svg> Lancer une partie</button>
         <button id="btn-character" class="secondary"><svg class="ico i-users"><use href="#i-users"/></svg> Personnages</button>
@@ -96,28 +104,73 @@
         <button id="btn-help" class="secondary"><svg class="ico i-circle-help"><use href="#i-circle-help"/></svg> Aide</button>
       </div>
       <button id="menu-chest" class="menu-chest hidden" type="button"></button>
+      <div class="sb-account"><svg class="ico i-user"><use href="#i-user"/></svg> <b id="sb-account"></b> <button id="sb-switch" class="secondary">Changer</button></div>
       <div id="test-tools" class="test-tools hidden">
         <button id="btn-freebox" class="text-btn" type="button"><svg class="ico i-gift"><use href="#i-gift"/></svg> Gagner un coffre</button>
         <button id="btn-freecoins" class="text-btn" type="button"><svg class="ico i-coins"><use href="#i-coins"/></svg> Gagner 500 pièces</button>
         <button id="btn-resetriddle" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> Réinitialiser l'énigme</button>
+        <button id="btn-resetitems" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser objets et succès</span></button>
       </div>
-      <div class="game-version">v.1.0</div>
+    </div>
+    <!-- En haut à droite : pièces, points d'amélioration -->
+    <div class="menu-top">
+      <span class="wallet-chip coins" title="Pièces"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
+      <span class="wallet-chip gems" title="Points d'amélioration"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
     </div>
     <div class="menu-right">
-      <!-- Tableau des scores : scores personnels + classement mondial (Firebase) -->
-      <div class="scoreboard">
-        <div class="sb-head">
-          <h3><svg class="ico i-trophy"><use href="#i-trophy"/></svg> Tableau des scores</h3>
-          <div class="sb-name"><svg class="ico i-user"><use href="#i-user"/></svg> <b id="sb-account"></b> <button id="sb-switch" class="secondary">Changer</button></div>
+      <!-- Tableaux des scores (menu.js) : le classement (Firebase) par défaut, ou mes scores via un bouton (Histoire ou Survivor). Le classement ne montre que le mode Survivor -->
+      <div class="scoreboards">
+        <div class="scoreboard hidden" data-board="mine">
+          <div class="sb-head"><h3><svg class="ico i-user"><use href="#i-user"/></svg> Mes scores</h3><button class="sb-swap secondary" type="button" data-show="global"><svg class="ico i-earth"><use href="#i-earth"/></svg> Classement</button></div>
+          <div class="tabs sb-tabs">
+            <button data-mode="story" class="tab active"><svg class="ico i-book-open"><use href="#i-book-open"/></svg> Histoire</button>
+            <button data-mode="survivor" class="tab"><svg class="ico i-hourglass"><use href="#i-hourglass"/></svg> Survivor</button>
+          </div>
+          <div class="sb-cols"><span>#</span><span>Partie</span><span class="sb-c3">Vague</span><span>Temps</span><span>Score</span></div>
+          <div class="sb-list"></div>
+          <div class="sb-foot"></div>
         </div>
-        <div class="tabs sb-tabs">
-          <button data-sb="mine" class="tab active"><svg class="ico i-user"><use href="#i-user"/></svg> Mes scores</button>
-          <button data-sb="global" class="tab"><svg class="ico i-earth"><use href="#i-earth"/></svg> Classement mondial</button>
+        <div class="scoreboard" data-board="global">
+          <div class="sb-head"><h3><svg class="ico i-earth"><use href="#i-earth"/></svg> Classement Mondial Survivor</h3><button class="sb-swap secondary" type="button" data-show="mine"><svg class="ico i-user"><use href="#i-user"/></svg> Mes scores</button></div>
+          <div class="sb-cols"><span>#</span><span>Joueur</span><span class="sb-c3">Ennemis</span><span>Temps</span><span>Score</span></div>
+          <div class="sb-list"></div>
+          <div class="sb-foot"></div>
         </div>
-        <div class="sb-cols"><span>#</span><span id="sb-col-name">Arme</span><span>Vague</span><span>Temps</span><span>Score</span></div>
-        <div id="sb-list" class="sb-list"></div>
-        <div id="sb-foot" class="sb-foot"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- Didacticiel : fiche d'explication au début de chaque étape, le jeu attend (tutorial.js) -->
+  <div id="tuto-intro" class="overlay tuto-intro hidden">
+    <div class="ti-card">
+      <div id="ti-step" class="ti-step"></div>
+      <h2 id="ti-title" class="ti-title"></h2>
+      <div id="ti-text" class="ti-text"></div>
+      <div class="btns">
+        <button id="ti-go" class="big"></button>
+        <button id="ti-quit" class="secondary">Quitter le didacticiel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Choix du mode de jeu (modes.js) -->
+  <div id="modeselect" class="overlay page hidden">
+    <header class="page-head">
+      <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
+      <h2><svg class="ico i-gamepad-2"><use href="#i-gamepad-2"/></svg> Choisis ton mode de jeu</h2>
+      <div class="page-tools"></div>
+    </header>
+    <div class="page-body ms-body">
+      <!-- Didacticiel, toujours disponible (tutorial.js) -->
+      <div id="tuto-card" class="tuto-card" role="button" tabindex="0">
+        <div class="tc-icon"><svg class="ico i-graduation-cap"><use href="#i-graduation-cap"/></svg></div>
+        <div class="tc-text">
+          <div class="tc-name">Didacticiel <span id="tc-done" class="tc-done hidden"><svg class="ico i-check"><use href="#i-check"/></svg> Terminé</span></div>
+          <div class="tc-desc">Tu débutes ? Apprends tout en quelques minutes : se déplacer, tirer, recharger, monter de niveau, choisir tes atouts et utiliser ton gadget.</div>
+        </div>
+        <button id="tc-start" class="tc-start" type="button"><svg class="ico i-play"><use href="#i-play"/></svg> Lancer</button>
+      </div>
+      <div id="modes" class="cards"></div>
     </div>
   </div>
 
@@ -126,7 +179,7 @@
     <header class="page-head">
       <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
       <h2><svg class="ico i-crosshair"><use href="#i-crosshair"/></svg> Choisis ton arme</h2>
-      <div class="page-tools"></div>
+      <div class="page-tools"><span id="ws-mode" class="ws-mode"></span></div>
     </header>
     <div class="page-body ws-body">
       <div class="ws-carousel">
@@ -148,70 +201,64 @@
         </div></div>
     </header>
     <div class="page-body char-body">
-      <div class="char-layout">
-        <aside class="char-hero">
-          <div class="char-card" data-who="tatoune">
-            <div class="char-card-name">Tatoune</div>
-            <div class="char-stage">
-              <span class="cs-grid"></span>
-              <span class="cs-pad"></span>
-              <canvas id="char-canvas" class="char-canvas"></canvas>
-              <span class="cs-beam"></span>
-            </div>
-            <button class="char-custom" data-who="tatoune"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Personnaliser</button>
-          </div>
-          <div class="char-card loanne" data-who="loanne">
-            <div class="char-card-name">Loanne</div>
-            <div class="char-stage">
-              <span class="cs-grid"></span>
-              <span class="cs-pad"></span>
-              <canvas id="char-canvas-l" class="char-canvas"></canvas>
-              <span class="cs-beam"></span>
-            </div>
-            <button class="char-custom" data-who="loanne"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Personnaliser</button>
-          </div>
-        </aside>
-        <div class="char-center">
-          <div class="char-row">
-            <section class="char-panel char-equip char-gadget">
-              <h3><svg class="ico i-zap"><use href="#i-zap"/></svg> Gadget</h3>
-              <div class="equip-grid">
-                <button id="char-gadget-btn" class="equip-tile eq-wide" title="Changer de gadget (Espace en jeu)">
-                  <span id="char-gadget-icon" class="eq-icon gadget-icon"></span>
-                  <small>Gadget · Espace</small><b id="char-gadget-name">Dash</b>
-                  <span id="char-gadget-desc" class="eq-desc"></span>
-                </button>
+      <!-- Tout tient dans l'écran, sans défilement :
+           [ Tatoune        ][ Loanne         ] [ Statistiques            ]
+           [ Gadget             ][ Réticule   ] [ bouton « Améliorations » ]
+           Les améliorations s'achètent dans une fenêtre (#upg-modal). -->
+      <div class="cp">
+        <div class="cp-main">
+          <section class="char-panel cp-team">
+            <div class="char-card" data-who="tatoune">
+              <div class="char-stage">
+                <div class="char-card-name">Tatoune</div>
+                <span class="cs-grid"></span>
+                <span class="cs-pad"></span>
+                <canvas id="char-canvas" class="char-canvas"></canvas>
+                <span class="cs-beam"></span>
               </div>
-              <p class="char-note gadget-note"><svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Loanne t'apporte parfois son soutien en utilisant ses gadgets secrets.</p>
-            </section>
-            <section class="char-panel char-equip char-reticle">
-              <h3><svg class="ico i-crosshair"><use href="#i-crosshair"/></svg> Réticule</h3>
-              <div class="equip-grid">
-                <button id="char-reticle-btn" class="equip-tile" title="Changer de réticule">
-                  <span class="eq-icon"><canvas id="char-reticle-icon"></canvas></span>
-                  <small>Réticule</small><b id="char-reticle-name">Croix</b>
-                </button>
+              <button class="char-custom" data-who="tatoune"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Personnaliser</button>
+            </div>
+            <div class="char-card loanne" data-who="loanne">
+              <div class="char-stage">
+                <div class="char-card-name">Loanne</div>
+                <span class="cs-grid"></span>
+                <span class="cs-pad"></span>
+                <canvas id="char-canvas-l" class="char-canvas"></canvas>
+                <span class="cs-beam"></span>
               </div>
-              <p class="char-note">Le viseur affiché à la place de la souris pendant la partie.</p>
-            </section>
-          </div>
-          <section class="char-panel char-upg">
-            <h3><svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Améliorations</h3>
-            <p class="char-note">Bonus permanents pour chaque partie, achetés avec des points d'amélioration (gagnés en fin de partie).</p>
-            <div id="char-upgrades" class="upg-list"></div>
+              <button class="char-custom" data-who="loanne"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Personnaliser</button>
+            </div>
+          </section>
+          <section class="char-panel char-equip char-gadget">
+            <h3>Gadget</h3>
+            <div class="equip-grid">
+              <button id="char-gadget-btn" class="equip-tile eq-wide" title="Changer de gadget (Espace en jeu)">
+                <span id="char-gadget-icon" class="eq-icon gadget-icon"></span>
+                <small>Gadget · Espace</small><b id="char-gadget-name">Dash</b>
+                <span id="char-gadget-desc" class="eq-desc"></span>
+              </button>
+            </div>
+            <p class="char-note gadget-note"><svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Loanne t'apporte parfois son soutien en utilisant ses gadgets secrets.</p>
+          </section>
+          <section class="char-panel char-equip char-reticle">
+            <h3>Réticule</h3>
+            <div class="equip-grid">
+              <button id="char-reticle-btn" class="equip-tile" title="Changer de réticule">
+                <span class="eq-icon"><canvas id="char-reticle-icon"></canvas></span>
+                <small>Réticule</small><b id="char-reticle-name">Croix</b>
+              </button>
+            </div>
+            <p class="char-note">Le viseur affiché à la place de la souris pendant la partie.</p>
           </section>
         </div>
-        <div class="char-side">
-          <section class="char-panel">
-            <h3><svg class="ico i-swords"><use href="#i-swords"/></svg> Statistiques</h3>
-            <p class="char-note">Au début d'une partie, améliorations comprises.</p>
-            <div id="char-stats" class="char-grid"></div>
-          </section>
-          <section class="char-panel">
-            <h3><svg class="ico i-chart-column"><use href="#i-chart-column"/></svg> Historique</h3>
-            <div id="char-history" class="char-grid"></div>
-          </section>
-        </div>
+        <section class="char-panel char-stats">
+          <h3>Statistiques</h3>
+          <div id="char-stats" class="char-grid"></div>
+          <button id="char-upg-btn" class="upg-open" title="Bonus permanents, achetés avec des points d'amélioration">
+            <svg class="ico i-trending-up"><use href="#i-trending-up"/></svg>
+            <span class="uo-text"><b>Améliorations</b><small id="char-upg-count"></small></span>
+          </button>
+        </section>
       </div>
     </div>
   </div>
@@ -254,11 +301,20 @@
         </div></div>
     </header>
     <div class="page-body">
-      <div class="ach-summary">
-        <div class="ach-sum-text"><b id="ach-count">0 / 0</b><small>succès terminés</small></div>
-        <div class="ach-sum-bar"><i id="ach-bar"></i></div>
+      <!-- Succès à gauche, historique des parties fixé à droite -->
+      <div class="ach-layout">
+        <div class="ach-main">
+          <div class="ach-summary">
+            <div class="ach-sum-text"><b id="ach-count">0 / 0</b><small>succès terminés</small></div>
+            <div class="ach-sum-bar"><i id="ach-bar"></i></div>
+          </div>
+          <div id="ach-list"></div>
+        </div>
+        <aside class="char-panel ach-history">
+          <h3>Historique</h3>
+          <div id="char-history" class="char-grid"></div>
+        </aside>
       </div>
-      <div id="ach-list"></div>
     </div>
   </div>
 
@@ -280,11 +336,11 @@
       <div><kbd>Clic gauche</kbd><span>Tirer (maintenir)</span></div>
       <div><kbd>R</kbd><span>Recharger</span></div>
       <div><kbd>Espace</kbd><span>Utiliser ton gadget (choisi dans la page Personnages)</span></div>
-      <div><kbd>F</kbd><span>Activer / couper la visée automatique</span></div>
+      <div><kbd>T</kbd><span>Activer / couper la visée automatique</span></div>
       <div><kbd>Échap</kbd> <i>ou</i> <kbd>P</kbd><span>Pause</span></div>
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>Choisir un atout</span></div>
       <div><kbd>R</kbd><span>Relancer les atouts proposés</span></div>
-      <div><kbd><svg class="ico i-maximize"><use href="#i-maximize"/></svg></kbd><span>Bouton en bas à droite : plein écran</span></div>
+      <div><kbd><svg class="ico i-maximize"><use href="#i-maximize"/></svg></kbd><span>Passer en plein écran</span></div>
       <h4 class="keylist-title"><svg class="ico i-gamepad-2"><use href="#i-gamepad-2"/></svg> À la manette</h4>
       <div><kbd>Stick gauche</kbd> <i>ou</i> <kbd>Croix</kbd><span>Se déplacer</span></div>
       <div><kbd>Stick droit</kbd><span>Viser</span></div>
@@ -313,11 +369,11 @@
       </section>
       <section>
         <h3><svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Expérience et niveaux</h3>
-        <p>Les ennemis lâchent des <b>orbes d'XP</b>. Approche-toi : elles sont aspirées vers toi. À chaque niveau, choisis <b>1 atout parmi 3</b>. Tu as <b>1 relance</b> du tirage par partie ; d'autres s'achètent en améliorations, dans la page Personnages.</p>
+        <p>Les ennemis lâchent des <b>orbes d'XP</b>. Approche-toi : elles sont aspirées vers toi. À chaque niveau, choisis <b>1 atout parmi 3</b>. Tous les <b>3 niveaux</b>, tu choisis d'abord une <b>catégorie</b>, puis 1 atout parmi 3 de cette catégorie. Tu as <b>1 relance</b> du tirage par partie ; d'autres s'achètent en améliorations, dans la page Personnages.</p>
       </section>
       <section>
         <h3><svg class="ico i-link"><use href="#i-link"/></svg> Types d'atouts</h3>
-        <p>La couleur d'une carte indique le type de l'atout : <b>rouge</b> pour la puissance de feu, <b>orange</b> pour les effets d'impact, <b>jaune</b> pour les munitions, <b>violet</b> pour les armes auxiliaires, <b>vert</b> pour la survie et <b>bleu</b> pour la mobilité. Certains atouts sont plus forts ensemble (ex. : Balles incendiaires et Combustion) : à toi de trouver les bonnes combinaisons !</p>
+        <p>La couleur d'une carte indique le type de l'atout : <b>orange</b> pour le feu, <b>bleu clair</b> pour la glace, <b>bleu</b> pour l'électrique, <b>rouge</b> pour la puissance de feu, <b>jaune</b> pour les munitions, <b>violet</b> pour les armes auxiliaires, <b>gris argent</b> pour les drones, <b>vert</b> pour la survie et <b>rose</b> pour la mobilité. Certains atouts sont plus forts ensemble (ex. : Balles incendiaires et Combustion) : à toi de trouver les bonnes combinaisons !</p>
       </section>
       <section>
         <h3><svg class="ico i-crown"><use href="#i-crown"/></svg> Les boss</h3>
@@ -334,7 +390,7 @@
       </section>
       <section>
         <h3><svg class="ico i-brick-wall"><use href="#i-brick-wall"/></svg> Obstacles</h3>
-        <p>La carte change à chaque partie. Les <b>caisses</b> et les <b>murs</b> bloquent les déplacements et arrêtent les balles : sers-t'en pour te mettre à l'abri. Les <b>ravins</b> bloquent aussi le passage, mais on peut tirer par-dessus.</p>
+        <p>La carte change à chaque partie. Les <b>caisses</b> et les <b>murs</b> bloquent les déplacements et arrêtent les balles : sers-t'en pour te mettre à l'abri. Mais les <b>boss</b> les détruisent en les touchant ! Les <b>ravins</b> bloquent aussi le passage, mais on peut tirer par-dessus.</p>
       </section>
       <section>
         <h3><svg class="ico i-gift"><use href="#i-gift"/></svg> Coffres et chapeaux</h3>
@@ -437,8 +493,8 @@
 
   <!-- Montée de niveau -->
   <div id="levelup" class="overlay hidden">
-    <h2>Niveau supérieur !</h2>
-    <p class="sub">Choisis un atout (touches 1, 2, 3)</p>
+    <h2 id="lu-title">Niveau supérieur !</h2>
+    <p id="lu-sub" class="sub">Choisis un atout (touches 1, 2, 3)</p>
     <div id="choices" class="cards"></div>
     <button id="reroll"><svg class="ico i-dices"><use href="#i-dices"/></svg> Relancer (0)</button>
   </div>
@@ -465,7 +521,7 @@
   <div id="gameover" class="overlay hidden">
     <h2 id="gotitle">Game Over</h2>
     <div id="goscore" class="goscore"></div>
-    <div id="gocoins" class="coinbox big"></div>
+    <div id="gocoins" class="gains"></div>
     <div class="statpanel">
       <h3><svg class="ico i-chart-column"><use href="#i-chart-column"/></svg> Résumé de la partie</h3>
       <div id="gostats" class="statgrid"></div>
@@ -484,9 +540,8 @@
         <span class="chest-tag"><svg class="ico i-gift"><use href="#i-gift"/></svg> Coffre de boss</span>
         <span id="chest-left" class="chest-left"></span>
       </div>
-      <div class="chest-stage"><canvas id="chest-canvas"></canvas><div id="chest-center" class="chest-center"></div></div>
+      <div class="chest-stage"><canvas id="chest-canvas"></canvas></div>
       <p id="chest-hint" class="chest-hint"><b>Tape</b> sur le coffre pour l'ouvrir !</p>
-      <div id="chest-reward" class="chest-reward"></div>
       <div id="chest-actions" class="chest-actions"></div>
     </div>
   </div>
@@ -536,6 +591,19 @@
     </div>
   </div>
 
+  <!-- Fenêtre : améliorations permanentes (page Personnages) -->
+  <div id="upg-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="upg-modal-title">
+    <div class="modal-box">
+      <header class="modal-head">
+        <h3 id="upg-modal-title"><svg class="ico i-trending-up"><use href="#i-trending-up"/></svg> Améliorations</h3>
+        <span class="wallet-chip gems" title="Points d'amélioration"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
+        <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
+      </header>
+      <p class="char-note">Bonus permanents pour chaque partie, achetés avec des points d'amélioration (gagnés en fin de partie).</p>
+      <div id="char-upgrades" class="upg-list"></div>
+    </div>
+  </div>
+
   <div id="hat-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="hat-modal-title">
     <div class="modal-box">
       <header class="modal-head">
@@ -544,6 +612,41 @@
       </header>
       <div id="hat-grid" class="hat-grid"></div>
       <p id="hat-modal-note" class="modal-note"></p>
+    </div>
+  </div>
+
+  <!-- Bac à sable : machine à sous (sandbox.js) -->
+  <div id="slot-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="slot-title">
+    <div id="slot-box" class="modal-box slot-box">
+      <header class="modal-head">
+        <h3 id="slot-title"><svg class="ico i-dices"><use href="#i-dices"/></svg> Machine à sous</h3>
+        <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
+      </header>
+      <div class="slot-reels">
+        <div class="slot-reel"><span id="slot-r0">🎩</span></div>
+        <div class="slot-reel"><span id="slot-r1">🎩</span></div>
+        <div class="slot-reel"><span id="slot-r2">🎩</span></div>
+      </div>
+      <div id="slot-msg" class="slot-msg"></div>
+      <div class="slot-controls">
+        <div id="slot-bets" class="slot-bets"></div>
+        <button id="slot-spin" class="big"><svg class="ico i-play"><use href="#i-play"/></svg> Tirer le levier <kbd>Espace</kbd></button>
+      </div>
+      <div class="slot-wallet"><svg class="ico i-coins"><use href="#i-coins"/></svg> <span class="coincount">0</span> pièces</div>
+      <div id="slot-pay" class="slot-pay"></div>
+      <p class="modal-note">La machine garde en moyenne un quart des mises… mais sur un malentendu, le jackpot peut tomber !</p>
+    </div>
+  </div>
+
+  <!-- Bac à sable : râtelier d'armes de la salle d'entraînement (sandbox.js) -->
+  <div id="rack-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rack-title">
+    <div class="modal-box rack-box">
+      <header class="modal-head">
+        <h3 id="rack-title"><svg class="ico i-crosshair"><use href="#i-crosshair"/></svg> Râtelier d'armes</h3>
+        <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
+      </header>
+      <div id="rack-list" class="rack-list"></div>
+      <p class="modal-note">Prends une arme que tu possèdes pour l'essayer sur les mannequins. Les autres s'achètent dans la boutique.</p>
     </div>
   </div>
 
@@ -556,6 +659,7 @@
 
   <script src="js/utils.js"></script>
   <script src="js/icons.js"></script>
+  <script src="js/cursor.js"></script>
   <script src="js/world.js"></script>
   <script src="js/weapons.js"></script>
   <script src="js/guns.js"></script>
@@ -568,6 +672,7 @@
   <script src="js/outfits.js"></script>
   <script src="js/gadgets.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/fx.js"></script>
   <script src="js/enemies.js"></script>
   <script src="js/upgrades.js"></script>
   <script src="js/game.js"></script>
@@ -579,6 +684,9 @@
   <script src="js/codex.js"></script>
   <script src="js/chest.js"></script>
   <script src="js/menu.js"></script>
+  <script src="js/modes.js"></script>
+  <script src="js/sandbox.js"></script>
+  <script src="js/tutorial.js"></script>
   <script src="js/achievements.js"></script>
   <script src="js/gamepad.js"></script>
 </body>

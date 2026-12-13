@@ -13,6 +13,7 @@
  *  - crate  : caisse en bois, bloque les déplacements et les balles ;
  *             se fissure à chaque balle et casse au bout de CRATE_HP balles
  *  - wall   : mur de pierre, bloque les déplacements et les balles
+ *  Les boss cassent d'un coup les caisses et les murs qu'ils touchent (smashObstacles).
  *  - ravine : ravin, bloque les déplacements (on ne peut pas tomber)
  *             mais on peut tirer par-dessus
  * ===================================================================== */
@@ -22,8 +23,9 @@ const OBST_GAP = 90;        // espace minimum entre deux obstacles (passage)
 const CHUNK_KEEP = 3200;    // au-delà de cette distance au joueur, une zone est oubliée
 
 const CRATE_HP = 5;         // balles nécessaires pour casser une caisse
+const CRATE_R = 8, WALL_R = 8; // arrondi des coins (dessin seulement, les collisions restent rectangulaires)
 
-/* crates : état des caisses abîmées (clé = position), gardé à part car les zones
+/* crates : état des caisses abîmées et des murs détruits (clé = position), gardé à part car les zones
    sont régénérées à l'identique quand on y revient : { hits, cracks } */
 const WORLD = { seed: 1, chunks: new Map(), frame: 0, crates: new Map() };
 
@@ -46,7 +48,9 @@ function seededRng(seed) {
 
 const chunkKey = (cx, cy) => (cx + 32768) * 65536 + (cy + 32768);
 
+const EMPTY_CHUNK = { cx: 0, cy: 0, obstacles: [], decor: [] };
 function getChunk(cx, cy) {
+  if (WORLD.empty) return EMPTY_CHUNK; // bac à sable : pas de carte procédurale (salle d'entraînement)
   const k = chunkKey(cx, cy);
   let c = WORLD.chunks.get(k);
   if (!c) { c = generateChunk(cx, cy); WORLD.chunks.set(k, c); }
@@ -95,6 +99,12 @@ function generateChunk(cx, cy) {
           parts.push(horiz
             ? { kind: 'wall', x: bx + (rng() < 0.5 ? 0 : len - th), y: by + th, w: th, h: len2 }
             : { kind: 'wall', x: bx + th, y: by + (rng() < 0.5 ? 0 : len - th), w: len2, h: th });
+          // Mur en L : coins droits à la jonction des deux morceaux, arrondis partout ailleurs
+          // (rayons dans l'ordre : haut gauche, haut droit, bas droit, bas gauche)
+          const [a, b] = parts, c = WALL_R;
+          if (horiz) { a.rad = b.x === a.x ? [c, c, c, 0] : [c, c, 0, c]; b.rad = [0, 0, c, c]; }
+          else { a.rad = b.y === a.y ? [c, 0, c, c] : [c, c, 0, c]; b.rad = [0, c, c, 0]; }
+          a.mate = b; b.mate = a;
         }
       } else {
         // Ravin
@@ -115,14 +125,14 @@ function generateChunk(cx, cy) {
   }
   for (const o of obstacles) o.solid = o.kind !== 'ravine'; // les balles passent au-dessus des ravins
 
-  // Caisses déjà abîmées ou cassées lors d'un passage précédent
+  // Caisses et murs déjà abîmés ou cassés lors d'un passage précédent
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const o = obstacles[i];
-    if (o.kind !== 'crate') continue;
+    if (!o.solid) continue;
     o.key = Math.round(o.x) + ',' + Math.round(o.y);
     const st = WORLD.crates.get(o.key);
     if (!st) continue;
-    if (st.hits >= CRATE_HP) obstacles.splice(i, 1);
+    if (st.hits >= CRATE_HP) { obstacles.splice(i, 1); freeMate(o); }
     else { o.hits = st.hits; o.cracks = st.cracks; }
   }
 
@@ -249,6 +259,31 @@ function hitCrate(o, x, y) {
   return true;
 }
 
+// Un morceau d'un mur en L a disparu : l'autre retrouve quatre coins arrondis
+function freeMate(o) { if (o.mate) o.mate.rad = null; }
+
+/* Détruit les caisses et les murs touchés par un cercle (boss). Renvoie la liste des obstacles détruits. */
+function smashObstacles(x, y, r) {
+  const out = [];
+  if (WORLD.empty) return out;
+  for (let cx = Math.floor((x - r) / CHUNK); cx <= Math.floor((x + r) / CHUNK); cx++) {
+    for (let cy = Math.floor((y - r) / CHUNK); cy <= Math.floor((y + r) / CHUNK); cy++) {
+      const obs = getChunk(cx, cy).obstacles;
+      for (let i = obs.length - 1; i >= 0; i--) {
+        const b = obs[i];
+        if (!b.solid) continue; // les ravins restent
+        const dx = x - clamp(x, b.x, b.x + b.w), dy = y - clamp(y, b.y, b.y + b.h);
+        if (dx * dx + dy * dy >= r * r) continue;
+        WORLD.crates.set(b.key, { hits: CRATE_HP, cracks: [] }); // ne revient pas si on repasse par ici
+        obs.splice(i, 1);
+        freeMate(b);
+        out.push(b);
+      }
+    }
+  }
+  return out;
+}
+
 /* ---------- Dessin ---------- */
 function drawWorld(camX, camY) {
   const x0 = Math.floor((camX - WW / 2) / CHUNK), x1 = Math.floor((camX + WW / 2) / CHUNK);
@@ -295,7 +330,7 @@ function drawWorld(camX, camY) {
 
   // 3. Ombres puis caisses et murs
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  for (const c of visible) for (const o of c.obstacles) if (o.solid) ctx.fillRect(o.x + 6, o.y + 8, o.w, o.h);
+  for (const c of visible) for (const o of c.obstacles) if (o.solid) { boxPath(o, o.x + 6, o.y + 8); ctx.fill(); }
   for (const c of visible) {
     for (const o of c.obstacles) {
       if (o.kind === 'crate') drawCrate(o);
@@ -325,6 +360,14 @@ function drawRavine(o) {
   ctx.fill();
 }
 
+// Contour arrondi d'une caisse ou d'un mur, dessiné en (x, y) ; inset : retrait vers l'intérieur
+function boxPath(o, x, y, inset = 0) {
+  const rad = o.kind === 'crate' ? CRATE_R : o.rad || WALL_R;
+  const k = v => Math.max(0, v - inset);
+  ctx.beginPath();
+  ctx.roundRect(x + inset, y + inset, o.w - inset * 2, o.h - inset * 2, Array.isArray(rad) ? rad.map(k) : k(rad));
+}
+
 function drawCrate(o) {
   const { w, h } = o;
   let { x, y } = o;
@@ -332,10 +375,10 @@ function drawCrate(o) {
   const since = performance.now() - (o.hitAt || -1e9);
   if (since < 130) { x += (Math.random() - 0.5) * 4; y += (Math.random() - 0.5) * 4; }
   ctx.fillStyle = '#8d6e63';
-  ctx.fillRect(x, y, w, h);
+  boxPath(o, x, y); ctx.fill();
   ctx.strokeStyle = '#3e2723';
   ctx.lineWidth = 3;
-  ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  boxPath(o, x, y, 1.5); ctx.stroke();
   // Planches en croix
   ctx.strokeStyle = '#5d4037';
   ctx.lineWidth = 4;
@@ -343,10 +386,10 @@ function drawCrate(o) {
   ctx.moveTo(x + 6, y + 6); ctx.lineTo(x + w - 6, y + h - 6);
   ctx.moveTo(x + w - 6, y + 6); ctx.lineTo(x + 6, y + h - 6);
   ctx.stroke();
-  ctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
+  ctx.beginPath(); ctx.roundRect(x + 6, y + 6, w - 12, h - 12, 4); ctx.stroke();
   // Reflet
   ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  ctx.fillRect(x + 3, y + 3, w - 6, 4);
+  ctx.beginPath(); ctx.roundRect(x + 5, y + 3, w - 10, 4, 2); ctx.fill();
   if (o.hits) drawCrateDamage(o, x - o.x, y - o.y);
 }
 
@@ -355,6 +398,7 @@ function drawCrateDamage(o, dx, dy) {
   const { x, y, w, h } = o, k = o.hits / CRATE_HP;
   ctx.save();
   ctx.translate(dx, dy);
+  boxPath(o, x, y); ctx.clip(); // les dégâts ne dépassent pas des coins arrondis
   ctx.fillStyle = `rgba(30, 15, 5, ${0.1 + k * 0.25})`;
   ctx.fillRect(x, y, w, h);
   if (o.hits >= 3) { // coin arraché
@@ -377,14 +421,14 @@ function drawCrateDamage(o, dx, dy) {
 function drawWall(o) {
   const { x, y, w, h } = o;
   ctx.fillStyle = '#4f5b66';
-  ctx.fillRect(x, y, w, h);
+  boxPath(o, x, y); ctx.fill();
   // Joints des pierres
   ctx.strokeStyle = 'rgba(0,0,0,0.35)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   const horiz = w >= h;
   const len = horiz ? w : h, th = horiz ? h : w;
-  for (let k = 40; k < len; k += 40) {
+  for (let k = 40; k < len - WALL_R; k += 40) {
     if (horiz) { ctx.moveTo(x + k, y); ctx.lineTo(x + k, y + th); }
     else { ctx.moveTo(x, y + k); ctx.lineTo(x + th, y + k); }
   }
@@ -394,7 +438,7 @@ function drawWall(o) {
   // Contour et dessus éclairé
   ctx.strokeStyle = '#263238';
   ctx.lineWidth = 3;
-  ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  boxPath(o, x, y, 1.5); ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.14)';
-  ctx.fillRect(x + 3, y + 3, w - 6, 4);
+  ctx.beginPath(); ctx.roundRect(x + 5, y + 3, w - 10, 4, 2); ctx.fill();
 }

@@ -5,6 +5,7 @@
  * ===================================================================== */
 const SCREENS = {
   menu: $('menu'),
+  modeselect: $('modeselect'),
   weaponselect: $('weaponselect'),
   shop: $('shop'),
   character: $('character'),
@@ -44,6 +45,8 @@ function openScreen(name) {
   state = name;
   playMusic('menu'); // tous les écrans ouverts ici font partie du menu
   if (name === 'menu') { fullscreenHintOnce(); applyGiftLink(); refreshCoins(); refreshMenuChest(); refreshNewDots(); renderScoreboard(); if (typeof refreshAchDot === 'function') refreshAchDot(); }
+  if (name === 'modeselect') { buildModeMenu(); $('tc-done').classList.toggle('hidden', !SAVE.tutorialDone); } // modes.js, tutorial.js
+  if (name === 'weaponselect') { const m = modeById(gameMode); $('ws-mode').innerHTML = `${ico(m.icon)} ${m.name}`; $('ws-mode').style.setProperty('--mc', m.color); }
   if (name === 'weaponselect') { buildWeaponMenu(); $('weapons').scrollLeft = 0; requestAnimationFrame(refreshWeaponNav); } // après l'affichage de l'écran
   if (name === 'shop') renderShop(true);
   closeModals();
@@ -56,9 +59,11 @@ function openScreen(name) {
   SCREENS[name].scrollTop = 0;
 }
 
-/* ---------- Tableau des scores (menu principal) ---------- */
-let sbTab = 'mine';
-let sbReq = 0; // ignore les réponses d'un ancien chargement
+/* ---------- Tableaux des scores (menu principal) ----------
+ * Un seul tableau à la fois : « Classement » (en ligne) par défaut, « Mes scores » via le bouton de l'en-tête,
+ * Le classement ne montre que le mode Survivor ; « Mes scores » a un onglet Histoire et un onglet Survivor. */
+const sbMode = { mine: 'story', global: 'survivor' }; // mode affiché dans chaque tableau
+let sbReq = 0; // ignore les réponses d'un ancien chargement du classement
 
 const fmtScore = n => Math.floor(n).toLocaleString('fr-FR');
 const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -78,61 +83,86 @@ function sbEmptyRows(from, to) {
   return h;
 }
 
+const sbBoard = id => document.querySelector(`.scoreboard[data-board="${id}"]`);
+const TROPHY = ' <svg class="ico i-trophy"><use href="#i-trophy"/></svg>';
+
 function renderScoreboard() {
   $('sb-account').textContent = playerName();
-  for (const t of document.querySelectorAll('[data-sb]')) t.classList.toggle('active', t.dataset.sb === sbTab);
-  $('sb-col-name').textContent = sbTab === 'mine' ? 'Partie' : 'Joueur';
-  const list = $('sb-list'), foot = $('sb-foot');
+  syncAllScores(); // renvoie un score resté en attente (hors ligne)
+  renderMyScores();
+  renderGlobalScores();
+  showBoard('global');
+}
+
+// Affiche un tableau à la place de l'autre
+function showBoard(id) {
+  for (const b of ['mine', 'global']) sbBoard(b).classList.toggle('hidden', b !== id);
+}
+
+// Prépare un tableau : onglet actif, intitulé de la 3e colonne ; renvoie sa liste et son pied
+function sbPrepare(id) {
+  const el = sbBoard(id), mode = sbMode[id];
+  for (const t of el.querySelectorAll('[data-mode]')) t.classList.toggle('active', t.dataset.mode === mode);
+  el.querySelector('.sb-c3').textContent = mode === 'survivor' ? 'Ennemis' : 'Vague';
+  return { mode, list: el.querySelector('.sb-list'), foot: el.querySelector('.sb-foot') };
+}
+
+function renderMyScores() {
+  const { mode, list, foot } = sbPrepare('mine');
+  const surv = mode === 'survivor';
+  const sc = surv ? SAVE.survivorScores : SAVE.scores;
+  list.innerHTML = sc.map((s, i) => {
+    const w = WEAPONS.find(x => x.id === s.weapon);
+    const d = new Date(s.date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+    return sbRowHtml(i + 1, `${w ? weaponIcon(w) + ' ' + w.name : '—'}${s.won ? TROPHY : ''}<small>${d}</small>`,
+      surv ? s.kills : s.wave, s.time, s.score);
+  }).join('') + sbEmptyRows(sc.length + 1, SCORE_KEEP);
+  foot.textContent = sc.length ? `Tes ${SCORE_KEEP} meilleures parties en mode ${surv ? 'Survivor' : 'Histoire'}.`
+    : surv ? 'Aucune partie Survivor pour l\'instant. Tiens le plus longtemps possible !'
+    : 'Aucune partie terminée pour l\'instant. Lance une partie pour inscrire ton premier score !';
+}
+
+function renderGlobalScores() {
+  const { mode, list, foot } = sbPrepare('global');
+  const surv = mode === 'survivor';
   const req = ++sbReq;
-
-  if (sbTab === 'mine') {
-    syncGlobalScore().catch(() => {}); // renvoie un score resté en attente (hors ligne)
-    const sc = SAVE.scores;
-    list.innerHTML = sc.map((s, i) => {
-        const w = WEAPONS.find(x => x.id === s.weapon);
-        const d = new Date(s.date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
-        return sbRowHtml(i + 1, `${w ? weaponIcon(w) + ' ' + w.name : '—'}${s.won ? ' <svg class="ico i-trophy"><use href="#i-trophy"/></svg>' : ''}<small>${d}</small>`, s.wave, s.time, s.score);
-      }).join('') + sbEmptyRows(sc.length + 1, SCORE_KEEP);
-    foot.textContent = sc.length
-      ? `Tes ${SCORE_KEEP} meilleures parties sur cet appareil.`
-      : 'Aucune partie terminée pour l\'instant. Lance une partie pour inscrire ton premier score !';
-    return;
-  }
-
   // Dans tous les cas (pas configuré, chargement, erreur), la liste garde ses 10 cartes vides
   // et le message passe sous la liste
+  list.innerHTML = sbEmptyRows(1, SCORE_KEEP);
   if (!globalEnabled()) {
-    list.innerHTML = sbEmptyRows(1, SCORE_KEEP);
-    foot.textContent = 'Le classement mondial n\'est pas encore configuré (voir FIREBASE.md).';
+    foot.textContent = 'Le classement n\'est pas encore configuré (voir FIREBASE.md).';
     return;
   }
-  list.innerHTML = sbEmptyRows(1, SCORE_KEEP);
   foot.textContent = 'Chargement du classement…';
-  syncGlobalScore().catch(() => {})
-    .then(() => fetchGlobalScores())
+  syncGlobalScore(mode).catch(() => {})
+    .then(() => fetchGlobalScores(mode))
     .then(({ rows, key, me }) => {
-      if (req !== sbReq || sbTab !== 'global') return;
-      let html = rows.map((r, i) => sbRowHtml(i + 1, escHtml(r.name || 'Anonyme') + (r.won ? ' <svg class="ico i-trophy"><use href="#i-trophy"/></svg>' : ''),
-        r.wave, r.time, r.score, r.key === key ? 'me' : '')).join('') + sbEmptyRows(rows.length + 1, SCORE_KEEP);
+      if (req !== sbReq) return;
+      let html = rows.map((r, i) => sbRowHtml(i + 1, escHtml(r.name || 'Anonyme') + (r.won ? TROPHY : ''),
+        surv ? r.kills : r.wave, r.time, r.score, r.key === key ? 'me' : '')).join('') + sbEmptyRows(rows.length + 1, SCORE_KEEP);
       if (me) html += sbRowHtml(me.rank, escHtml(me.name) + '<small>toi</small>', null, null, me.score, 'me sep');
       list.innerHTML = html;
       foot.textContent = !rows.length ? 'Personne n\'a encore de score. Sois le premier !'
-        : SAVE.globalSent
-        ? 'Ton meilleur score est envoyé automatiquement à la fin de chaque partie.'
-        : 'Termine une partie pour entrer dans le classement.';
+        : SAVE[BOARDS[mode].sent]
+        ? 'Mode Survivor. Ton meilleur score est envoyé automatiquement à la fin de chaque partie.'
+        : `Termine une partie ${surv ? 'Survivor' : 'Histoire'} pour entrer dans le classement.`;
     })
     .catch(err => {
-      if (req !== sbReq || sbTab !== 'global') return;
+      if (req !== sbReq) return;
       // Erreur HTTP (403, 404…) : Firebase répond mais refuse ; sinon : pas de réseau
-      list.innerHTML = sbEmptyRows(1, SCORE_KEEP);
       foot.textContent = /\d{3}/.test(err && err.message)
-        ? 'Classement mondial indisponible pour le moment : Firebase refuse l\'accès (voir FIREBASE.md).'
-        : 'Impossible de joindre le classement mondial. Vérifie ta connexion internet.';
+        ? 'Classement indisponible pour le moment : Firebase refuse l\'accès (voir FIREBASE.md).'
+        : 'Impossible de joindre le classement. Vérifie ta connexion internet.';
     });
 }
 
-for (const t of document.querySelectorAll('[data-sb]')) {
-  t.onclick = () => { sbTab = t.dataset.sb; renderScoreboard(); };
+for (const t of sbBoard('mine').querySelectorAll('[data-mode]')) {
+  t.onclick = () => { sbMode.mine = t.dataset.mode; renderMyScores(); };
+}
+for (const b of document.querySelectorAll('.sb-swap')) {
+  b.onclick = () => {
+    showBoard(b.dataset.show);
+  };
 }
 $('sb-switch').onclick = () => openScreen('login');
 
@@ -203,7 +233,7 @@ function toast(html, kind = '') {
   const box = $('toasts');
   const t = document.createElement('div');
   t.className = 'toast ' + kind;
-  t.innerHTML = html;
+  t.innerHTML = html.replace(/^(<svg[\s\S]*?<\/svg>)?\s*([\s\S]*)$/, '$1<span>$2</span>'); // picto à gauche, texte à côté
   box.appendChild(t);
   setTimeout(() => t.classList.add('out'), 2200);
   setTimeout(() => t.remove(), 2600);
@@ -211,9 +241,10 @@ function toast(html, kind = '') {
 
 // Petit rebond du porte-monnaie de la page ouverte
 function bumpWallet(which) {
-  const el = document.querySelector(`#${state} .wallet-chip.${which}`);
-  if (!el) return;
-  el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  // Compteur de la page, et celui de la fenêtre ouverte s'il y en a un
+  for (const el of document.querySelectorAll(`#${state} .wallet-chip.${which}, .modal:not(.hidden) .wallet-chip.${which}`)) {
+    el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  }
 }
 
 function shopItems() {
@@ -273,9 +304,10 @@ const pipsHtml = (l, max) => `<div class="pips">${Array.from({ length: max }, (_
 // animate : rejoue l'animation d'entrée de la liste (ouverture, changement d'onglet) ;
 // pas quand on sélectionne ou achète un article
 // Couleur d'accent d'un article : celle de l'arme, violet pour les chapeaux et les tenues, cyan pour les réticules
-const shopAccent = it => (shopTab === 'weapons' ? it.data.color : shopTab === 'reticles' ? '#22e4ff' : shopTab === 'glasses' ? '#9b5cff' : '#ff5fd2');
+const shopAccent = it => (shopTab === 'weapons' ? it.data.color : shopTab === 'reticles' ? '#3d8bff' : shopTab === 'glasses' ? '#9b5cff' : '#ff5fd2');
 
-function renderShop(animate = false) {
+// pose : le chapeau ou les lunettes choisis tombent sur la tête de Tatoune en rebondissant
+function renderShop(animate = false, pose = animate) {
   refreshCoins();
   for (const t of document.querySelectorAll('[data-shoptab]')) t.classList.toggle('active', t.dataset.shoptab === shopTab);
   $('shop-intro').textContent = SHOP_INTRO[shopTab];
@@ -316,14 +348,64 @@ function renderShop(animate = false) {
       else if (shopTab === 'glasses') drawGlassesIcon(c, it.data, 64);
       else drawReticleIcon(c, it.data, 64);
     }
-    row.onclick = () => { shopSel[shopTab] = it.id; renderShop(); };
+    row.onclick = () => { shopSel[shopTab] = it.id; renderShop(false, true); };
     list.appendChild(row);
   });
 
-  renderShopDetail(items.find(i => i.id === shopSel[shopTab]));
+  renderShopDetail(items.find(i => i.id === shopSel[shopTab]), pose);
+  sizeShopDetail();
 }
 
-function renderShopDetail(it) {
+// Fiche de droite : du haut de la liste jusqu'en bas de l'écran
+function sizeShopDetail() {
+  const page = $('shop'), main = page.querySelector('.shop-main');
+  if (!main.offsetHeight) return; // page pas encore affichée
+  page.style.setProperty('--shop-top', Math.round(main.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop) + 'px');
+}
+window.addEventListener('resize', () => { if (state === 'shop') renderShop(); });
+const shopObs = new ResizeObserver(sizeShopDetail); // à l'ouverture, et si l'en-tête ou l'intro changent de hauteur
+shopObs.observe($('shop-intro')); shopObs.observe($('shop').querySelector('.page-head'));
+
+// Article acheté : grande animation avec son dessin (fx.js)
+function playBuyFx(it) {
+  const draw = { hats: drawHatIcon, outfits: drawOutfitIcon, glasses: drawGlassesIcon, reticles: drawReticleIcon }[shopTab];
+  playFx({
+    color: shopAccent(it), visual: draw ? fxCanvas(draw, it.data) : it.iconHtml, rise: ['sparkles'],
+    title: `${it.name} <span>${unlockedWord(it.name)} !</span>`,
+  });
+}
+
+// Le chapeau ou les lunettes (item) tombent sur Tatoune et rebondissent.
+// draw(objet) redessine l'aperçu avec l'objet donné ; canvas s'écrase un peu à chaque impact.
+const POSE_MS = 800;
+const POSE_HITS = [[.364, 1], [.727, .45], [.909, .2]]; // impacts du rebond : instant, force
+function poseItem(canvas, item, draw) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(item); return; }
+  const start = performance.now();
+  canvas.style.transformOrigin = '50% 90%';
+  const frame = now => {
+    if (!canvas.isConnected) return; // autre article choisi entre-temps
+    const t = Math.max(0, Math.min(1, (now - start) / POSE_MS));
+    if (t >= 1) { canvas.style.transform = ''; draw(item); return; }
+    // Hauteur : chute puis rebonds de plus en plus petits (1 = en haut, 0 = posé)
+    const q = t < .364 ? t : t < .727 ? t - .5455 : t < .909 ? t - .818 : t - .9545;
+    const y = 1 - (7.5625 * q * q + (t < .364 ? 0 : t < .727 ? .75 : t < .909 ? .9375 : .984375));
+    let hit = 0;
+    for (const [at, f] of POSE_HITS) if (t >= at) hit = Math.max(hit, f * (1 - (t - at) / .16));
+    const tilt = y * .35;
+    draw({ ...item, draw(u, flash) {
+      ctx.translate(0, -y * 2.4 * u);
+      ctx.rotate(tilt);
+      ctx.scale(1 + hit * .22, 1 - hit * .28);
+      item.draw(u, flash);
+    } });
+    canvas.style.transform = `scale(${1 + hit * .05}, ${1 - hit * .07})`;
+    requestAnimationFrame(frame);
+  };
+  frame(start);
+}
+
+function renderShopDetail(it, pose = false) {
   const el = $('shop-detail');
   let body = '';
   if (shopTab === 'weapons') {
@@ -384,20 +466,23 @@ function renderShopDetail(it) {
     <div class="sd-name">${it.name}</div>
     <div class="sd-tag ${it.owned ? 'ok' : ''}">${tag}</div>
     ${body}
-    ${shopTab === 'reticles' ? `<button class="sd-test secondary">${ico('crosshair')} Tester</button>` : ''}
-    ${action}`;
+    <div class="sd-foot">
+      ${shopTab === 'reticles' ? `<button class="sd-test secondary">${ico('crosshair')} Tester</button>` : ''}
+      ${action}
+    </div>`;
 
   // Aperçu : Tatoune avec le chapeau sur la tête
   const hatCanvas = el.querySelector('.sd-hat');
   if (hatCanvas) {
-    const W = 150, H = 160, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const H = Math.round(Math.max(160, Math.min(330, window.innerHeight - 630))), W = Math.round(H * .94), dpr = Math.min(window.devicePixelRatio || 1, 2);
     hatCanvas.width = W * dpr; hatCanvas.height = H * dpr;
     hatCanvas.style.width = W + 'px'; hatCanvas.style.height = H + 'px';
     const g = hatCanvas.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (shopTab === 'hats') drawPlayerPreview(g, W, H, 0, it.data); // Tatoune avec ce chapeau
-    else if (shopTab === 'glasses') drawPlayerPreview(g, W, H, 0, equippedHat(), equippedOutfit(), it.data); // avec ces lunettes
-    else drawPlayerPreview(g, W, H, 0, equippedHat(), it.data);     // Tatoune dans cette tenue
+    if (shopTab === 'hats' || shopTab === 'glasses') { // Tatoune avec ce chapeau ou ces lunettes
+      const draw = shopTab === 'hats' ? h => drawPlayerPreview(g, W, H, 0, h) : gl => drawPlayerPreview(g, W, H, 0, equippedHat(), equippedOutfit(), gl);
+      if (pose) poseItem(hatCanvas, it.data, draw); else draw(it.data);
+    } else drawPlayerPreview(g, W, H, 0, equippedHat(), it.data);     // Tatoune dans cette tenue
   }
 
   // Aperçu d'un réticule : en grand, sur fond sombre
@@ -442,8 +527,7 @@ function renderShopDetail(it) {
       const ok = shopTab === 'weapons' ? buyWeapon(it.data) : shopTab === 'hats' ? buyHat(it.data)
         : shopTab === 'reticles' ? buyReticle(it.data) : shopTab === 'glasses' ? buyGlasses(it.data) : buyOutfit(it.data);
       if (ok) {
-        playSfx('levelup');
-        toast(`${ico('check')} <b>${it.name}</b> débloqué${shopTab === 'weapons' || shopTab === 'outfits' ? 'e' : shopTab === 'glasses' ? 'es' : ''} !`, 'ok');
+        playBuyFx(it);
         bumpWallet('coins');
         renderShop();
       }
@@ -470,7 +554,7 @@ function setCharWho(who) {
 function openEquipModal(who) {
   setCharWho(who);
   $('equip-modal-title').innerHTML = `${ico('shirt')} Équipement de ${isLoanne() ? 'Loanne' : 'Tatoune'}`;
-  $('equip-modal').querySelector('.modal-box').style.setProperty('--eqc', isLoanne() ? ALLY_BODY : 'var(--cyan)');
+  $('equip-modal').querySelector('.modal-box').style.setProperty('--eqc', isLoanne() ? ALLY_BODY : 'var(--accent)');
   showModal('equip-modal');
 }
 for (const b of document.querySelectorAll('.char-custom')) b.onclick = () => { playSfx('click'); openEquipModal(b.dataset.who); };
@@ -569,7 +653,7 @@ const PICKERS = {
     current: () => equippedReticle(), none: null, draw: (c, r, s) => drawReticleIcon(c, r, s),
     equip: r => equipReticle(r.id), refresh: () => renderReticleButton(),
     done: r => `${ico('locate-fixed')} <b>${r.name}</b> équipé`,
-    word: ['réticule', 'réticules', 'débloqués'], color: '#22e4ff', where: "s'achètent à la boutique",
+    word: ['réticule', 'réticules', 'débloqués'], color: '#3d8bff', where: "s'achètent à la boutique",
   },
 };
 function openPickModal(kind) {
@@ -732,6 +816,7 @@ $('char-outfit-btn').onclick = () => openPickModal('outfit');
 $('char-gadget-btn').onclick = () => openPickModal('gadget');
 $('char-reticle-btn').onclick = () => openPickModal('reticle');
 $('char-glasses-btn').onclick = () => openPickModal('glasses');
+$('char-upg-btn').onclick = () => { renderUpgrades(true); showModal('upg-modal'); };
 
 /* ---------- Coffres de boss ---------- */
 // Bouton texte du menu : un coffre de boss offert tout de suite
@@ -758,11 +843,34 @@ $('btn-resetriddle').onclick = () => {
   SAVE.clues = 0;
   SAVE.newItems.riddle = [];
   SAVE.converterOff = false;
+  SAVE.sandboxUnlocked = false;
   SAVE.lairVisits = 0;
   persist();
   refreshNewDots();
   playSfx('levelup');
-  toast(`${ico('undo-2')} Énigme réinitialisée : indices et fin du jeu effacés.`, 'ok');
+  toast(`${ico('undo-2')} Énigme réinitialisée : indices, fin du jeu et Bac à sable effacés.`, 'ok');
+};
+
+// Bouton de test : retire les objets débloqués (armes, chapeaux, tenues, lunettes, réticules) et remet les succès à zéro.
+// Les statistiques sont gardées : un succès déjà rempli redevient « à récupérer ». Deux clics, car on ne peut pas revenir en arrière.
+let resetItemsTimer = 0;
+$('btn-resetitems').onclick = e => {
+  const b = e.currentTarget, label = b.querySelector('span');
+  const idle = () => { clearTimeout(resetItemsTimer); resetItemsTimer = 0; label.textContent = 'Réinitialiser objets et succès'; };
+  if (!resetItemsTimer) {
+    label.textContent = 'Cliquer encore pour confirmer';
+    resetItemsTimer = setTimeout(idle, 3000);
+    return;
+  }
+  idle();
+  const def = defaultSave();
+  for (const k of ['weapons', 'hats', 'hat', 'outfits', 'outfit', 'glasses', 'glass', 'reticles', 'reticle', 'loanne', 'achievements']) SAVE[k] = def[k];
+  Object.assign(SAVE.newItems, { weapons: [], hats: [], outfits: [] });
+  checkAchievements(true); // succès déjà remplis : sans messages
+  persist();
+  refreshNewDots(); renderHatButton(); renderOutfitButton(); renderCharacter();
+  playSfx('levelup');
+  toast(`${ico('undo-2')} Objets débloqués et succès réinitialisés.`, 'ok');
 };
 
 /* Boutons de test : cachés, visibles seulement après avoir tapé le code secret dans le menu.
@@ -798,23 +906,34 @@ for (const page of document.querySelectorAll('.overlay.page')) {
 let charRaf = 0;
 function startCharacterPreview() {
   cancelAnimationFrame(charRaf);
-  const W = 150, H = 168;
+  const W = 150, H = 168;   // fenêtre « Personnaliser »
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const prep = id => {
+  const prep = (id, w, h) => {
     const c = $(id);
-    c.width = W * dpr; c.height = H * dpr;
-    c.style.width = W + 'px'; c.style.height = H + 'px';
+    c.width = w * dpr; c.height = h * dpr;
+    c.style.width = w + 'px'; c.style.height = h + 'px';
     return c.getContext('2d');
   };
-  const gT = prep('char-canvas'), gL = prep('char-canvas-l'), gE = prep('equip-canvas');
+  const gE = prep('equip-canvas', W, H);
+  // Vitrines de Tatoune et Loanne : le dessin suit la taille de la vitrine (donc celle de la fenêtre)
+  const stage = $('char-canvas').parentElement;
+  let CW = 0, CH = 0, gT, gL;
+  const fitStages = () => {
+    const h = Math.max(80, Math.floor(Math.min(stage.clientHeight - 24, stage.clientWidth * 1.05)));
+    if (h === CH) return;
+    CH = h; CW = Math.round(h * 0.95);
+    gT = prep('char-canvas', CW, CH); gL = prep('char-canvas-l', CW, CH);
+    stage.closest('.cp-team').style.setProperty('--ch', CH + 'px'); // taille du socle
+  };
   const t0 = performance.now();
   const loop = now => {
     if (state !== 'character') return; // on s'arrête dès qu'on quitte la page
     const t = (now - t0) / 1000;
+    fitStages();
     gT.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawPlayerPreview(gT, W, H, t, equippedHat(), equippedOutfit(), equippedGlasses());
+    drawPlayerPreview(gT, CW, CH, t, equippedHat(), equippedOutfit(), equippedGlasses());
     gL.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawPlayerPreview(gL, W, H, t + 0.37, loanneHat(), loanneOutfit(), loanneGlasses(), 'loanne');
+    drawPlayerPreview(gL, CW, CH, t + 0.37, loanneHat(), loanneOutfit(), loanneGlasses(), 'loanne');
     // Fenêtre « Personnaliser » ouverte : le personnage habillé, à gauche des tuiles
     if (!$('equip-modal').classList.contains('hidden')) {
       gE.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -834,6 +953,7 @@ const PASSIVE_COLORS = {
 // Cards en grille, comme la boutique ; animate = apparition une à une (ouverture / changement d'onglet)
 function renderUpgrades(animate = false) {
   refreshCoins();
+  refreshUpgradeButton();
   const list = $('char-upgrades');
   list.classList.toggle('anim', animate);
   list.innerHTML = '';
@@ -842,7 +962,7 @@ function renderUpgrades(animate = false) {
     const card = document.createElement('div');
     card.className = 'upg-card' + (cost === null ? ' maxed' : '') + (l ? ' owned' : '');
     card.style.setProperty('--i', i);
-    card.style.setProperty('--pc', PASSIVE_COLORS[p.id] || 'var(--cyan)');
+    card.style.setProperty('--pc', PASSIVE_COLORS[p.id] || 'var(--accent)');
     card.innerHTML = `
       <div class="upg-icon">${ico(p.icon)}</div>
       <div class="upg-info">
@@ -858,7 +978,7 @@ function renderUpgrades(animate = false) {
       const poor = SAVE.gems < cost;
       b.className = 'upg-buy' + (poor ? ' poor' : '');
       b.disabled = poor;
-      b.innerHTML = `<span>${ico('gem')}${cost}</span>`; // contenu redressé dans le losange
+      b.innerHTML = `${poor ? '' : '<i class="ub-tag">Améliorer</i>'}<span>${ico('gem')}${cost}</span>`; // étiquette dépliée au survol + contenu redressé dans le losange
       b.title = poor ? `Il te manque ${cost - SAVE.gems} points d'amélioration` : `Passer au niveau ${l + 1} : ${p.total(l + 1)}`;
       b.onclick = () => {
         if (!buyPassive(p)) return;
@@ -867,11 +987,27 @@ function renderUpgrades(animate = false) {
         renderCharacter();
         const c = $('char-upgrades').children[i];
         if (c) c.classList.add('bought');
+        playUpgradeFx(p);
       };
     }
     card.appendChild(b);
     list.appendChild(card);
   });
+}
+
+// Amélioration achetée : grande animation au centre de l'écran (fx.js)
+function playUpgradeFx(p) {
+  const l = passiveLvl(p.id), max = l >= p.max;
+  playFx({
+    color: PASSIVE_COLORS[p.id] || 'var(--accent)', visual: ico(p.icon), chevs: true, cls: max ? 'max' : '',
+    title: `${p.name} <span>niveau ${l}</span>`, sub: p.total(l) + (max ? ' · niveau maximum !' : ''),
+  });
+}
+
+// Bouton « Améliorations » : niveaux achetés
+function refreshUpgradeButton() {
+  const lvl = PASSIVES.reduce((a, p) => a + passiveLvl(p.id), 0), max = PASSIVES.reduce((a, p) => a + p.max, 0);
+  $('char-upg-count').textContent = `${lvl} / ${max} niveaux`;
 }
 
 // Lignes de statistiques : icône, libellé, valeur (+ bonus des améliorations)
@@ -885,7 +1021,7 @@ function charRows(rows) {
 }
 
 function renderCharacter(animate = false) {
-  for (const id of ['char-stats', 'char-history']) $(id).classList.toggle('anim', animate);
+  $('char-stats').classList.toggle('anim', animate);
   const base = baseStats();
   const S0 = baseStats();
   applyPassives(S0);
@@ -910,6 +1046,11 @@ function renderCharacter(animate = false) {
     ['<svg class="ico i-coins"><use href="#i-coins"/></svg> Bonus de pièces', `+${10 * passiveLvl('greed')}%`, ''],
   ]);
 
+}
+
+/* Historique des parties (page Succès, colonne de droite) */
+function renderHistory(animate = false) {
+  $('char-history').classList.toggle('anim', animate);
   const s = SAVE.stats;
   const runs = s.runs || 0;
   const wr = s.weaponRuns || {};
@@ -941,7 +1082,7 @@ function renderCharacter(animate = false) {
 }
 
 /* ---------- Boutons ---------- */
-$('btn-play').onclick = () => openScreen('weaponselect');
+$('btn-play').onclick = () => openScreen('modeselect'); // choix du mode (et du didacticiel), puis de l'arme (modes.js)
 $('btn-character').onclick = () => openScreen('character');
 $('btn-shop').onclick = () => openScreen('shop');
 $('btn-help').onclick = () => openScreen('help');
@@ -958,6 +1099,7 @@ for (const t of document.querySelectorAll('[data-help]')) {
   t.onclick = () => { helpTab = t.dataset.help; renderHelp(); $('help').scrollTop = 0; };
 }
 for (const b of document.querySelectorAll('.overlay .back')) b.onclick = () => openScreen('menu');
+$('weaponselect').querySelector('.back').onclick = () => openScreen('modeselect'); // retour au choix du mode
 
 // Hauteur de l'en-tête de chaque page, pour coller les onglets juste en dessous
 const headObs = new ResizeObserver(entries => {

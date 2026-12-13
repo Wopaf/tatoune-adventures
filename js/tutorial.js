@@ -1,0 +1,311 @@
+'use strict';
+
+/* =====================================================================
+ *  Didacticiel : une courte partie guidée, avec le vrai moteur de jeu (game.js).
+ *  Toujours disponible : bandeau au-dessus des modes de jeu (écran « Choisis ton mode de jeu »).
+ *  Pensé pour les enfants : il prend son temps.
+ *   - chaque étape commence par une grande fiche d'explication ; le jeu attend
+ *     que le joueur clique « J'ai compris » (ou Entrée / Espace / A) ;
+ *   - une étape n'est validée que quand le joueur a vraiment fait l'action ;
+ *   - Loanne ne tire pas avant la dernière vague (sinon elle ferait le travail à sa place) ;
+ *   - on vise d'abord des cibles immobiles, puis des clones qui avancent lentement.
+ *  Pas de vagues automatiques, Tatoune ne peut pas mourir, rien n'est compté
+ *  dans les statistiques ni dans les scores.
+ * ===================================================================== */
+const TUTO_DONE_PAUSE = 1.6; // s : « Bravo ! » affiché avant l'étape suivante
+
+// Ennemis du didacticiel, en éventail autour de Tatoune, à la distance d.
+// still : immobiles (cibles d'entraînement) ; slow : multiplicateur de vitesse
+function tutoSpawn(t, keys, d, { still = false, slow = 1, arc = TAU, from = rand(0, TAU) } = {}) {
+  keys.forEach((key, i) => {
+    const a = from + (arc >= TAU ? (i / keys.length) * TAU : (i / Math.max(1, keys.length - 1) - 0.5) * arc);
+    const e = spawnEnemy(key, player.x + Math.cos(a) * d, player.y + Math.sin(a) * d);
+    if (!e) return;
+    e.speed = still ? 0 : e.speed * slow;
+    t.foes.push(e);
+  });
+}
+const tutoAlive = t => t.foes.filter(e => !e.dead).length;
+const upgradeCount = () => Object.values(G.upgrades).reduce((a, b) => a + b, 0);
+const DIRS = [['up', '↑', 'en haut'], ['left', '←', 'à gauche'], ['down', '↓', 'en bas'], ['right', '→', 'à droite']];
+
+const TUTO_STEPS = [
+  {
+    title: 'Se déplacer',
+    intro: `Voici Tatoune, au milieu de l'écran. Pour le faire marcher, utilise les touches
+      <kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> ou les flèches du clavier
+      (le stick gauche à la manette).<br>Essaie d'aller <b>en haut, en bas, à gauche et à droite</b>.`,
+    text: 'Va dans les 4 directions :',
+    say: 'Bouge un peu, que je voie !',
+    start(t) { t.lx = player.x; t.ly = player.y; t.d = { up: 0, down: 0, left: 0, right: 0 }; },
+    extra: () => `<div class="tuto-dirs">${DIRS.map(([k, a]) => `<span data-d="${k}">${a}</span>`).join('')}</div>`,
+    update(t) {
+      const dx = player.x - t.lx, dy = player.y - t.ly;
+      t.lx = player.x; t.ly = player.y;
+      if (Math.abs(dx) > Math.abs(dy)) t.d[dx > 0 ? 'right' : 'left'] += Math.abs(dx);
+      else if (dy) t.d[dy > 0 ? 'down' : 'up'] += Math.abs(dy);
+      let n = 0;
+      for (const [k] of DIRS) {
+        const ok = t.d[k] >= 160;
+        n += ok;
+        document.querySelector(`.tuto-dirs [data-d="${k}"]`)?.classList.toggle('ok', ok);
+      }
+      return n / 4;
+    },
+  },
+  {
+    title: 'Viser',
+    intro: `Le <b>viseur</b> suit ta souris : bouge la souris pour viser (le stick droit à la manette).<br>
+      Pour tirer, <b>reste appuyé sur le clic gauche</b> (la gâchette droite à la manette).<br>
+      Trois Mini Valentin en carton sont apparus. Ils ne bougent pas : vise-les et détruis-les tous les trois !`,
+    text: 'Vise avec la souris et reste appuyé sur le clic gauche pour tirer. Détruis les 3 cibles immobiles.',
+    say: 'Vise bien, ils ne bougent pas !',
+    start(t) {
+      t.foes = [];
+      tutoSpawn(t, ['minival', 'minival', 'minival'], 340, { still: true, arc: 2.2, from: -Math.PI / 2 });
+      t.n = t.foes.length;
+    },
+    update(t) { return 1 - tutoAlive(t) / t.n; },
+  },
+  {
+    title: 'Cibles en mouvement',
+    intro: `Bravo ! Maintenant, trois clones vont <b>marcher vers toi</b>, doucement.<br>
+      Vise-les avec la souris et tire avant qu'ils ne te touchent.
+      S'ils arrivent trop près, recule avec <kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> tout en tirant !`,
+    text: 'Détruis les 3 clones qui avancent. Tu peux reculer en tirant.',
+    say: 'Ils arrivent, vise-les !',
+    start(t) {
+      t.foes = [];
+      tutoSpawn(t, ['minival', 'minival', 'minival'], 560, { slow: 0.45 });
+      t.n = t.foes.length;
+    },
+    update(t) { return 1 - tutoAlive(t) / t.n; },
+  },
+  {
+    title: 'Le chargeur',
+    intro: `Regarde le <b>cercle autour de ton viseur</b> : ce sont les balles de ton chargeur.
+      Chaque tir en utilise une.<br>Quand le chargeur est vide, <b>Tatoune recharge tout seul</b> :
+      le cercle se remplit, et pendant ce temps tu ne peux pas tirer.<br>
+      Tire jusqu'à vider ton chargeur et regarde-le se recharger !`,
+    text: 'Tire jusqu\'à vider ton chargeur (le cercle autour du viseur), puis attends le rechargement automatique.',
+    say: 'Vide ton chargeur !',
+    start(t) { t.reloading = false; t.reloaded = false; player.ammo = magSize(); player.reloadT = 0; },
+    update(t) {
+      if (player.reloadT > 0) t.reloading = true;
+      else if (t.reloading) t.reloaded = true;
+      if (t.reloaded) return 1;
+      return t.reloading ? 0.7 + 0.3 * (1 - player.reloadT / player.reloadDur) : 0.7 * (1 - player.ammo / magSize());
+    },
+  },
+  {
+    id: 'xp',
+    title: "Ramasser l'XP",
+    intro: `Quand un ennemi est détruit, il laisse des <b>orbes d'expérience</b> (XP).<br>
+      Marche dessus pour les ramasser : la <b>barre bleue sous tes points de vie</b> se remplit.
+      Quand elle est pleine, tu montes de niveau !<br>Des orbes sont apparues autour de toi : va les chercher.`,
+    text: "Marche sur les orbes d'XP pour les ramasser et remplir la barre bleue.",
+    say: 'Ramasse les orbes !',
+    start(t) {
+      t.lvl = player.level;
+      // Assez d'orbes autour de Tatoune pour passer au moins un niveau
+      const need = Math.ceil((player.xpNext - player.xp) / S.xpMult) + 2;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU;
+        dropXp(player.x + Math.cos(a) * 280, player.y + Math.sin(a) * 280, Math.ceil(need / 6));
+      }
+    },
+    update(t) { return player.level > t.lvl || G.pendingLevels > 0 ? 1 : player.xp / player.xpNext; },
+  },
+  {
+    // Pas de fiche : la consigne s'affiche en même temps que les cartes d'atouts (tutoBeforeLevelUp)
+    title: 'Choisir un atout',
+    text: 'Tu as gagné un niveau ! Lis les 3 cartes et clique sur celle que tu préfères (ou touches <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>). Ton atout te rend plus fort jusqu\'à la fin de la partie.',
+    say: 'Choisis bien ton atout !',
+    noIntro: true,
+    start(t) { t.n = upgradeCount(); },
+    update(t) { return upgradeCount() > t.n && G.pendingLevels <= 0 ? 1 : 0; },
+  },
+  {
+    title: 'Le gadget',
+    intro: `En bas de l'écran, le <b>losange</b> est ton gadget : un pouvoir spécial.<br>
+      Appuie sur <kbd>Espace</kbd> (le bouton A à la manette) pour l'utiliser.<br>
+      Ensuite, il lui faut un peu de temps pour se recharger : le contour du losange se remplit.
+      Quand il est plein, tu peux le réutiliser.`,
+    text: 'Appuie sur <kbd>Espace</kbd> pour utiliser ton gadget, puis attends qu\'il se recharge et utilise-le encore une fois.',
+    say: 'Essaie ton gadget !',
+    start(t) { player.gadgetCd = 0; t.uses = 0; t.wasReady = true; },
+    update(t) {
+      const ready = player.gadgetCd <= 0 && player.dashT <= 0;
+      if (t.wasReady && !ready) t.uses++;
+      t.wasReady = ready;
+      // Le didacticiel raccourcit la recharge pour ne pas faire attendre
+      if (t.uses === 1 && player.gadgetCd > 2.5) player.gadgetCd = 2.5;
+      return t.uses / 2;
+    },
+  },
+  {
+    title: 'Visée automatique',
+    intro: `Tu peux aussi laisser Tatoune <b>viser tout seul</b> : appuie sur <kbd>T</kbd> (le bouton Y à la manette).<br>
+      Il vise alors l'ennemi le plus proche : tu n'as plus qu'à rester appuyé sur le clic gauche pour tirer.<br>
+      Active la visée automatique, détruis les 2 cibles, puis <b>rappuie sur T</b> pour revenir à la visée avec la souris.`,
+    text: '',
+    say: 'Laisse Tatoune viser !',
+    start(t) {
+      setAutoAim(false);
+      t.foes = [];
+      tutoSpawn(t, ['minival', 'minival'], 380, { still: true, arc: 1.6, from: Math.PI / 2 });
+      t.n = t.foes.length; t.phase = 0;
+    },
+    update(t) {
+      if (t.phase === 0 && autoAim) t.phase = 1;
+      if (t.phase === 1 && !tutoAlive(t)) t.phase = 2;
+      if (t.phase === 2 && !autoAim) t.phase = 3;
+      $('tuto-text').innerHTML = [
+        'Appuie sur <kbd>T</kbd> pour activer la visée automatique.',
+        'Visée automatique activée ! Reste appuyé sur le clic gauche pour détruire les 2 cibles.',
+        'Bravo ! Rappuie sur <kbd>T</kbd> pour revenir à la visée avec la souris.',
+        'Tu es revenu à la visée avec la souris.',
+      ][t.phase];
+      return t.phase === 1 ? 1 / 3 + (1 / 3) * (1 - tutoAlive(t) / t.n) : t.phase / 3;
+    },
+  },
+  {
+    title: 'La vraie bataille',
+    intro: `Dernière épreuve : des clones arrivent <b>de tous les côtés</b> ! Cette fois,
+      Loanne, ton équipière, tire avec toi.<br>Si un clone te touche, tu perds des <b>PV</b>
+      (la barre en bas de l'écran). Les <b>cœurs</b> te soignent : il y en a un à côté de toi.<br>
+      Détruis tous les clones !`,
+    text: "Détruis tous les clones avec l'aide de Loanne. Ramasse le cœur si tu perds des PV.",
+    say: 'On les repousse ensemble !',
+    allyFire: true,
+    start(t) {
+      t.foes = [];
+      tutoSpawn(t, ['minival', 'runner', 'minival', 'runner', 'minival', 'minival'], Math.hypot(WW, WH) / 2 + 40, { slow: 0.7 });
+      t.n = t.foes.length;
+      pushPickup({ x: player.x + 140, y: player.y - 60, kind: 'heart', t: 0 });
+    },
+    update(t) { return 1 - tutoAlive(t) / t.n; },
+  },
+  {
+    title: 'Bravo !',
+    intro: `Tu connais maintenant tout l'essentiel !<br>
+      En mode Histoire, les vagues de clones deviennent de plus en plus fortes, et des <b>boss</b> arrivent toutes les 5 vagues.<br>
+      Avec les <b>pièces</b> gagnées, achète de nouvelles armes et des améliorations dans la Boutique et la page Personnages.`,
+    text: 'Tu es prêt ! Clique sur « Terminer le didacticiel » pour choisir ton mode de jeu.',
+    say: 'Tu es prêt, Tatoune !',
+    allyFire: true,
+    final: true,
+    start() {},
+    update() { return 1; },
+  },
+];
+
+const tutoPanel = $('tuto-panel');
+const tutoIntro = $('tuto-intro');
+
+function startTutorial() {
+  gameMode = 'tutorial';
+  newRun(WEAPONS.find(isWeaponUnlocked) || WEAPONS[0]);
+  G.tuto = { step: -1, foes: [], next: 0 };
+  setAutoAim(false);
+  mouse.down = false;
+  ui.wave.textContent = 'Didacticiel';
+  tutoGo(0);
+}
+
+function tutoGo(i) {
+  const t = G.tuto, st = TUTO_STEPS[i];
+  t.step = i;
+  t.next = 0;
+  t.allyFire = !!st.allyFire;
+  $('tuto-step').textContent = `Étape ${i + 1} / ${TUTO_STEPS.length}`;
+  $('tuto-title').textContent = st.title;
+  $('tuto-text').innerHTML = st.text + (st.extra ? st.extra() : '');
+  $('tuto-fill').style.width = '0%';
+  $('tuto-finish').classList.toggle('hidden', !st.final);
+  tutoPanel.classList.remove('done', 'pop');
+  void tutoPanel.offsetWidth; // relance l'animation d'apparition
+  tutoPanel.classList.add('pop');
+  if (st.noIntro) { st.start(t); allySay(st.say); return; }
+  // Fiche d'explication : le jeu attend que le joueur ait lu
+  mouse.down = false;
+  $('ti-step').textContent = `Étape ${i + 1} / ${TUTO_STEPS.length}`;
+  $('ti-title').textContent = st.title;
+  $('ti-text').innerHTML = st.intro;
+  $('ti-go').innerHTML = st.final ? `${ico('check')} Terminer le didacticiel` : `${ico('play')} J'ai compris, à moi !`;
+  state = 'tutointro';
+  showOnly(tutoIntro);
+  $('ti-go').focus({ preventScroll: true });
+}
+
+// Fiche lue : l'étape commence
+function tutoIntroGo() {
+  if (state !== 'tutointro' || !G || !G.tuto) return;
+  const t = G.tuto, st = TUTO_STEPS[t.step];
+  if (st.final) { finishTutorial(); return; }
+  mouse.down = false;
+  showOnly(null);
+  state = 'playing';
+  st.start(t);
+  allySay(st.say);
+  showBanner(st.title);
+}
+
+// Appelé par update() (game.js) à la place des vagues
+function updateTutorial(dt) {
+  const t = G.tuto, st = TUTO_STEPS[t.step];
+  ui.wave.textContent = 'Didacticiel';
+  if (t.next > 0) { // étape réussie : « Bravo ! » un instant avant la suivante
+    t.next -= dt;
+    if (t.next <= 0) tutoGo(t.step + 1);
+    return;
+  }
+  const k = clamp(st.update(t, dt), 0, 1);
+  $('tuto-fill').style.width = (k * 100).toFixed(0) + '%';
+  if (k >= 1 && !st.final) {
+    t.next = TUTO_DONE_PAUSE;
+    tutoPanel.classList.add('done');
+    showBanner('Bravo !');
+    playSfx('levelup');
+  }
+}
+
+// Loanne ne tire qu'à la dernière vague (companion.js)
+const tutoAllyHolds = () => !!(G && G.tuto && !G.tuto.allyFire);
+
+// Appelé par update() (game.js) juste avant l'écran de montée de niveau :
+// pendant l'étape de l'XP, on passe tout de suite à « Choisir un atout » (la consigne s'affiche avec les cartes)
+function tutoBeforeLevelUp() {
+  const t = G.tuto;
+  if (TUTO_STEPS[t.step].id === 'xp') tutoGo(t.step + 1);
+}
+
+// Tatoune ne peut pas mourir pendant le didacticiel (appelé par gameOver)
+function tutoRevive() {
+  player.hp = S.maxHp;
+  player.iframes = 1.5;
+  addText(player.x, player.y - 40, 'PV restaurés', '#7dff6a', 20);
+  allySay('Ouf ! Je t\'ai soigné, fais attention !');
+}
+
+// Fin du didacticiel : on passe directement au choix du mode
+function finishTutorial() {
+  SAVE.tutorialDone = true;
+  persist();
+  leaveTutorial('modeselect');
+  toast(`${ico('graduation-cap')} Didacticiel terminé : à toi de jouer !`, 'ok');
+}
+
+function leaveTutorial(screen = 'menu') {
+  mouse.down = false;
+  endRunView();
+  openScreen(screen);
+}
+
+$('tuto-finish').onclick = e => { e.currentTarget.blur(); if (G && G.tuto) finishTutorial(); };
+$('ti-go').onclick = e => { e.currentTarget.blur(); tutoIntroGo(); };
+$('ti-quit').onclick = e => { e.currentTarget.blur(); if (G && G.tuto) leaveTutorial(); };
+
+/* ---------- Bandeau du didacticiel, au-dessus des modes de jeu ---------- */
+$('tuto-card').onclick = startTutorial;
+$('tuto-card').onkeydown = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startTutorial(); } };

@@ -25,21 +25,27 @@ function defaultSave() {
     reticles: [],         // ids des réticules achetés (la « Croix » de base est toujours là, voir reticles.js)
     reticle: null,        // id du réticule équipé (null = Croix)
     glasses: [],          // ids des lunettes achetées
-    glass: 'sun',         // id des lunettes portées (null = aucunes) ; lunettes de soleil au départ
-    loanne: { hat: 'cyberhelm', outfit: null, glass: 'sun' }, // équipement de Loanne (outfit null = Smoking)
-    starterKit: true,     // Smoking + lunettes de soleil appliqués par défaut
+    glass: null,          // id des lunettes portées (null = aucunes) ; aucunes au départ
+    loanne: { hat: 'cyberhelm', outfit: null, glass: null }, // équipement de Loanne (outfit null = Smoking, glass null = sans lunettes)
+    starterKit: true,     // Smoking appliqué par défaut
+    noSunDefault: true,   // les lunettes de soleil ne sont plus portées par défaut (voir normalizeSave)
     boxes: 0,            // coffres de boss pas encore ouverts
     newItems: { weapons: [], hats: [], outfits: [], riddle: [] }, // débloqués mais pas encore vus dans l'encyclopédie
     achievements: { done: [], claimed: [] }, // succès terminés / récompenses récupérées
     converterOff: false, // convertisseur désactivé : le jeu est terminé
+    sandboxUnlocked: false, // mode Bac à sable débloqué (programme de l'ordinateur de Valentin)
+    tutorialDone: false,    // didacticiel terminé au moins une fois (tutorial.js)
     lairVisits: 0, // visites du repère de Valentin (le dialogue change à chaque fois)
     clues: 0, // indices de l'énigme récupérés dans le repère de Valentin (0 à 4)
     scores: [],           // meilleurs scores personnels (voir leaderboard.js)
+    survivorScores: [],   // meilleurs scores du mode Survivor (voir modes.js)
     name: '',             // pseudo du compte (affiché dans le classement mondial)
     account: '',          // clé du compte (pseudo normalisé) ; vide = pas encore de compte
     accountOnline: false, // compte déjà inscrit dans la base en ligne
     globalSent: 0,        // meilleur score déjà envoyé au classement mondial
     globalSentName: '',
+    survivorSent: 0,      // meilleur score Survivor déjà envoyé au classement mondial Survivor
+    survivorSentName: '',
     stats: {
       runs: 0, bestWave: 0, bestTime: 0, totalKills: 0,
       totalTime: 0, totalBossKills: 0, totalCoins: 0, totalGems: 0,
@@ -47,6 +53,9 @@ function defaultSave() {
       wins: 0,          // victoires contre Valentin le Techno-Sorcier
       weaponRuns: {},   // id d'arme -> nombre de parties
       killsByType: {},  // type d'ennemi -> nombre de vaincus (succès)
+      survivorRuns: 0, survivorBest: 0, // mode Survivor : parties, meilleur temps (s)
+      boxesOpened: 0,   // coffres ouverts (succès)
+      slotSpent: 0, slotWon: 0, slotJackpots: 0, // machine à sous du bac à sable
     },
     updated: 0,           // date de la dernière modification (départage local / en ligne)
   };
@@ -78,13 +87,15 @@ function normalizeSave(raw) {
     reticles: Array.isArray(raw.reticles) ? raw.reticles : [],
     reticle: typeof raw.reticle === 'string' ? raw.reticle : null,
     glasses: Array.isArray(raw.glasses) ? raw.glasses : [],
-    glass: typeof raw.glass === 'string' ? raw.glass : (raw.starterKit ? null : 'sun'),
+    // Lunettes : plus de lunettes de soleil par défaut. Une seule fois, on retire celles que l'ancien défaut avait mises
+    glass: typeof raw.glass === 'string' && !(raw.glass === 'sun' && !raw.noSunDefault) ? raw.glass : null,
     loanne: {
       hat: raw.loanne && 'hat' in raw.loanne ? (typeof raw.loanne.hat === 'string' ? raw.loanne.hat : null) : 'cyberhelm',
       outfit: raw.loanne && typeof raw.loanne.outfit === 'string' ? raw.loanne.outfit : null,
-      glass: raw.loanne && typeof raw.loanne.glass === 'string' ? raw.loanne.glass : (raw.starterKit ? null : 'sun'),
+      glass: raw.loanne && typeof raw.loanne.glass === 'string' && !(raw.loanne.glass === 'sun' && !raw.noSunDefault) ? raw.loanne.glass : null,
     },
-    starterKit: true, // une seule fois : une ancienne sauvegarde reçoit le Smoking et les lunettes de soleil
+    starterKit: true, // une seule fois : une ancienne sauvegarde reçoit le Smoking
+    noSunDefault: true,
     boxes: Math.max(0, Math.floor(Number(raw.boxes) || 0)),
     newItems: {
       weapons: Array.isArray(raw.newItems?.weapons) ? renameWeapons(raw.newItems.weapons) : [],
@@ -94,6 +105,7 @@ function normalizeSave(raw) {
     },
     gems: Math.max(0, Math.floor(Number(raw.gems) || 0)),
     scores: Array.isArray(raw.scores) ? raw.scores.filter(x => x && Number.isFinite(x.score)).map(x => ({ ...x, weapon: renameWeapon(x.weapon) })) : [],
+    survivorScores: Array.isArray(raw.survivorScores) ? raw.survivorScores.filter(x => x && Number.isFinite(x.score)) : [],
     name: typeof raw.name === 'string' ? raw.name : '',
     account: typeof raw.account === 'string' ? raw.account : '',
     stats: { ...def.stats, ...(raw.stats || {}), weaponRuns: renameWeaponRuns((raw.stats || {}).weaponRuns),
@@ -101,6 +113,8 @@ function normalizeSave(raw) {
     clues: Math.max(0, Math.min(4, Number(raw.clues) || 0)),
     lairVisits: Math.max(0, Number(raw.lairVisits) || 0),
     converterOff: !!raw.converterOff,
+    sandboxUnlocked: !!raw.sandboxUnlocked,
+    tutorialDone: !!raw.tutorialDone,
     snakeBest: Math.max(0, Number(raw.snakeBest) || 0), // record du Snake (ordinateur de Valentin)
     achievements: {
       done: Array.isArray(raw.achievements?.done) ? raw.achievements.done : [],

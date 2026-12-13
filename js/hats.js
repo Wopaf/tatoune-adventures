@@ -647,6 +647,7 @@ const BOX_NO_HAT_BONUS = 200; // pièces en plus quand il n'y a plus rien à gag
 function openBox() {
   if (SAVE.boxes <= 0) return null;
   SAVE.boxes--;
+  SAVE.stats.boxesOpened = (SAVE.stats.boxesOpened || 0) + 1;
   const missingHats = HATS.filter(h => !isHatOwned(h));
   const missingOutfits = OUTFITS.filter(o => !isOutfitOwned(o));
   // Pile ou face entre chapeau et tenue (s'il en reste des deux sortes)

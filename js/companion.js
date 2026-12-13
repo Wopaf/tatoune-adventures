@@ -7,9 +7,12 @@
  *    que Tatoune mais plus lentement (ALLY_RATE) ;
  *  - elle est intouchable : les ennemis l'ignorent et leurs tirs la traversent.
  *
+ *  - l'atout Clonage ajoute une deuxième Loanne (allyClone), identique.
+ *
  *  game.js appelle : allyReset() au début d'une partie, updateAlly(dt) à chaque
  *  image de jeu et drawAlly() juste avant de dessiner Tatoune.
  * ===================================================================== */
+const ALLY_SHOT_ALPHA = 0.18; // opacité de ses tirs (1 = comme ceux de Tatoune)
 const ALLY_RATE = 0.45;     // cadence de tir de Loanne, en part de celle de Tatoune (0,45 = un peu moins de 2× plus lente)
 const ALLY_FOLLOW = 70;     // distance à laquelle elle se tient derrière Tatoune
 const ALLY_RANGE = 420;     // portée maximale de détection des ennemis
@@ -18,7 +21,22 @@ const ALLY_BODY = '#e53935';
 const ALLY_TELEPORT = 380; // trop loin de Tatoune : elle est téléportée près d'elle
 const LOANNE_HAT = 'cyberhelm'; // son casque de départ (portable même s'il n'est pas acheté)
 
-const ally = { x: 0, y: 0, aim: 0, cd: 1, side: 1 };
+let ally = { x: 0, y: 0, aim: 0, cd: 1, side: 1 }; // la Loanne dont on s'occupe (la vraie, sauf pendant asClone)
+
+/* Clone de Loanne (atout Clonage) : toutes les fonctions ci-dessous travaillent sur « ally »,
+ * asClone les fait travailler sur le clone le temps d'un appel. */
+const allyClone = { x: 0, y: 0, aim: 0, cd: 1, side: -1, on: false };
+const ALLY_GAP = 46; // écart minimum entre les deux Loanne
+function asClone(fn) {
+  const main = ally;
+  ally = allyClone;
+  try { fn(main); } finally { ally = main; }
+}
+function spawnAllyClone() {
+  Object.assign(allyClone, { x: ally.x + 1, y: ally.y - ALLY_GAP, aim: ally.aim, cd: 0.6, moving: false, say: null, sayT: 0, on: true });
+  burst(allyClone.x, allyClone.y, '#22e4ff', 26, 240, 4, 0.5);
+  G.rings.push({ x: allyClone.x, y: allyClone.y, maxR: 110, t: 0, dur: 0.4, color: '#22e4ff' });
+}
 
 /* Équipement de Loanne (choisi dans la page Personnages, parmi la garde-robe commune) */
 const loanneHat = () => { const id = SAVE.loanne.hat; return id && (id === LOANNE_HAT || SAVE.hats.includes(id)) ? hatById(id) : null; };
@@ -39,6 +57,7 @@ function allyReset() {
   ally.cd = 1;
   ally.moving = false;
   ally.say = null; ally.sayT = 0;
+  allyClone.on = false;
 }
 
 /* Suivre Tatoune (indépendamment de la souris).
@@ -114,6 +133,19 @@ function drawAllyBubble(top) {
 
 function updateAlly(dt) {
   if (!G || G.lair) return;
+  stepAlly(dt);
+  if (allyClone.on) asClone(main => {
+    stepAlly(dt);
+    // Les deux Loanne ne se superposent pas : le clone s'écarte
+    const dx = ally.x - main.x, dy = ally.y - main.y, d = Math.hypot(dx, dy) || 1;
+    if (d < ALLY_GAP) {
+      const k = Math.min(1, dt * 8) * (ALLY_GAP - d) / d;
+      ally.x += dx * k; ally.y += dy * k;
+    }
+  });
+}
+
+function stepAlly(dt) {
   if (ally.sayT > 0) ally.sayT -= dt;
   const { dx, dy } = allyFollow(dt, S.speed);
 
@@ -129,6 +161,7 @@ function updateAlly(dt) {
   else if (ally.moving) ally.aim = Math.atan2(dy, dx);
 
   // --- Tirer (plus lentement que Tatoune, sans chargeur ni rechargement) ---
+  if (typeof tutoAllyHolds === 'function' && tutoAllyHolds()) return; // didacticiel : elle laisse faire Tatoune (tutorial.js)
   ally.cd -= dt;
   if (!target || ally.cd > 0) return;
   ally.cd = 1 / (weapon.fireRate * S.rate * ALLY_RATE);
@@ -155,15 +188,16 @@ function allyFire(a) {
       boomerang: !!weapon.boomerang,
       knock: weapon.knock, critBonus: weapon.crit,
       expl: weapon.explosion ? { r: weapon.explosion, mult: 0.8 } : null, explodeOnEnd: !!weapon.explosion,
-      color: weapon.color, // pas « own » : ses touches ne font pas rougir le réticule de Tatoune
+      alpha: ALLY_SHOT_ALPHA, color: weapon.color, // pas « own » : ses touches ne font pas rougir le réticule de Tatoune
     });
   }
   burst(gx, gy, weapon.color, 2, 80, 2, 0.15);
 }
 
+// inLair : sans arme (repère de Valentin, bac à sable)
 function drawAlly(inLair = false) {
   if (!G || (G.lair && !inLair)) return;
-  if (inLair && G.lair.leaving > 0.7) return; // dissoute par le téléporteur avec Tatoune
+  if (inLair && G.lair && G.lair.leaving > 0.7) return; // dissoute par le téléporteur avec Tatoune
   const a = ally.aim, ax = Math.cos(a), ay = Math.sin(a);
   const r = player.r * 1.15 * CHAR_SCALE; // même taille que Tatoune
   const walk = walkPhase(ally);
@@ -186,6 +220,10 @@ function drawAlly(inLair = false) {
   hatLineOverride = 0;
   if (ay >= -0.3) drawGun();
   ally.bubbleTop = ally.y - r * (loanneHat() ? 2.2 : 1.5);
+}
+
+function drawAllyClone() {
+  if (allyClone.on && G && !G.lair && !G.sandbox) asClone(() => drawAlly());
 }
 
 // Dessinée après Tatoune pour rester au premier plan

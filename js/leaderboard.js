@@ -167,6 +167,8 @@ async function login(name, existing) {
   SAVE.name = name;
   SAVE.globalSent = 0;          // le meilleur score sera envoyé pour ce compte
   SAVE.globalSentName = '';
+  SAVE.survivorSent = 0;        // idem pour le classement Survivor
+  SAVE.survivorSentName = '';
   SAVE.accountOnline = false;
   persist();
   registerAccount().catch(() => { /* hors ligne : réessayé plus tard */ });
@@ -174,37 +176,48 @@ async function login(name, existing) {
 
 const int = v => Math.max(0, Math.floor(Number(v) || 0));
 
-// Envoie le meilleur score perso s'il n'a pas encore été envoyé
-let submitting = null;
-function syncGlobalScore() {
+/* Classements mondiaux, un par mode : nœud de la base, meilleur score perso, score déjà envoyé, ligne en ligne */
+const BOARDS = {
+  story: {
+    path: 'scores', best: () => personalBest(), sent: 'globalSent', sentName: 'globalSentName',
+    row: b => ({ score: int(b.score), wave: Math.max(1, int(b.wave)), kills: int(b.kills), time: int(b.time),
+      weapon: String(b.weapon || '').slice(0, 20), won: !!b.won, date: int(b.date) }),
+  },
+  survivor: {
+    path: 'survivor', best: () => SAVE.survivorScores[0] || null, sent: 'survivorSent', sentName: 'survivorSentName',
+    row: b => ({ score: int(b.score), kills: int(b.kills), time: int(b.time), weapon: String(b.weapon || '').slice(0, 20), date: int(b.date) }),
+  },
+};
+
+// Envoie le meilleur score perso du mode s'il n'a pas encore été envoyé
+const submitting = {};
+function syncGlobalScore(mode = 'story') {
   if (!globalEnabled() || !hasAccount()) return Promise.resolve(false);
-  const best = personalBest();
+  const B = BOARDS[mode];
+  const best = B.best();
   if (!best) return registerAccount().then(() => false);
   const name = playerName();
-  if ((SAVE.globalSent || 0) >= best.score && SAVE.globalSentName === name) return Promise.resolve(false);
-  if (submitting) return submitting;
-  submitting = (async () => {
+  if ((SAVE[B.sent] || 0) >= best.score && SAVE[B.sentName] === name) return Promise.resolve(false);
+  if (submitting[mode]) return submitting[mode];
+  submitting[mode] = (async () => {
     await registerAccount();
     const key = SAVE.account;
     // Le score en ligne ne baisse jamais (le même compte peut jouer sur plusieurs appareils)
-    const cur = await dbGet(`scores/${key}`);
-    if (!cur || cur.score < best.score) {
-      await dbPut(`scores/${key}`, {
-        name, score: int(best.score), wave: Math.max(1, int(best.wave)), kills: int(best.kills),
-        time: int(best.time), weapon: String(best.weapon || '').slice(0, 20), won: !!best.won, date: int(best.date),
-      });
-    }
-    SAVE.globalSent = Math.max(best.score, cur ? cur.score : 0);
-    SAVE.globalSentName = name;
+    const cur = await dbGet(`${B.path}/${key}`);
+    if (!cur || cur.score < best.score) await dbPut(`${B.path}/${key}`, { name, ...B.row(best) });
+    SAVE[B.sent] = Math.max(best.score, cur ? cur.score : 0);
+    SAVE[B.sentName] = name;
     persist();
     return true;
-  })().finally(() => { submitting = null; });
-  return submitting;
+  })().finally(() => { submitting[mode] = null; });
+  return submitting[mode];
 }
+const syncAllScores = () => Promise.allSettled([syncGlobalScore('story'), syncGlobalScore('survivor')]);
 
-// Top mondial + rang du joueur s'il n'est pas dans le top
-async function fetchGlobalScores() {
-  const r = await fetch(`${DB()}/scores.json?${dbQuery({ orderBy: 'score', limitToLast: GLOBAL_TOP })}`);
+// Top mondial du mode + rang du joueur s'il n'est pas dans le top
+async function fetchGlobalScores(mode = 'story') {
+  const B = BOARDS[mode];
+  const r = await fetch(`${DB()}/${B.path}.json?${dbQuery({ orderBy: 'score', limitToLast: GLOBAL_TOP })}`);
   if (!r.ok) throw new Error('top ' + r.status);
   const data = (await r.json()) || {};
   const rows = Object.entries(data)
@@ -212,13 +225,13 @@ async function fetchGlobalScores() {
     .sort((a, b) => b.score - a.score || a.date - b.date);
 
   let me = null;
-  const key = SAVE.account;
-  if (key && SAVE.globalSent && !rows.some(x => x.key === key)) {
+  const key = SAVE.account, sent = SAVE[B.sent] || 0;
+  if (key && sent && !rows.some(x => x.key === key)) {
     // Rang = nombre de joueurs au score strictement supérieur + 1 (compté jusqu'à 1000)
-    const c = await fetch(`${DB()}/scores.json?${dbQuery({ orderBy: 'score', startAt: SAVE.globalSent + 1, limitToFirst: 1000 })}`);
+    const c = await fetch(`${DB()}/${B.path}.json?${dbQuery({ orderBy: 'score', startAt: sent + 1, limitToFirst: 1000 })}`);
     if (c.ok) {
       const n = Object.keys((await c.json()) || {}).length;
-      me = { rank: n >= 1000 ? '1000+' : n + 1, name: playerName(), score: SAVE.globalSent };
+      me = { rank: n >= 1000 ? '1000+' : n + 1, name: playerName(), score: sent };
     }
   }
   return { rows, key, me };

@@ -19,16 +19,20 @@ Ouvre `index.html` dans un navigateur récent (Chrome, Edge, Firefox). Aucune in
 | Clic gauche (maintenu) | Tirer |
 | R | Recharger |
 | Espace | Gadget équipé (Dash, Chaussette puante, Rage, Activateur temporel, Impulsion ionique, Kit de soin, Bouclier plasma — choisi dans la page Personnage) |
-| F | Activer / couper la visée automatique |
+| T | Activer / couper la visée automatique |
 | Échap ou P | Pause |
 | 1, 2, 3 | Choisir un atout |
 
 ## Contenu
 
+- **3 modes de jeu** (choisis après « Lancer une partie ») :
+  - **Histoire** : la partie classique, avec ses vagues, ses boss et Valentin ;
+  - **Survivor** : pas de vagues, des ennemis sans fin (50 au maximum à l'écran) dont la force double toutes les 3 minutes. Le score et les récompenses (pièces, points d'amélioration, coffres) doublent toutes les 5 minutes tenues (5 min : ×1, 10 min : ×3, 15 min : ×7). Des boss errants passent de temps en temps. Tableau des scores à part (onglet Survivor) ;
+  - **Bac à sable** : on arrive sans arme dans une salle de jeux (bornes d'arcade Démineur et Snake, machine à sous), avec une salle d'entraînement pour essayer ses armes sur des mannequins, compteur de DPS compris.
 - **8 armes futuristes** avec leurs propres stats (dégâts, cadence, chargeur, rechargement, portée…). Le Pistolet Blaster et le Disperseur Ionique sont disponibles dès le départ, les autres se débloquent dans la boutique (dont le Sniper à Plasma à une seule munition, l’Arc Tesla et son arc électrique, le Disque Boomerang qui revient vers toi et le Lance Missile Téléguidé).
 - **Vagues d'ennemis** de plus en plus difficiles, avec un boss toutes les 5 vagues (Thérèse et Jéjé en alternance).
 - **Boss final** : Valentin le Techno-Sorcier arrive à la vague 15, après Thérèse (vague 5) et Jéjé (vague 10). Le battre gagne la partie, et à chaque victoire il revient une vague plus tard.
-- **71 atouts** proposés à chaque niveau (3 au choix, même chance pour tous), classés et colorés par type : puissance de feu, effets d'impact, munitions, armes auxiliaires, survie, mobilité.
+- **66 atouts** proposés à chaque niveau (3 au choix, même chance pour tous), classés et colorés par type : feu, glace, électrique, puissance de feu, munitions, armes auxiliaires, drones, survie, mobilité. Tous les 3 niveaux, on choisit d'abord une catégorie parmi 3, puis un de ses atouts.
 - **Pièces et points d'amélioration** : en fin de partie on gagne des pièces et des points d'amélioration (flèche verte). La boutique vend armes, chapeaux et tenues contre des pièces ; les points achètent les améliorations permanentes dans la page Personnage. Les coffres de boss donnent un chapeau ou une tenue, et des pièces.
 - **Tableau des scores** (menu principal) : tes 10 meilleures parties et un classement mondial en ligne (Firebase), où chaque joueur apparaît avec son pseudo et son meilleur score. Mise en place : voir FIREBASE.md.
 - **Histoire** : un dialogue entre Tatoune et Valentin au début de chaque partie, et le lore complet dans l'onglet Histoire de la page Aide.
@@ -54,6 +58,7 @@ js/hats.js        Chapeaux (boutique, page Personnage) et coffres de boss
 js/outfits.js     Tenues (dessin du corps du personnage, boutique, page Personnage)
 js/audio.js       Musiques et bruitages
 js/enemies.js     Types d'ennemis, boss et apparition par vague
+js/fx.js          Grande animation de récompense (améliorations, achats, coffres, succès)
 js/upgrades.js    Atouts de niveau, classés et colorés par type
 js/game.js        Moteur du jeu (boucle, joueur, tirs, ennemis, rendu)
 js/cats.js        Les deux chats en bas à gauche (dessin, yeux qui suivent la souris, commentaires)
@@ -61,6 +66,8 @@ js/chest.js       Fenêtre animée d'ouverture des coffres de boss
 js/story.js       Lore et dialogues
 js/codex.js       Encyclopédie
 js/menu.js        Menu principal, boutique, fiche personnage
+js/modes.js       Choix du mode de jeu et mode Survivor
+js/sandbox.js     Mode Bac à sable : salle de jeux, machine à sous, salle d'entraînement
 ```
 
 Pour équilibrer le jeu, il suffit de modifier les valeurs dans `weapons.js`, `enemies.js`, `upgrades.js` et `save.js`.

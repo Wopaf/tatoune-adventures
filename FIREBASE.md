@@ -10,6 +10,7 @@ La configuration se trouve dans `js/firebase-config.js` (clé API + adresse de l
 
 2. **Règles**
    Realtime Database > onglet **Règles** > remplacer tout par le contenu de `database.rules.json` > **Publier**.
+   À refaire à chaque modification de ce fichier (par exemple pour le classement Survivor, nœud `survivor`).
 
 Pas besoin d'activer l'authentification : un compte n'est qu'un pseudo, sans mot de passe
 (jeu entre proches, aucune sécurité voulue).
@@ -20,7 +21,8 @@ Pas besoin d'activer l'authentification : un compte n'est qu'un pseudo, sans mot
 |---|---|
 | `players/<clé>` | Le compte : pseudo et date de création. La clé est le pseudo en minuscules, sans accents. |
 | `saves/<clé>` | Toute la progression du compte : pièces, gemmes, armes, améliorations, chapeaux, coffres, scores personnels, statistiques. |
-| `scores/<clé>` | Le meilleur score du compte, pour le classement mondial. |
+| `scores/<clé>` | Le meilleur score du compte en mode Histoire, pour le classement mondial. |
+| `survivor/<clé>` | Le meilleur score du compte en mode Survivor, pour le classement mondial Survivor. |
 
 ## Fonctionnement
 
@@ -33,7 +35,8 @@ Pas besoin d'activer l'authentification : un compte n'est qu'un pseudo, sans mot
 - **Sauvegarde** : chaque changement (achat, partie terminée, coffre ouvert…) est envoyé en ligne
   une seconde plus tard. Au lancement, la version la plus récente (appareil ou en ligne) est gardée.
   Hors connexion, le jeu continue normalement et renvoie la progression au prochain lancement.
-- **Score** = ennemis × 10 + (vague − 1) × 100 + boss × 500 + secondes survécues (+ 5 000 en cas de victoire).
+- **Score Survivor** = points par seconde survécue et par ennemi, multipliés par la difficulté du moment (voir `js/modes.js`).
+- **Score Histoire** = ennemis × 10 + (vague − 1) × 100 + boss × 500 + secondes survécues (+ 5 000 en cas de victoire).
 
 ## Clé API
 

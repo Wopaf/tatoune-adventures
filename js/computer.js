@@ -24,6 +24,7 @@ const PC_ICONS = {
   folder: '<svg viewBox="0 0 48 48"><path d="M4 12h15l4 5h21v23H4z" fill="#ffb02e" stroke="#05060d" stroke-width="2.5" stroke-linejoin="round"/><path d="M4 19h40v21H4z" fill="#ffd166" stroke="#05060d" stroke-width="2.5" stroke-linejoin="round"/></svg>',
   trash: '<svg viewBox="0 0 48 48"><path d="M12 15h24l-2.5 27h-19z" fill="#9aa7d6" stroke="#05060d" stroke-width="2.5" stroke-linejoin="round"/><path d="M9 11h30v5H9zM19 7h10v4H19z" fill="#c7d0f2" stroke="#05060d" stroke-width="2.5" stroke-linejoin="round"/><path d="M20 21v15M28 21v15" stroke="#05060d" stroke-width="2.5" stroke-linecap="round"/></svg>',
   terminal: '<svg viewBox="0 0 48 48"><rect x="4" y="8" width="40" height="32" rx="3" fill="#0b0f24" stroke="#22e4ff" stroke-width="2.5"/><path d="M11 18l7 6-7 6" fill="none" stroke="#22e4ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 31h13" stroke="#ff2e88" stroke-width="3" stroke-linecap="round"/></svg>',
+  unlock: '<svg viewBox="0 0 48 48"><rect x="6" y="20" width="36" height="24" rx="3" fill="#ffe23f" stroke="#05060d" stroke-width="2.5" stroke-linejoin="round"/><path d="M15 20v-6a9 9 0 0 1 17.5-3" fill="none" stroke="#05060d" stroke-width="4" stroke-linecap="round"/><path d="M15 20v-6a9 9 0 0 1 17.5-3" fill="none" stroke="#c7d0f2" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="31" r="3.5" fill="#05060d"/><path d="M24 33v5" stroke="#05060d" stroke-width="3" stroke-linecap="round"/></svg>',
   file: '<svg viewBox="0 0 48 48"><path d="M10 4h20l9 9v31H10z" fill="#e9edff" stroke="#05060d" stroke-width="2.5" stroke-linejoin="round"/><path d="M30 4v9h9" fill="#c7d0f2" stroke="#05060d" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 22h17M16 28h17M16 34h11" stroke="#7c4dff" stroke-width="2.5" stroke-linecap="round"/><rect x="14" y="8" width="10" height="8" rx="1" fill="#ff2e88"/></svg>',
 };
 
@@ -42,8 +43,34 @@ function closeComputer() {
   pcClearTimers();
   pcSetKeys(null);
   pcEl.classList.add('hidden');
+  pcEl.classList.remove('arcade');
   pcView.innerHTML = '';
+  if (pcArcade) { pcArcade = false; document.querySelector('.pc-brand').textContent = 'VALENTIN·TECH'; }
   if (state === 'computer') state = 'playing';
+}
+
+/* Borne d'arcade du bac à sable (sandbox.js) : le même écran, avec un seul jeu ouvert.
+ * Fermer la fenêtre du jeu éteint la borne. game : 'mines' | 'snake' */
+let pcArcade = false;
+function openArcade(game) {
+  state = 'computer';
+  mouse.down = false;
+  pcArcade = true;
+  pcEl.classList.remove('hidden');
+  pcEl.classList.add('arcade');
+  document.querySelector('.pc-brand').textContent = 'TATOUNE·ARCADE';
+  pcView.className = 'pc-view desk';
+  pcView.innerHTML = `
+    <div class="pc-desktop">
+      <div class="pc-wall"><span>ARCADE</span></div>
+      <div class="pc-windows" id="pc-windows"></div>
+      <div class="pc-taskbar">
+        <span class="pc-task" id="pc-task"></span>
+        <span class="pc-clock" id="pc-clock"></span>
+      </div>
+    </div>`;
+  pcClock();
+  if (game === 'snake') pcSnake(); else pcMines();
 }
 
 function pcSetKeys(fn) { pcKeyHandler = fn; }
@@ -196,6 +223,7 @@ function pcDesktop() {
         <button class="pc-icon" data-app="photos">${PC_ICONS.folder}<span>Photos maléfiques</span></button>
         <button class="pc-icon" data-app="trash">${PC_ICONS.trash}<span>Corbeille</span></button>
         <button class="pc-icon" data-app="terminal">${PC_ICONS.terminal}<span>Invite de commandes</span></button>
+        <button class="pc-icon" data-app="sandbox">${PC_ICONS.unlock}<span>Débloqué Bac à sable</span></button>
       </div>
       <div class="pc-windows" id="pc-windows"></div>
       <div class="pc-taskbar">
@@ -208,6 +236,7 @@ function pcDesktop() {
           <button data-app="projects">${PC_ICONS.folder} Mes projets maléfiques</button>
           <button data-app="photos">${PC_ICONS.folder} Photos maléfiques</button>
           <button data-app="terminal">${PC_ICONS.terminal} Invite de commandes</button>
+          <button data-app="sandbox">${PC_ICONS.unlock} Débloqué Bac à sable</button>
           <button data-app="trash">${PC_ICONS.trash} Corbeille</button>
         </div>
         <span class="pc-task" id="pc-task"></span>
@@ -254,6 +283,7 @@ function pcWindow(title, icon, body, cls = '', size = { w: 620, h: 380 }) {
   });
   $('pc-task').innerHTML = `<span class="pc-win-ico">${icon}</span> ${title}`;
   win.querySelector('.pc-win-x').onclick = () => {
+    if (pcArcade) { closeComputer(); return; } // borne d'arcade : on l'éteint
     pcClearTimers();
     w.innerHTML = '';
     $('pc-task').innerHTML = '';
@@ -302,6 +332,8 @@ function pcOpenApp(app) {
     pcMines();
   } else if (app === 'snake') {
     pcSnake();
+  } else if (app === 'sandbox') {
+    pcUnlockSandbox();
   } else if (app === 'terminal') {
     const L = G.lair;
     if (L.pcUnlocked) { pcOpenTerminal(); return; }
@@ -309,6 +341,42 @@ function pcOpenApp(app) {
     if (L.pcLocked) pcLocked();
     else pcLogin();
   }
+}
+
+/* ---------- Programme « Débloqué Bac à sable » : débloque le mode Bac à sable (modes.js) ---------- */
+function pcUnlockSandbox() {
+  pcWindow('Débloqué Bac à sable', PC_ICONS.unlock, '<div class="pc-term" id="pc-term"></div>', 'term', { w: 620, h: 340 });
+  const term = $('pc-term');
+  const lines = SAVE.sandboxUnlocked ? [
+    '<span class="pc-ps">C:\\Valentin&gt;</span> debloque_bac_a_sable.exe',
+    '<span class="pc-ok">✔ Le mode Bac à sable est déjà débloqué.</span>',
+    'Retrouve-le dans « Lancer une partie ».',
+  ] : [
+    '<span class="pc-ps">C:\\Valentin&gt;</span> debloque_bac_a_sable.exe',
+    'Recherche du module « Bac à sable »..........',
+    'Contournement du verrou de Valentin..........',
+    '<span class="pc-bar-txt">[██████████] 100%</span>',
+    '<span class="pc-hl">MODE BAC À SABLE : DÉBLOQUÉ</span>',
+    '<span class="pc-ok">Salle de jeux et salle d\'entraînement disponibles dans « Lancer une partie ».</span>',
+  ];
+  let i = 0;
+  const next = () => {
+    if (!$('pc-term')) return;
+    if (i >= lines.length) {
+      if (!SAVE.sandboxUnlocked) {
+        SAVE.sandboxUnlocked = true;
+        persist();
+        playSfx('levelup');
+        toast(`${ico('gamepad-2')} Mode <b>Bac à sable</b> débloqué !`, 'ok');
+      }
+      return;
+    }
+    term.insertAdjacentHTML('beforeend', `<div class="pc-line">${lines[i++]}</div>`);
+    term.scrollTop = term.scrollHeight;
+    pcLater(next, SAVE.sandboxUnlocked ? 120 : 380);
+  };
+  next();
+  pcDesktopKeys();
 }
 
 /* ---------- 4. Invite de commandes ---------- */

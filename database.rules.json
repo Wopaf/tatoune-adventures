@@ -34,6 +34,21 @@
         "date": { ".validate": "newData.isNumber()" },
         "$other": { ".validate": false }
       }
+    },
+    "survivor": {
+      ".read": true,
+      ".indexOn": ["score"],
+      "$key": {
+        ".write": "newData.exists()",
+        ".validate": "newData.hasChildren(['name', 'score', 'kills', 'time', 'weapon', 'date']) && (!data.exists() || newData.child('score').val() >= data.child('score').val())",
+        "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16" },
+        "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000" },
+        "kills": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "time": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "weapon": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "date": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
     }
   }
 }

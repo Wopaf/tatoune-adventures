@@ -10,8 +10,8 @@ function grant(id) {
   UPGRADE_BY_ID[id].apply();
 }
 
-// Réduit le chargeur (atouts à contrepartie) sans laisser plus de balles que sa nouvelle taille
-function cutMag(f) { S.magCut *= f; player.ammo = Math.min(player.ammo, magSize()); }
+/* Atouts qui améliorent les drones : sans drone d'attaque, tu reçois un Drone de combat */
+function grantDrone() { if (!lvl('drone') && !lvl('tacDrone')) grant('drone'); }
 
 /*
  * Atouts proposés à chaque niveau, tous avec la même chance d'apparaître.
@@ -28,8 +28,8 @@ const UPGRADES = [
     desc: '+10% de vitesse de déplacement.',
     apply() { S.speed *= 1.10; } },
   { id: 'hp', icon: 'heart', name: 'Constitution', max: 8,
-    desc: '+25 PV max et soigne 25 PV.',
-    apply() { S.maxHp += 25; heal(25); } },
+    desc: '+15% de PV max, et soigne d\'autant.',
+    apply() { const add = Math.round(S.maxHp * 0.15); S.maxHp += add; heal(add); } },
   { id: 'magnet', icon: 'magnet', name: 'Aimant', max: 5,
     desc: '+40% de rayon de collecte de l\'XP.',
     apply() { S.magnet *= 1.4; } },
@@ -40,8 +40,12 @@ const UPGRADES = [
     desc: 'Régénère +0,3 PV par seconde.',
     apply() { S.regen += 0.3; } },
   { id: 'mag', icon: 'package', name: 'Chargeur étendu', max: 5,
-    desc: '+30% de balles dans le chargeur.',
-    apply() { const before = magSize(); S.magMult += 0.3; player.ammo += magSize() - before; } },
+    desc: '+1 balle dans le chargeur.',
+    apply() { S.magAdd += 1; player.ammo += 1; } },
+  { id: 'shortMag', icon: 'timer', name: 'Chargeur réduit', max: 5,
+    desc: '-1 balle dans le chargeur (il en garde toujours au moins 1).',
+    can: () => magSize() > 1, // pas proposé quand il n'y a plus rien à retirer
+    apply() { S.magAdd -= 1; player.ammo = Math.min(player.ammo, magSize()); } },
   { id: 'reload', icon: 'refresh-cw', name: 'Mains agiles', max: 5,
     desc: '-15% de temps de rechargement.',
     apply() { S.reloadMult *= 0.85; } },
@@ -71,8 +75,8 @@ const UPGRADES = [
     desc: 'Les impacts ralentissent les ennemis. Plus fort à chaque niveau.',
     apply() { S.slow += 1; } },
   { id: 'xp', icon: 'graduation-cap', name: 'Érudit', max: 5,
-    desc: '+20% d\'XP gagnée.',
-    apply() { S.xpMult += 0.2; } },
+    desc: '+10% d\'XP gagnée.',
+    apply() { S.xpMult += 0.1; } },
   { id: 'dash', icon: 'wind', name: 'Réflexes', max: 3,
     desc: '-20% de temps de recharge du gadget (Espace).',
     apply() { S.gadgetCd *= 0.8; } },
@@ -83,7 +87,7 @@ const UPGRADES = [
     desc: '+4% de chance par impact de récupérer 1 PV.',
     apply() { S.lifesteal += 1; } },
   { id: 'lastShot', icon: 'sparkle', name: 'Dernière balle', max: 3,
-    desc: 'La dernière balle du chargeur inflige +75% de dégâts et est plus grosse (+25% avec une arme à 1 munition).',
+    desc: 'La dernière balle du chargeur inflige +75% de dégâts et est plus grosse. Sans effet avec un chargeur d\'une seule balle.',
     apply() { S.lastShot += 1; } },
   { id: 'freshMag', icon: 'battery-full', name: 'Chargeur neuf', max: 3,
     desc: () => `Après chaque rechargement, +40% de cadence pendant ${2 + lvl('freshMag')} s.`,
@@ -94,12 +98,6 @@ const UPGRADES = [
   { id: 'tungsten', icon: 'biceps-flexed', name: 'Noyau surchargé', max: 4,
     desc: '+28% de dégâts des tirs de ton arme, mais -8% de cadence.',
     apply() { S.bulletDmg *= 1.28; S.rate *= 0.92; } },
-  { id: 'heavyRounds', icon: 'trending-up', name: 'Munitions lourdes', max: 3,
-    desc: '+30% de dégâts des tirs de ton arme, mais -20% de capacité du chargeur.',
-    apply() { S.bulletDmg *= 1.3; cutMag(0.8); } },
-  { id: 'compactMag', icon: 'timer', name: 'Chargeur compact', max: 3,
-    desc: '-30% de temps de rechargement et +10% de dégâts des tirs de ton arme, mais -20% de capacité du chargeur.',
-    apply() { S.reloadMult *= 0.7; S.bulletDmg *= 1.1; cutMag(0.8); } },
 
   { id: 'bounce', icon: 'repeat', name: 'Ricochet', max: 4,
     desc: 'Les balles rebondissent vers un ennemi proche (+1 rebond).',
@@ -119,12 +117,27 @@ const UPGRADES = [
   { id: 'drone', icon: 'rocket', name: 'Drone de combat', max: 3,
     desc: '+1 drone qui tire seul sur les ennemis (10 dégâts, ~1,7 tir/s) et applique tes effets d\'impact.',
     apply() { S.drone += 1; } },
+  { id: 'tacDrone', icon: 'settings', name: 'Drone tactique', max: 3,
+    desc: '+1 drone qui fonce sur les ennemis et les frappe au corps à corps (14 dégâts par coup). Il applique tes effets d\'impact.',
+    apply() { S.tacDrone += 1; } },
+  { id: 'guardDrone', icon: 'shield', name: 'Drone de protection', max: 3,
+    desc: '+1 drone indestructible qui tourne lentement autour de toi et arrête les projectiles ennemis.',
+    apply() { S.guardDrone += 1; } },
+  { id: 'droneFire', icon: 'flame-kindling', name: 'Drones incendiaires', max: 3,
+    desc: 'Les coups de tes drones enflamment les ennemis pendant 3 s. Plus fort à chaque niveau. Donne Drone de combat (niv. 1) si tu n\'as aucun drone d\'attaque.',
+    apply() { S.droneFire += 1; grantDrone(); } },
+  { id: 'droneIce', icon: 'thermometer-snowflake', name: 'Drones cryo', max: 3,
+    desc: 'Les coups de tes drones ralentissent les ennemis pendant 2 s : 25%, puis 35% et 45%. Donne Drone de combat (niv. 1) si tu n\'as aucun drone d\'attaque.',
+    apply() { S.droneIce += 1; grantDrone(); } },
+  { id: 'droneElec', icon: 'plug-zap', name: 'Drones Tesla', max: 3,
+    desc: 'Les coups de tes drones ont 25% de chance (+10% par niveau) de libérer un éclair qui saute d\'ennemi en ennemi. Donne Drone de combat (niv. 1) si tu n\'as aucun drone d\'attaque.',
+    apply() { S.droneElec += 1; grantDrone(); } },
+  { id: 'clone', icon: 'users', name: 'Clonage', max: 1,
+    desc: 'Une deuxième Loanne se bat à tes côtés, avec la même arme que la première.',
+    apply() { S.clone = 1; spawnAllyClone(); } },
   { id: 'reloadNova', icon: 'circle-dot-dashed', name: 'Décharge', max: 3,
-    desc: 'La fin d\'un rechargement libère une onde de choc autour de toi. Plus ton chargeur est grand, plus elle fait mal.',
+    desc: 'La fin d\'un rechargement libère une très large onde de choc autour de toi. Plus ton chargeur est grand, plus elle fait mal.',
     apply() { S.reloadNova += 1; } },
-  { id: 'adrenaline', icon: 'syringe', name: 'Adrénaline', max: 1,
-    desc: 'Jusqu\'à +80% de cadence de tir quand tes PV sont bas.',
-    apply() { S.adrenaline = 1; } },
 
   { id: 'combustion', icon: 'flame-kindling', name: 'Combustion', max: 1,
     desc: 'Les ennemis en feu explosent à leur mort et enflamment leurs voisins. Donne Balles incendiaires (niv. 1) si tu ne l\'as pas.',
@@ -139,26 +152,17 @@ const UPGRADES = [
     desc: 'Chaque ennemi tué libère 3 éclats tranchants (10 dégâts, traversent 1 ennemi).',
     apply() { S.shards = true; } },
   { id: 'harvest', icon: 'wheat', name: 'Moisson', max: 1,
-    desc: 'Chaque orbe d\'XP ramassé soigne 0,5 PV. +30% de rayon de collecte.',
+    desc: 'Chaque orbe d\'XP ramassé soigne 0,1 PV. +30% de rayon de collecte.',
     apply() { S.harvest = true; S.magnet *= 1.3; } },
-  { id: 'momentum', icon: 'fast-forward', name: 'Élan', max: 1,
-    desc: '+20% de dégâts tant que tu te déplaces.',
-    apply() { S.momentum = true; } },
-  { id: 'shockdash', icon: 'waves', name: 'Onde de choc', max: 1,
-    desc: 'Utiliser ton gadget libère une onde qui blesse et repousse violemment les ennemis (à la fin du trajet pour le Dash).',
-    apply() { S.shockDash = true; } },
   { id: 'chargedBlades', icon: 'settings', name: 'Lames chargées', max: 1,
     desc: 'Les lames orbitales déclenchent souvent des éclairs. Donne Lames orbitales (niv. 1) si tu ne l\'as pas.',
     apply() { S.chargedBlades = true; grant('orbit'); } },
   { id: 'swarm', icon: 'bug', name: 'Essaim', max: 1,
-    desc: 'Les drones tirent 2x plus vite et héritent de ton Tir multiple et de ta Perforation. Donne Drone de combat (niv. 1) si tu ne l\'as pas.',
+    desc: 'Les Drones de combat tirent 2x plus vite et héritent de ton Tir multiple et de ta Perforation. Donne Drone de combat (niv. 1) si tu ne l\'as pas.',
     apply() { S.swarm = true; grant('drone'); } },
   { id: 'bouncyBombs', icon: 'party-popper', name: 'Bombes rebondissantes', max: 1,
     desc: '+1 rebond, explosions 40% plus grandes, chaque rebond augmente les dégâts de 15%.',
     apply() { S.bouncyBombs = true; S.bounce += 1; } },
-  { id: 'staticReload', icon: 'plug-zap', name: 'Recharge statique', max: 1,
-    desc: 'La fin d\'un rechargement lance des éclairs sur jusqu\'à 6 ennemis proches. Plus ton chargeur est grand, plus ils font mal.',
-    apply() { S.staticReload = true; } },
   { id: 'scavenger', icon: 'recycle', name: 'Récupération', max: 1,
     desc: 'Chaque ennemi tué a 35% de chance de remettre une balle dans ton chargeur.',
     apply() { S.scavenger = true; } },
@@ -170,21 +174,12 @@ const UPGRADES = [
     apply() { S.execute = true; } },
 
   // ---------- Nouveaux atouts ----------
-  { id: 'firstBlood', icon: 'skip-forward', name: 'Frappe d\'ouverture', max: 3,
-    desc: '+30% de dégâts contre les ennemis encore intacts (PV au maximum).',
-    apply() { S.firstBlood += 1; } },
   { id: 'bossSlayer', icon: 'crown', name: 'Tueur de boss', max: 4,
     desc: '+20% de dégâts contre les boss.',
     apply() { S.bossSlayer += 1; } },
-  { id: 'steady', icon: 'lock', name: 'Sang-froid', max: 3,
-    desc: '+15% de dégâts quand tu restes immobile.',
-    apply() { S.steady += 1; } },
-  { id: 'berserk', icon: 'heart-pulse', name: 'Furie', max: 3,
-    desc: 'Jusqu\'à +30% de dégâts quand tes PV sont bas (plus tu es blessé, plus c\'est fort).',
-    apply() { S.berserk += 1; } },
   { id: 'laserSight', icon: 'locate-fixed', name: 'Viseur laser', max: 2,
-    desc: '-40% de dispersion des tirs et +5% de chance de critique.',
-    apply() { S.spreadMult *= 0.6; S.crit += 0.05; } },
+    desc: '-40% de dispersion des tirs.',
+    apply() { S.spreadMult *= 0.6; } },
   { id: 'shatter', icon: 'diamond', name: 'Gel profond', max: 3,
     desc: '+15% de dégâts contre les ennemis ralentis. Donne Balles cryo (niv. 1) si tu ne l\'as pas.',
     apply() { S.shatter += 1; grant('slow'); } },
@@ -192,17 +187,11 @@ const UPGRADES = [
     desc: '+15% de dégâts contre les ennemis en feu. Donne Balles incendiaires (niv. 1) si tu ne l\'as pas.',
     apply() { S.pyre += 1; grant('burn'); } },
   { id: 'highVoltage', icon: 'link', name: 'Haute tension', max: 3,
-    desc: '+30% de dégâts des éclairs (Arc électrique, Arc Tesla, Orage, Lames chargées, Recharge statique). Donne Arc électrique (niv. 1) si tu n\'as aucun éclair.',
+    desc: '+30% de dégâts des éclairs (Arc électrique, Arc Tesla, Orage, Lames chargées). Donne Arc électrique (niv. 1) si tu n\'as aucun éclair.',
     apply() { S.highVoltage += 1; if (!weapon.arc && !lvl('storm')) grant('chain'); } },
   { id: 'shapedCharge', icon: 'maximize', name: 'Charge creuse', max: 3,
     desc: 'Toutes tes explosions sont 20% plus grandes et font 15% de dégâts en plus. Donne Balles explosives (niv. 1) si ton arme n\'explose pas.',
     apply() { S.shapedCharge += 1; if (!weapon.explosion) grant('explosive'); } },
-  { id: 'quickDraw', icon: 'play', name: 'Dégainage', max: 3,
-    desc: 'Les 3 premiers tirs après un rechargement font +25% de dégâts.',
-    apply() { S.quickDraw += 1; } },
-  { id: 'autoLoader', icon: 'battery-charging', name: 'Chargeur automatique', max: 3,
-    desc: () => `Une balle revient seule dans ton chargeur toutes les ${String(+(3 / (lvl('autoLoader') + 1)).toFixed(1)).replace('.', ',')} s.`,
-    apply() { S.autoLoader += 1; } },
   { id: 'pulse', icon: 'activity', name: 'Pulsation', max: 4,
     desc: 'Toutes les 5 s, une onde d\'énergie blesse et repousse les ennemis autour de toi. Plus large et plus forte à chaque niveau.',
     apply() { S.pulse += 1; } },
@@ -213,7 +202,7 @@ const UPGRADES = [
     desc: '+40% de dégâts des lames orbitales, de l\'aura, des drones, de la Pulsation et de l\'Orage. Donne Drone de combat (niv. 1) si tu n\'as aucune arme auxiliaire.',
     apply() {
       S.auxDmg *= 1.4;
-      if (!['orbit', 'aura', 'drone', 'pulse', 'storm'].some(lvl)) grant('drone');
+      if (!['orbit', 'aura', 'drone', 'tacDrone', 'pulse', 'storm'].some(lvl)) grant('drone');
     } },
   { id: 'energyShield', icon: 'shield', name: 'Bouclier d\'énergie', max: 3,
     desc: () => `Bloque complètement un coup, puis se recharge en ${14 - 3 * (lvl('energyShield') + 1)} s.`,
@@ -225,11 +214,8 @@ const UPGRADES = [
     desc: 'Quand tu es touché, une décharge blesse et repousse les ennemis autour de toi.',
     apply() { S.thorns += 1; } },
   { id: 'secondWind', icon: 'plus', name: 'Second souffle', max: 3,
-    desc: 'Sous 40% de PV, tu régénères +1,5 PV par seconde.',
+    desc: 'Sous 20% de PV, tu régénères +0,5 PV par seconde.',
     apply() { S.secondWind += 1; } },
-  { id: 'sprint', icon: 'chevrons-right', name: 'Sprint', max: 3,
-    desc: () => `Après avoir utilisé ton gadget, +35% de vitesse pendant ${String(0.8 + 0.6 * (lvl('sprint') + 1)).replace('.', ',')} s.`,
-    apply() { S.sprint += 1; } },
   { id: 'plunder', icon: 'piggy-bank', name: 'Pillage', max: 5,
     desc: '+10% de pièces gagnées à la fin de la partie.',
     apply() { G.plunder = (G.plunder || 0) + 1; } },
@@ -251,46 +237,49 @@ const FALLBACK_UPGRADES = [
 
 /* Types d'atouts : couleur des cartes et classement dans l'encyclopédie */
 const UPGRADE_TYPES = {
-  attack:    { label: 'Puissance de feu',  icon: 'crosshair', color: '#ff5252',
-               ids: ['dmg', 'tungsten', 'rate', 'velocity', 'multishot', 'pierce', 'crit', 'critdmg', 'size', 'back', 'adrenaline',
-                     'firstBlood', 'bossSlayer', 'steady', 'berserk', 'laserSight',
-                     'fracture', 'shards', 'momentum', 'execute'] },
-  effects:   { label: "Effets d'impact",   icon: 'zap', color: '#ffa040',
-               ids: ['burn', 'slow', 'explosive', 'chain', 'bounce', 'combustion', 'overload', 'bouncyBombs',
-                     'shatter', 'pyre', 'highVoltage', 'shapedCharge'] },
-  ammo:      { label: 'Munitions',         icon: 'package', color: '#ffe23f',
-               ids: ['mag', 'reload', 'heavyRounds', 'compactMag', 'lastShot', 'freshMag', 'ammoSave', 'reloadNova', 'staticReload', 'scavenger', 'coupDeGrace',
-                     'quickDraw', 'autoLoader'] },
-  auxiliary: { label: 'Armes auxiliaires', icon: 'orbit', color: '#b388ff',
-               ids: ['orbit', 'aura', 'drone', 'chargedBlades', 'swarm', 'pulse', 'storm', 'calibration'] },
-  survival:  { label: 'Survie',            icon: 'shield', color: '#5cf08e',
+  fire:      { label: 'Feu', desc: 'Brûlures et explosions.',               icon: 'flame', color: '#ff8a3d',
+               ids: ['burn', 'combustion', 'pyre', 'explosive', 'shapedCharge', 'bouncyBombs', 'coupDeGrace'] },
+  ice:       { label: 'Glace', desc: 'Ralentir les ennemis et les briser.',             icon: 'snowflake', color: '#7fe9ff',
+               ids: ['slow', 'fracture', 'shatter'] },
+  electric:  { label: 'Électrique', desc: 'Éclairs, ondes de choc et foudre.',        icon: 'zap', color: '#5b8cff',
+               ids: ['chain', 'overload', 'highVoltage', 'storm', 'aura', 'pulse', 'reloadNova', 'chargedBlades'] },
+  attack:    { label: 'Puissance de feu', desc: 'Dégâts, cadence et coups critiques.',  icon: 'crosshair', color: '#ff5252',
+               ids: ['dmg', 'tungsten', 'rate', 'velocity', 'multishot', 'pierce', 'bounce', 'crit', 'critdmg', 'size', 'back',
+                     'bossSlayer', 'laserSight', 'shards', 'execute'] },
+  ammo:      { label: 'Munitions', desc: 'Chargeur et rechargement.',         icon: 'package', color: '#ffe23f',
+               ids: ['mag', 'shortMag', 'reload', 'lastShot', 'freshMag', 'ammoSave', 'scavenger'] },
+  auxiliary: { label: 'Armes auxiliaires', desc: 'Lames orbitales et renforts.', icon: 'orbit', color: '#b388ff',
+               ids: ['clone', 'orbit', 'calibration'] },
+  drone:     { label: 'Drones', desc: 'Des drones qui attaquent ou te protègent.',            icon: 'rocket', color: '#d5deec',
+               ids: ['drone', 'tacDrone', 'guardDrone', 'swarm', 'droneFire', 'droneIce', 'droneElec'] },
+  survival:  { label: 'Survie', desc: 'Points de vie, soins et protections.',            icon: 'shield', color: '#5cf08e',
                ids: ['hp', 'regen', 'armor', 'lifesteal', 'harvest', 'energyShield', 'trophy', 'thorns', 'secondWind'] },
-  utility:   { label: 'Mobilité et utilitaire', icon: 'footprints', color: '#40c4ff',
-               ids: ['speed', 'magnet', 'xp', 'dash', 'shockdash', 'sprint', 'plunder', 'gadgetPower', 'gadgetRecharge'] },
+  utility:   { label: 'Mobilité et utilitaire', desc: 'Vitesse, XP, pièces et gadget.', icon: 'footprints', color: '#ff8ad8',
+               ids: ['speed', 'magnet', 'xp', 'dash', 'plunder', 'gadgetPower', 'gadgetRecharge'] },
 };
 
 /* Couleur du picto de chaque atout (le cadre de la carte garde la couleur du type) */
 const UPGRADE_COLORS = {
   // Puissance de feu
   dmg: '#ff6e6e', tungsten: '#ff8a65', rate: '#90a4ae', velocity: '#4dd0e1', multishot: '#ffd54f',
-  pierce: '#81d4fa', crit: '#69f0ae', critdmg: '#e0e0e0', size: '#ffab91', back: '#b39ddb', adrenaline: '#ff4081',
-  fracture: '#80deea', shards: '#fff59d', momentum: '#40c4ff', execute: '#cfd8dc',
-  firstBlood: '#ff5252', bossSlayer: '#ffd740', steady: '#9fa8da', berserk: '#ff1744', laserSight: '#ff3d3d',
+  pierce: '#81d4fa', crit: '#69f0ae', critdmg: '#e0e0e0', size: '#ffab91', back: '#b39ddb',
+  fracture: '#80deea', shards: '#fff59d', execute: '#cfd8dc',
+  bossSlayer: '#ffd740', laserSight: '#ff3d3d',
   // Effets d'impact
   burn: '#ff7043', slow: '#4fc3f7', explosive: '#ff9100', chain: '#fff176', bounce: '#b2ff59', combustion: '#ff5722',
   overload: '#ffee58', bouncyBombs: '#f48fb1', shatter: '#b3e5fc', pyre: '#ff6d00', highVoltage: '#ffff00', shapedCharge: '#ffa726',
   // Munitions
-  mag: '#d7ccc8', reload: '#80cbc4', heavyRounds: '#a1887f', compactMag: '#ffcc80', lastShot: '#ffe57f', freshMag: '#76ff03',
-  ammoSave: '#ffd600', reloadNova: '#84ffff', staticReload: '#b388ff', scavenger: '#aed581', coupDeGrace: '#ff6e40',
-  quickDraw: '#ffecb3', autoLoader: '#64ffda',
+  mag: '#d7ccc8', shortMag: '#ffcc80', reload: '#80cbc4', lastShot: '#ffe57f', freshMag: '#76ff03',
+  ammoSave: '#ffd600', reloadNova: '#84ffff', scavenger: '#aed581', coupDeGrace: '#ff6e40',
+ 
   // Armes auxiliaires
-  orbit: '#e1bee7', aura: '#fff9c4', drone: '#80deea', chargedBlades: '#b3e5fc', swarm: '#c5e1a5', pulse: '#ea80fc',
+  orbit: '#e1bee7', aura: '#fff9c4', drone: '#80deea', tacDrone: '#ffab40', guardDrone: '#40c4ff', droneFire: '#ff7043', droneIce: '#4fc3f7', droneElec: '#fff176', clone: '#ff8a80', chargedBlades: '#b3e5fc', swarm: '#c5e1a5', pulse: '#ea80fc',
   storm: '#82b1ff', calibration: '#b0bec5',
   // Survie
   hp: '#ff5c8a', regen: '#76ff03', armor: '#bcaaa4', lifesteal: '#d50000', harvest: '#ffe082', energyShield: '#40c4ff',
   trophy: '#ffd740', thorns: '#9ccc65', secondWind: '#00e676',
   // Mobilité et utilitaire
-  speed: '#4fc3f7', magnet: '#ef5350', xp: '#b388ff', dash: '#e0f7fa', shockdash: '#29b6f6', sprint: '#18ffff',
+  speed: '#4fc3f7', magnet: '#ef5350', xp: '#b388ff', dash: '#e0f7fa',
   plunder: '#f8bbd0', gadgetPower: '#ffab40', gadgetRecharge: '#64ffda',
   // Secours
   medkit: '#ff8a80', power: '#ffd740',
@@ -311,14 +300,25 @@ function upgradeDesc(u) {
   return typeof u.desc === 'function' ? u.desc() : u.desc;
 }
 
-function getChoices(n) {
-  const pool = UPGRADES.filter(u => lvl(u.id) < u.max);
+// Atouts encore proposables (d'une catégorie, ou tous)
+const availableUpgrades = type => UPGRADES.filter(u => (!type || u.type === type) && lvl(u.id) < u.max && (!u.can || u.can()));
+
+// Catégories au hasard, d'abord parmi celles qui ont encore au moins n atouts à proposer
+function getCategoryChoices(n) {
+  const shuffled = Object.keys(UPGRADE_TYPES).map(t => [Math.random(), t, availableUpgrades(t).length]).filter(c => c[2] > 0)
+    .sort((a, b) => (b[2] >= n) - (a[2] >= n) || a[0] - b[0]);
+  return shuffled.slice(0, n).map(c => c[1]);
+}
+
+function getChoices(n, type) {
+  const pool = availableUpgrades(type);
   const out = [];
   while (out.length < n && pool.length) {
     const u = pick(pool); // même chance pour tous les atouts
     out.push(u);
     pool.splice(pool.indexOf(u), 1);
   }
+  if (type) return out; // catégorie choisie : seulement ses atouts
   for (const f of FALLBACK_UPGRADES) {
     if (out.length >= n) break;
     out.push(f);

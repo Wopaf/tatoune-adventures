@@ -132,7 +132,7 @@ function updateOutro(dt) {
 }
 
 function enterLair() {
-  for (const k of ['enemies', 'bullets', 'ebullets', 'orbs', 'pickups', 'particles', 'texts', 'rings', 'bolts', 'drones', 'collects']) {
+  for (const k of ['enemies', 'bullets', 'ebullets', 'orbs', 'pickups', 'particles', 'texts', 'rings', 'bolts', 'drones', 'tacs', 'guards', 'collects']) {
     if (Array.isArray(G[k])) G[k].length = 0;
   }
   G.boss = null;
@@ -632,7 +632,7 @@ function drawLairCapsule(i, T) {
 
 // Membre de la famille (taille normale). out : sorti de la capsule (marche et regarde Tatoune)
 function drawLairFamily(f, out) {
-  const T = ENEMY_TYPES[f.key];
+  const T = familyType(f.key);
   const dx = player.x - f.x, dy = player.y - f.y, d = Math.hypot(dx, dy) || 1;
   const moving = out && ((G.lair.freed && !G.lair.dialogueStarted && G.lair.freeT > 0.8) || (G.lair.finale && !G.lair.finaleDialogue));
   drawCharacter(f.x, f.y, LAIR.famR, {
@@ -722,7 +722,7 @@ function drawFamilyPreview(c2d, key, w, h) {
     const isL = key === 'walker'; // Loanne : avec l'équipement choisi dans la page Personnages
     hatLineOverride = ENEMY_LINE_PREVIEW / scale * 1.6;
     drawCharacter(0, 0, r, {
-      body: ENEMY_TYPES[key].color, look: LOOKS[key] || LOOKS.walker, outline: ENEMY_OUTLINE,
+      body: familyType(key).color, look: LOOKS[key] || LOOKS.walker, outline: ENEMY_OUTLINE,
       lineW: ENEMY_LINE_PREVIEW / scale * 1.6, headShadow: true, phase: 0, moving: false,
       ...(isL ? { hat: loanneHat(), outfit: loanneOutfit(), glasses: loanneGlasses(), feet: loanneOutfit()?.feet } : {}),
     });
@@ -743,7 +743,7 @@ function toggleCluePanel(open) {
     if (!G || !G.lair || state !== 'playing') return;
     const found = SAVE.clues || 0;
     $('clue-list').innerHTML = CLUES.map((c, i) => i < found
-      ? `<div class="clue-row" style="--rc:${enemyBorderColor(ENEMY_TYPES[c.key])}">
+      ? `<div class="clue-row" style="--rc:${enemyBorderColor(familyType(c.key))}">
           <img src="${LOOKS[c.key].head}" alt="" draggable="false">
           <div><small>Indice n°${i + 1} · ${c.name}</small><b>« ${c.text} »</b></div>
         </div>`

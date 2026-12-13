@@ -18,14 +18,16 @@ const ACH_CATS = [
   { id: 'fortune', icon: 'coins', name: 'Fortune', color: '#ffe23f' },
   { id: 'power', icon: 'sparkles', name: 'Améliorations', color: '#7dff6a' },
   { id: 'arsenal', icon: 'swords', name: 'Arsenal et collection', color: '#9b5cff' },
-  { id: 'exploits', icon: 'trophy', name: 'Exploits', color: '#2e7dff' },
+  { id: 'exploits', icon: 'trophy', name: 'Exploits', color: '#3d8bff' },
 ];
 
 const ACHIEVEMENTS = [];
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
 /* Ajoute une série de paliers : chaque palier est un succès à part entière.
- * tiers : [[objectif, pièces, points], ...] */
+ * tiers : [[objectif, pièces, points], ...]
+ * Équilibrage : tous les succès réunis donnent environ la moitié des points nécessaires
+ * pour monter toutes les améliorations au maximum (coûts : PASSIVES, save.js). */
 function achSeries(base, tiers) {
   tiers.forEach(([goal, coins, gems], i) => {
     ACHIEVEMENTS.push({
@@ -41,11 +43,11 @@ function achSeries(base, tiers) {
 
 /* ---------- La famille clonée ---------- */
 const famille = [
-  ['minival', 'Mini Valentin', '#ab47bc', [[50, 100, 1], [500, 300, 2]]],
-  ['runner', 'Cyber Capucine', '#f06292', [[50, 100, 1], [500, 300, 2]]],
-  ['shooter', 'Adélaïde Boostée', '#fb8c00', [[50, 120, 1], [500, 350, 2]]],
-  ['therese', 'Mecha Thérèse', '#bdbdbd', [[1, 150, 1], [10, 400, 2]]],
-  ['jeje', 'Jéjé Blindé', '#78909c', [[1, 150, 1], [10, 400, 2]]],
+  ['minival', 'Mini Valentin', '#ab47bc', [[50, 100, 5], [500, 300, 10]]],
+  ['runner', 'Cyber Capucine', '#f06292', [[50, 100, 5], [500, 300, 10]]],
+  ['shooter', 'Adélaïde Boostée', '#fb8c00', [[50, 120, 5], [500, 350, 10]]],
+  ['therese', 'Mecha Thérèse', '#bdbdbd', [[1, 150, 5], [10, 400, 10]]],
+  ['jeje', 'Jéjé Blindé', '#78909c', [[1, 150, 5], [10, 400, 10]]],
 ];
 for (const [key, name, color, tiers] of famille) {
   achSeries({
@@ -60,13 +62,13 @@ achSeries({
   name: 'Fin du Techno-Sorcier',
   desc: g => g === 1 ? 'Vaincre Valentin le Techno-Sorcier' : `Vaincre ${g} fois Valentin le Techno-Sorcier`,
   value: () => SAVE.stats.wins || 0,
-}, [[1, 500, 2], [5, 1200, 5]]);
+}, [[1, 500, 10], [5, 1200, 20]]);
 achSeries({
   id: 'kills', cat: 'family', icon: 'skull', color: '#ff2e88',
   name: 'Faucheuse de clones',
   desc: g => `Vaincre ${g.toLocaleString('fr-FR')} ennemis au total`,
   value: () => SAVE.stats.totalKills || 0,
-}, [[1000, 200, 1], [10000, 600, 2]]);
+}, [[1000, 200, 5], [10000, 600, 10]]);
 
 /* ---------- Fortune ---------- */
 achSeries({
@@ -74,7 +76,14 @@ achSeries({
   name: 'Tirelire',
   desc: g => `Obtenir ${g.toLocaleString('fr-FR')} pièces au total`,
   value: () => SAVE.stats.totalCoins || 0,
-}, [[1000, 0, 1], [10000, 0, 2]]);
+}, [[1000, 0, 4], [10000, 0, 12]]);
+
+achSeries({
+  id: 'boxes', cat: 'fortune', icon: 'gift', color: '#22e4ff',
+  name: 'Chasseur de coffres',
+  desc: g => g === 1 ? 'Ouvrir un coffre' : `Ouvrir ${g} coffres`,
+  value: () => SAVE.stats.boxesOpened || 0,
+}, [[1, 100, 3], [3, 200, 5], [10, 500, 10]]);
 
 /* ---------- Améliorations ---------- */
 achSeries({
@@ -82,25 +91,25 @@ achSeries({
   name: 'Ça monte !',
   desc: () => 'Obtenir une amélioration de niveau 3',
   value: ach.lvl3,
-}, [[1, 200, 1]]);
+}, [[1, 200, 4]]);
 achSeries({
   id: 'lvl3-three', cat: 'power', icon: 'biceps-flexed', color: '#7dff6a',
   name: 'Triple dose',
   desc: () => 'Obtenir 3 améliorations de niveau 3',
   value: ach.lvl3,
-}, [[3, 400, 2]]);
+}, [[3, 400, 8]]);
 achSeries({
   id: 'lvl3-all', cat: 'power', icon: 'sparkles', color: '#7dff6a',
   name: 'Tout en 3',
   desc: () => `Obtenir toutes les améliorations au niveau 3`,
   value: ach.lvl3,
-}, [[PASSIVES.length, 1000, 4]]);
+}, [[PASSIVES.length, 1000, 20]]);
 achSeries({
   id: 'maxed', cat: 'power', icon: 'crown', color: '#7dff6a',
   name: 'Au maximum',
   desc: g => g === 1 ? 'Monter une amélioration au niveau maximum' : `Monter ${g} améliorations au niveau maximum`,
   value: ach.maxed,
-}, [[1, 300, 2]]);
+}, [[1, 300, 8]]);
 
 /* ---------- Arsenal et collection ---------- */
 achSeries({
@@ -108,51 +117,51 @@ achSeries({
   name: 'Arsenal complet',
   desc: () => 'Obtenir toutes les armes',
   value: () => WEAPONS.filter(isWeaponUnlocked).length,
-}, [[WEAPONS.length, 1000, 5]]);
+}, [[WEAPONS.length, 1000, 20]]);
 achSeries({
   id: 'hats', cat: 'arsenal', icon: 'top-hat', color: '#ff5fd2',
   name: 'Chapelier',
   desc: g => g >= HATS.length ? 'Obtenir tous les chapeaux' : `Obtenir ${g} chapeaux`,
   value: () => HATS.filter(isHatOwned).length,
-}, [[5, 200, 1]]);
+}, [[5, 200, 4]]);
 achSeries({
-  id: 'outfits', cat: 'arsenal', icon: 'shirt', color: '#2e7dff',
+  id: 'outfits', cat: 'arsenal', icon: 'shirt', color: '#3d8bff',
   name: 'Garde-robe',
   desc: g => g >= OUTFITS.length ? 'Obtenir toutes les tenues' : `Obtenir ${g} tenues`,
   value: () => OUTFITS.filter(isOutfitOwned).length,
-}, [[5, 200, 1]]);
+}, [[5, 200, 4]]);
 achSeries({
   id: 'glasses', cat: 'arsenal', icon: 'glasses', color: '#9b5cff',
   name: 'Bigleux',
   desc: g => g >= GLASSES.length ? 'Obtenir toutes les lunettes' : `Obtenir ${g} paires de lunettes`,
   value: () => GLASSES.filter(isGlassesOwned).length,
-}, [[3, 150, 1]]);
+}, [[3, 150, 4]]);
 
 /* ---------- Exploits ---------- */
 achSeries({
-  id: 'wave', cat: 'exploits', icon: 'waves', color: '#2e7dff',
+  id: 'wave', cat: 'exploits', icon: 'waves', color: '#3d8bff',
   name: 'Vague après vague',
   desc: g => `Atteindre la vague ${g}`,
   value: () => SAVE.stats.bestWave || 0,
-}, [[10, 200, 1], [20, 500, 2], [30, 1000, 4]]);
+}, [[10, 200, 5], [20, 500, 10], [30, 1000, 15]]);
 achSeries({
   id: 'survive', cat: 'exploits', icon: 'timer', color: '#22e4ff',
   name: 'Survivante',
   desc: g => `Survivre ${g} minutes dans une partie`,
   value: () => Math.floor((SAVE.stats.bestTime || 0) / 60),
-}, [[10, 250, 1]]);
+}, [[10, 250, 5]]);
 achSeries({
   id: 'level', cat: 'exploits', icon: 'graduation-cap', color: '#ff5fd2',
   name: 'Tête bien pleine',
   desc: g => `Atteindre le niveau ${g} dans une partie`,
   value: () => SAVE.stats.bestLevel || 0,
-}, [[20, 250, 1]]);
+}, [[20, 250, 5]]);
 achSeries({
-  id: 'runs', cat: 'exploits', icon: 'repeat', color: '#2e7dff',
+  id: 'runs', cat: 'exploits', icon: 'repeat', color: '#3d8bff',
   name: 'Infatigable',
   desc: g => `Jouer ${g} parties`,
   value: () => SAVE.stats.runs || 0,
-}, [[10, 150, 1]]);
+}, [[10, 150, 5]]);
 
 /* ---------- État ---------- */
 const achDone = a => SAVE.achievements.done.includes(a.id);
@@ -199,17 +208,20 @@ function claimAchievement(a, quiet = false) {
     refreshCoins();
     if (a.reward.coins) bumpWallet('coins');
     if (a.reward.gems) bumpWallet('gems');
-    toast(`${ico('gift')} ${achRewardText(a.reward)} récupérés !`, 'ok');
-    if (typeof playSfx === 'function') playSfx('levelup');
+    playAchFx(a);
   }
   return true;
 }
 
-function achRewardText(r) {
-  const parts = [];
-  if (r.coins) parts.push(`${r.coins.toLocaleString('fr-FR')} pièces`);
-  if (r.gems) parts.push(`${r.gems} point${r.gems > 1 ? 's' : ''}`);
-  return parts.join(' et ');
+// Récompense récupérée : grande animation avec les gains (fx.js)
+function playAchFx(a) {
+  const { coins, gems } = a.reward;
+  playFx({
+    color: a.color, long: true, visual: achVisual(a),
+    rise: [...(coins ? ['coins'] : []), ...(gems ? ['gem'] : [])],
+    title: `${coins ? `<span class="ufx-gain coins">${ico('coins')} +${coins.toLocaleString('fr-FR')}</span>` : ''}${gems ? `<span class="ufx-gain gems">${ico('gem')} +${gems}</span>` : ''}`,
+    sub: `Succès « ${a.name}${a.tier ? ' ' + a.tier : ''} »`,
+  });
 }
 
 /* ---------- Page Succès ---------- */
@@ -246,6 +258,7 @@ function achCardHtml(a, i) {
 
 function renderAchievements(animate = false) {
   checkAchievements(true);
+  renderHistory(animate); // historique des parties, à droite (menu.js)
   const total = ACHIEVEMENTS.length, done = ACHIEVEMENTS.filter(achDone).length;
   $('ach-count').textContent = `${done} / ${total}`;
   $('ach-bar').style.width = `${Math.round((done / total) * 100)}%`;

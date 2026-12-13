@@ -55,6 +55,7 @@ window.addEventListener('mousemove', e => {
 function setPadInUse(on) {
   if (padInUse === on) return;
   padInUse = on;
+  document.getElementById('aim-key').textContent = on ? 'Y' : 'T'; // touche affichée sur le bouton de visée auto
   document.body.classList.toggle('pad-mode', on);
   if (!on) document.querySelector('.pad-focus')?.classList.remove('pad-focus');
 }
@@ -122,7 +123,7 @@ function padGame(p, L, R, dx, dy, pressed, down) {
 
   if (pressed(PAD.A)) onKey('Space');
   if (pressed(PAD.X)) onKey('KeyR');
-  if (pressed(PAD.Y)) onKey('KeyF');
+  if (pressed(PAD.Y)) onKey(state === 'clues' || (G && G.lair) ? 'KeyF' : 'KeyT'); // repère : énigmes, sinon visée auto
   if (pressed(PAD.START) || pressed(PAD.BACK)) onKey('Escape');
 }
 

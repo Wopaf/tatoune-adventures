@@ -19,7 +19,7 @@ function enemyAppearance(key, T) {
 }
 
 function renderCodexEnemies() {
-  const items = Object.entries(ENEMY_TYPES).filter(([, T]) => !T.ally).map(([key, T]) => {
+  const items = Object.entries(ENEMY_TYPES).filter(([, T]) => !T.ally && !T.dummy).map(([key, T]) => {
     const stats = [
       stat('PV', T.hp),
       stat('Vitesse', T.speed),
@@ -113,23 +113,38 @@ function renderCodexWeapons() {
     <div class="cx-grid">${items.join('')}</div>`;
 }
 
+/* Atouts : menu des catégories à gauche, atouts de la catégorie choisie à droite (2 par rangée) */
+const PERK_CATS = { all: { label: 'Tous', icon: 'star', color: '#3d8bff' }, ...UPGRADE_TYPES };
+let codexPerkType = 'all';
+// « Tous » : rangés par type, dans l'ordre du menu
+const perksOf = type => (type === 'all' ? Object.keys(UPGRADE_TYPES).flatMap(perksOf) : UPGRADES.filter(u => u.type === type));
+
 function renderCodexUpgrades() {
-  const sections = Object.entries(UPGRADE_TYPES).map(([type, T]) => {
-    const list = UPGRADES.filter(u => u.type === type);
-    if (!list.length) return '';
-    const card = u => `
-        <div class="cx-item cx-perk" style="--rc:${T.color}">
+  const cats = Object.entries(PERK_CATS).map(([type, T]) => `
+      <button class="cx-cat" data-perk-type="${type}" style="--rc:${T.color}">${ico(T.icon)}<span>${T.label}</span><b>${perksOf(type).length}</b></button>`);
+  return `
+    <p class="cx-intro">À chaque niveau, 3 atouts sont tirés au hasard, chacun avec la même chance. Leur couleur indique leur type.</p>
+    <div class="cx-perks">
+      <nav class="cx-cats" aria-label="Catégories d'atouts">${cats.join('')}</nav>
+      <div class="cx-perk-list" id="cx-perk-list"></div>
+    </div>`;
+}
+
+function showPerkType(type) {
+  codexPerkType = type;
+  for (const b of codexBody.querySelectorAll('.cx-cat')) {
+    const on = b.dataset.perkType === type;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+  }
+  $('cx-perk-list').innerHTML = perksOf(type).map((u, i) => `
+        <div class="cx-item cx-perk" style="--rc:${UPGRADE_TYPES[u.type].color}; --i:${Math.min(i, 14)}">
           <div class="cx-visual">${upgradeIcon(u)}</div>
           <div class="cx-info">
             <div class="cx-name">${u.name}<span class="cx-tag">${u.max === 1 ? 'Unique' : 'Max ' + u.max}</span></div>
             <div class="cx-desc">${upgradeDesc(u)}</div>
           </div>
-        </div>`;
-    return `<div class="cx-section" style="--rc:${T.color}"><h3>${ico(T.icon)} ${T.label} (${list.length})</h3><div class="cx-grid">${list.map(card).join('')}</div></div>`;
-  });
-  return `
-    <p class="cx-intro">À chaque niveau, 3 atouts sont tirés au hasard, chacun avec la même chance. Leur couleur indique leur type.</p>
-    ${sections.join('')}`;
+        </div>`).join('');
 }
 
 function renderCodexHats() {
@@ -204,7 +219,7 @@ function renderCodexRiddle() {
         </div>
       </div>`;
     }
-    const T = ENEMY_TYPES[c.key];
+    const T = familyType(c.key);
     return `
       <div class="cx-item cx-clue" data-nk="riddle" data-nid="${i}" style="--rc:${enemyBorderColor(T)}">
         <div class="cx-visual cx-portrait"><img src="${LOOKS[c.key].head}" alt="" draggable="false"></div>
@@ -238,6 +253,10 @@ function renderCodex() {
     codexTab === 'outfits' ? renderCodexOutfits() :
     codexTab === 'riddle' ? renderCodexRiddle() :
     renderCodexUpgrades();
+  if (codexTab === 'upgrades') {
+    showPerkType(codexPerkType);
+    for (const b of codexBody.querySelectorAll('.cx-cat')) b.onclick = () => { showPerkType(b.dataset.perkType); codexEl.scrollTop = 0; };
+  }
   codexEl.scrollTop = 0;
   if (codexTab === 'enemies') startEnemyPreviews();
   // Icônes des chapeaux connus
