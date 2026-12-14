@@ -9,6 +9,7 @@ let ANIM_T = 0;                      // horloge des animations de dessin des per
 let VW = 0, VH = 0;            // taille de l'écran (pixels)
 let WW = 0, WH = 0;            // taille de la zone visible du monde
 let VIEW_SCALE = 1;
+let drawnState = null;         // écran (state) du dernier dessin du terrain, voir frame()
 const REF_W = 1920, REF_H = 1080; // zone de monde visible de référence (= plein écran 1080p)
 
 function resize() {
@@ -25,6 +26,7 @@ function resize() {
   canvas.style.width = VW + 'px';
   canvas.style.height = VH + 'px';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawnState = null; // le canvas vient d'être vidé : à redessiner, même derrière un menu
 }
 window.addEventListener('resize', resize);
 resize();
@@ -92,14 +94,14 @@ function baseStats() {
     back: 0, orbit: 0, aura: 0, drone: 0, tacDrone: 0, clone: 0,
     droneFire: 0, droneIce: 0, droneElec: 0, guardDrone: 0,
     xpMult: 1, gadgetCd: 1, // gadgetCd : multiplicateur du temps de recharge du gadget
-    combustion: false, fracture: false, overload: false, shards: false,
+    combustion: false, fireTrail: 0, fracture: 0, overload: false, shards: false,
     harvest: false, chargedBlades: false,
     swarm: false, bouncyBombs: false, execute: false,
     magAdd: 0, reloadMult: 1, lastShot: 0, freshMag: 0, ammoSave: 0, reloadNova: 0,
     scavenger: false, coupDeGrace: false,
     bossSlayer: 0, spreadMult: 1,
-    shatter: 0, pyre: 0, highVoltage: 0, shapedCharge: 0,
-    pulse: 0, storm: 0, auxDmg: 1, shield: 0, trophy: 0, thorns: 0, secondWind: 0,
+    shatter: 0, frostbite: 0, frostDot: 0, iceBreaker: 0, avalanche: false, absoluteZero: false, pyre: 0, highVoltage: 0, shapedCharge: 0,
+    pulse: 0, storm: 0, auxDmg: 1, shield: 0, trophy: 0, thorns: 0, secondWind: 0, dodge: 0,
     gadgetPower: 1, gadgetRecharge: 0,
   };
 }
@@ -299,15 +301,17 @@ function powerBreakdown() {
   else if (S.explosive) weaponEff *= 1 + (0.3 + 0.1 * S.explosive) * POWER_CROWD;
   if (S.chain) weaponEff *= 1 + (0.10 + 0.05 * S.chain) * 0.6 * (2 + S.chain); // éclair en chaîne
   if (S.burn) weaponEff *= 1 + 0.12 * S.burn;                  // brûlure
+  if (S.frostDot) weaponEff *= 1 + 0.08 * S.frostDot;          // engelures
 
   // Sources secondaires (DPS approximatifs)
   let auxDps = 0;
   if (S.orbit) auxDps += (ORBIT_DAMAGE * aux * S.orbit) / 0.35 * 0.5;                // une lame touche environ 1 coup sur 2 possibles
   if (S.aura) auxDps += ((3 + 3 * S.aura) * aux / 0.5) * POWER_CROWD;
+  if (S.fireTrail) auxDps += fireTrailDps() * POWER_CROWD * 0.5;
   if (S.drone) auxDps += (S.drone * DRONE_DAMAGE * aux * (S.swarm ? 1 + S.extraProj : 1)) / (S.swarm ? 0.3 : 0.6);
   if (S.tacDrone) auxDps += (S.tacDrone * TAC_DAMAGE * aux) / 0.6;
   if (S.drone || S.tacDrone) auxDps += (droneBurnDps() + S.droneElec * 2 * aux) * POWER_CROWD;
-  if (S.clone) auxDps += dps.sustained * ALLY_RATE; // deuxième Loanne
+  if (S.clone) auxDps += dps.sustained * ALLY_RATE * S.clone; // clones de Loanne
   if (S.pulse) auxDps += ((12 + 10 * S.pulse) * aux / 5) * POWER_CROWD * 1.5;
   if (S.storm) auxDps += (20 + 12 * S.storm) * aux / (3 - 0.4 * S.storm);
 
@@ -320,7 +324,7 @@ function powerBreakdown() {
   const armorMult = POWER_ENEMY_HIT / Math.max(1, POWER_ENEMY_HIT - S.armor);
   const heals = S.regen * FIGHT + (S.lifesteal ? 0.04 * S.lifesteal * FIGHT : 0) + 4 * S.secondWind;
   const blocked = S.shield ? (FIGHT / (14 - 3 * S.shield)) * POWER_ENEMY_HIT : 0;
-  const survival = (S.maxHp + heals + blocked) * armorMult;
+  const survival = (S.maxHp + heals + blocked) * armorMult / (1 - S.dodge);
 
   // Mobilité : vitesse (fuir, se placer) et un peu le rayon de collecte
   const mobility = Math.sqrt(S.speed / PLAYER_SPEED) * (1 + 0.1 * Math.log2(Math.max(1, S.magnet) / 150));
@@ -393,7 +397,7 @@ function newRun(w) {
   G = {
     time: 0, wave: 1, waveTime: 0, waveDuration: 30, spawnTimer: 1, kills: 0, bossKills: 0,
     enemies: [], bullets: [], ebullets: [], orbs: [], pickups: [],
-    particles: [], texts: [], rings: [], bolts: [], drones: [], tacs: [], guards: [], collects: [],
+    particles: [], texts: [], rings: [], bolts: [], drones: [], tacs: [], guards: [], collects: [], flames: [],
     upgrades: {}, rerolls: BASE_REROLLS + passiveLvl('reroll'), pendingLevels: 0, boxes: 0,
     orbitAng: 0, auraTimer: 0, shake: 0, boss: null, pulseT: 5, stormT: 3, plunder: 0,
     fleeT: 0, rageT: 0, freezeT: 0, plasmaT: 0, skateT: 0, // effets de gadget en cours (secondes restantes)
@@ -617,7 +621,8 @@ function startChoices(list, sub) {
 
 // Tous les CATEGORY_EVERY niveaux : 3 catégories au hasard
 function renderCategories(types) {
-  startChoices(types.map(type => ({ cat: type })), 'Choisis une catégorie : tu auras ensuite 3 de ses atouts (touches 1, 2, 3)');
+  startChoices(types.map(type => ({ cat: type })), 'Choisis une catégorie : tu auras ensuite 3 de ses atouts (touches 1, 2, 3)'
+    + elementWarning(types.map(t => ELEMENTS.includes(t))));
   currentChoices.forEach((c, i) => {
     const T = UPGRADE_TYPES[c.cat], n = availableUpgrades(c.cat).length;
     const card = document.createElement('div');
@@ -638,7 +643,8 @@ function renderCategories(types) {
 
 function renderChoices(list) {
   const T = levelUpCat && UPGRADE_TYPES[levelUpCat];
-  startChoices(list, T ? `Catégorie <b style="color:${T.color}">${T.label}</b> : choisis un atout (touches 1, 2, 3)` : 'Choisis un atout (touches 1, 2, 3)');
+  startChoices(list, (T ? `Catégorie <b style="color:${T.color}">${T.label}</b> : choisis un atout (touches 1, 2, 3)` : 'Choisis un atout (touches 1, 2, 3)')
+    + elementWarning(list.map(upgradeElement)));
   list.forEach((u, i) => {
     const T = upgradeType(u);
     const cur = lvl(u.id);
@@ -751,6 +757,11 @@ function heal(amount) {
 function damagePlayer(amount) {
   if (player.iframes > 0 || player.dashT > 0 || state !== 'playing') return false;
   if (G.plasmaT > 0) return true; // Bouclier plasma : aucun dégât (les projectiles sont absorbés)
+  if (S.dodge && Math.random() < S.dodge) { // Esquive : le projectile passe à côté, court répit comme après un coup
+    player.iframes = 0.6;
+    addText(player.x, player.y - 22, 'Esquivé !', '#a7ffeb', 20);
+    return false;
+  }
   if (S.shield && player.shieldReady) { // Bouclier d'énergie : le coup est bloqué
     player.shieldReady = false;
     player.shieldT = 14 - 3 * S.shield;
@@ -956,9 +967,10 @@ function fire(isLast) {
     expl = { r: (35 + 12 * S.explosive) * (S.bouncyBombs ? 1.4 : 1), mult: 0.3 + 0.1 * S.explosive };
   }
 
-  const bigBoom = isLast && S.lastShot > 0 && S.coupDeGrace;
-  const lastBoost = isLast && S.lastShot > 0 && magSize() > 1; // Dernière balle : rien avec un chargeur d'une seule balle
-  let dmgMul = lastBoost ? 1 + 0.75 * S.lastShot : 1;
+  const bigBoom = isLast && (S.coupDeGrace || S.absoluteZero);
+  const lastBoost = isLast && S.lastShot > 0;
+  // Dernière balle : bonus réduit avec un chargeur d'une seule balle (chaque tir en profite)
+  let dmgMul = lastBoost ? 1 + (magSize() > 1 ? 0.75 : 0.25) * S.lastShot : 1;
   if (G.rageT > 0) dmgMul *= 2; // gadget Rage
   const sizeMul = lastBoost ? 1.6 : 1;
 
@@ -1029,7 +1041,7 @@ function fireArc(dirs, gx, gy, dmg, expl, bigBoom, ally = false) {
       const cx = cur.x, cy = cur.y;
       dealDamage(cur, k, { proc: true, electric: true, knock: weapon.knock, kx: cx - x, ky: cy - y, critBonus: weapon.crit, color: weapon.color });
       if (expl) explode(cx, cy, expl.r, k * expl.mult, { burn: S.combustion && S.burn > 0 });
-      if (bigBoom && j === 0) explode(cx, cy, 120, k * 1.2, { burn: true, knock: 350, color: '#ff6e40' });
+      if (bigBoom && j === 0) lastBulletBoom(cx, cy, k);
       burst(cx, cy, weapon.color, 3, 120, 2, 0.2);
       x = cx; y = cy;
       k *= 0.85;
@@ -1076,7 +1088,7 @@ function spawnEnemy(key, x, y) {
     speed: T.speed * ENEMY_SPEED_MULT * rand(0.9, 1.1) * speedScale(),
     dmg: T.dmg * dmgScale(),
     xp: T.xp, kx: 0, ky: 0, flash: 0,
-    burnT: 0, burnDps: 0, burnTick: 0, slowT: 0, slowF: 0, orbCd: 0,
+    burnT: 0, burnDps: 0, burnTick: 0, slowT: 0, slowF: 0, iceT: 0, iceCd: 0, frostTick: 0, orbCd: 0,
     shootT: rand(1, 2.5), summonT: T.summonEvery || 0,
     chargeCd: T.chargeEvery || 0, chargeState: null, chargeT: 0, cdx: 0, cdy: 0,
     strafe: Math.random() < 0.5 ? 1 : -1, dead: false,
@@ -1262,6 +1274,18 @@ function updateEnemies(dt) {
     e.flash -= dt;
     e.orbCd -= dt;
     if (e.slowT > 0) e.slowT -= dt;
+    if (e.iceT > 0) e.iceT -= dt;
+    if (e.iceCd > 0) e.iceCd -= dt;
+
+    // Engelures : un ennemi ralenti perd des PV
+    if (S.frostDot && e.slowT > 0) {
+      e.frostTick -= dt;
+      if (e.frostTick <= 0) {
+        e.frostTick = 0.5;
+        dealDamage(e, (1.5 + 1.5 * S.frostDot) * S.dmg, { canCrit: false, color: '#9be8ff' });
+        if (e.dead) continue;
+      }
+    }
 
     // Brûlure
     if (e.burnT > 0) {
@@ -1277,6 +1301,7 @@ function updateEnemies(dt) {
 
     if (T.dummy) { updateDummy(e, dt); continue; } // mannequin de la salle d'entraînement (sandbox.js)
     if (G.freezeT > 0) continue; // Activateur temporel : figé (ni mouvement, ni attaque, ni contact)
+    if (e.iceT > 0) { e.kx = e.ky = 0; continue; } // Cryostase : pris dans la glace, même effet sur lui seul
 
     const dx = player.x - e.x, dy = player.y - e.y;
     const d = Math.hypot(dx, dy) || 1;
@@ -1452,11 +1477,12 @@ function dealDamage(e, amount, o) {
   let crit = false;
   if (o.canCrit !== false) {
     let cc = S.crit + (o.critBonus || 0), cm = S.critMult;
-    if (S.fracture && e.slowT > 0) { cc += 0.3; cm += 0.3; }
+    if (S.fracture && e.slowT > 0) { cc += 0.1 * S.fracture; cm += 0.1 * S.fracture; }
     if (Math.random() < cc) { crit = true; amount *= cm; }
   }
   if (S.bossSlayer && e.type.boss) amount *= 1 + 0.2 * S.bossSlayer;
   if (S.shatter && e.slowT > 0) amount *= 1 + 0.15 * S.shatter;
+  if (S.iceBreaker && e.iceT > 0) amount *= 1 + 0.25 * S.iceBreaker;
   if (S.pyre && e.burnT > 0) amount *= 1 + 0.15 * S.pyre;
   if (S.highVoltage && o.electric) amount *= 1 + 0.3 * S.highVoltage;
 
@@ -1475,6 +1501,7 @@ function dealDamage(e, amount, o) {
   }
 
   if (o.proc || o.procLite) {
+    if (S.frostbite && e.slowT > 0 && Math.random() < 0.04 + 0.04 * S.frostbite) freeze(e); // avant applySlow : il doit déjà être ralenti
     if (S.burn) applyBurn(e, amount);
     if (S.slow) applySlow(e);
   }
@@ -1505,6 +1532,32 @@ function applySlow(e) {
   e.slowF = Math.min(0.6, 0.2 + 0.08 * S.slow);
 }
 
+// Gel (Cryostase, Zéro absolu) : les boss y résistent, les autres aussi pendant ICE_RESIST s après avoir dégelé
+const ICE_TIME = 1, ICE_RESIST = 2;
+function freeze(e) {
+  if (e.type.boss || e.iceCd > 0) return;
+  e.iceT = ICE_TIME;
+  e.iceCd = ICE_TIME + ICE_RESIST;
+  burst(e.x, e.y, '#b3f0ff', 6, 140, 3, 0.35);
+}
+
+// Bloc de glace autour d'un ennemi gelé (il tremble juste avant de céder)
+function drawIce(e) {
+  const r = e.r * 1.35, x = e.x + (e.iceT < 0.25 ? Math.sin(ANIM_T * 70) * 1.5 : 0), y = e.y - e.r * 0.15;
+  ctx.beginPath();
+  for (let k = 0; k < 6; k++) {
+    const a = (k + 0.5) / 6 * TAU, R = r * (k % 2 ? 1.1 : 0.95);
+    ctx.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(127,220,255,0.45)'; ctx.fill();
+  ctx.strokeStyle = '#d8f7ff'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.beginPath(); // reflets
+  ctx.moveTo(x - r * 0.55, y - r * 0.05); ctx.lineTo(x - r * 0.1, y - r * 0.6);
+  ctx.moveTo(x - r * 0.4, y + r * 0.3); ctx.lineTo(x - r * 0.15, y);
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.stroke();
+}
+
 function chainLightning(src, dmg, jumps) {
   const hit = new Set([src]);
   let cx = src.x, cy = src.y;
@@ -1516,6 +1569,12 @@ function chainLightning(src, dmg, jumps) {
     cx = n.x; cy = n.y;
     dealDamage(n, dmg, { isChain: true, electric: true, proc: S.overload, color: '#b3e5fc' });
   }
+}
+
+// Explosion de la dernière balle : Coup de grâce (feu) et/ou Zéro absolu (glace)
+function lastBulletBoom(x, y, dmg) {
+  if (S.absoluteZero) explode(x, y, 140, dmg * 0.8, { slow: true, freeze: true, knock: 0, color: '#9be8ff' });
+  if (S.coupDeGrace) explode(x, y, 120, dmg * 1.2, { burn: true, knock: 350, color: '#ff6e40' });
 }
 
 function explode(x, y, r, dmg, o) {
@@ -1531,6 +1590,8 @@ function explode(x, y, r, dmg, o) {
     if (dist2(x, y, e.x, e.y) <= (r + e.r) * (r + e.r)) {
       dealDamage(e, dmg, { canCrit: false, knock: o.knock ?? 120, kx: e.x - x, ky: e.y - y, color: '#ffcc80' });
       if (o.burn && !e.dead) applyBurn(e, dmg);
+      if (o.slow && !e.dead) applySlow(e);
+      if (o.freeze && !e.dead) freeze(e);
     }
   }
 }
@@ -1542,6 +1603,7 @@ function killEnemy(e) {
   if (G.mode === 'survivor') survivorKill(e); // score (modes.js)
   const T = e.type;
   if (T.key) (G.typeKills ||= {})[T.key] = (G.typeKills[T.key] || 0) + 1; // succès : vaincus par type
+  if (T.boss && G.mode === 'story' && !G.testEnd) unlockBossGadgets(T.key); // gadgets.js
   dropXp(e.x, e.y, e.xp);
   if (G.kills % 150 === 0) catEvent('kills');
   burst(e.x, e.y, T.accent || T.color, T.boss ? 40 : 8, T.boss ? 400 : 170, 3, 0.5);
@@ -1555,6 +1617,7 @@ function killEnemy(e) {
   if (S.trophy && Math.random() < 0.08 * S.trophy) heal(3);
   if (S.gadgetRecharge) player.gadgetCd -= 0.15 * S.gadgetRecharge; // Batterie de combat
   if (S.combustion && e.burnT > 0) explode(e.x, e.y, 75, 8 + e.burnDps * 1.5, { burn: true, color: '#ff7043' });
+  if (S.avalanche && e.slowT > 0) explode(e.x, e.y, 75, (8 + 4 * S.slow) * S.dmg, { slow: true, color: '#9be8ff' });
   if (S.shards) {
     for (let k = 0; k < 3; k++) {
       spawnBullet({
@@ -1678,7 +1741,7 @@ function onBulletHit(b, e) {
   if (b.expl) explode(b.x, b.y, b.expl.r, b.dmg * b.expl.mult, { burn: S.combustion && S.burn > 0 });
   if (b.bigBoom) {
     b.bigBoom = false; // une seule grosse explosion par balle
-    explode(b.x, b.y, 120, b.dmg * 1.2, { burn: true, knock: 350, color: '#ff6e40' });
+    lastBulletBoom(b.x, b.y, b.dmg);
   }
   burst(b.x, b.y, b.color, 2, 120, 2, 0.2);
   if (b.slow && !e.dead) { // arme qui ralentit (propriété « slow »)
@@ -1775,6 +1838,54 @@ function drawDrone(d, i) {
  * ===================================================================== */
 const orbitRadius = () => 125 + 8 * S.orbit; // rayon du cercle des lames
 
+const ORBIT_R = 34; // taille d'une lame : ce qu'on voit est aussi ce qui touche
+
+// Lame en étoile à 4 crocs courbés (rayon 1), tracée une fois pour toutes
+const ORBIT_SHAPE = (() => {
+  const p = new Path2D(), pt = (a, d) => [Math.cos(a) * d, Math.sin(a) * d];
+  for (let k = 0; k < 4; k++) {
+    const a = k * TAU / 4;
+    if (!k) p.moveTo(...pt(a - 0.5, 0.42));
+    p.quadraticCurveTo(...pt(a - 0.1, 0.62), ...pt(a + 0.45, 1));     // dos du croc
+    p.quadraticCurveTo(...pt(a + 0.55, 0.62), ...pt(a + TAU / 4 - 0.5, 0.42)); // tranchant
+  }
+  p.closePath();
+  return p;
+})();
+
+function drawOrbitals() {
+  if (!S.orbit) return;
+  const R = orbitRadius(), col = S.chargedBlades ? '#5ad1ff' : '#b388ff';
+  for (let i = 0; i < S.orbit; i++) {
+    const a = G.orbitAng + (i * TAU) / S.orbit;
+    // Traînée : deux croissants effilés qui suivent le cercle derrière la lame
+    ctx.fillStyle = col;
+    for (const [len, w, al] of [[0.85, 0.8, 0.16], [0.6, 0.45, 0.3]]) {
+      const pt = (b, r) => [player.x + Math.cos(b) * r, player.y + Math.sin(b) * r], h = ORBIT_R * w;
+      ctx.globalAlpha = al;
+      ctx.beginPath();
+      ctx.moveTo(...pt(a, R + h));
+      ctx.quadraticCurveTo(...pt(a - len / 2, (R + h * 0.6) / Math.cos(len / 2)), ...pt(a - len, R));
+      ctx.quadraticCurveTo(...pt(a - len / 2, (R - h * 0.6) / Math.cos(len / 2)), ...pt(a, R - h));
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R);
+    ctx.rotate(a + G.time * 10);
+    ctx.scale(ORBIT_R, ORBIT_R);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#0a0c1c'; ctx.lineWidth = 0.24; ctx.stroke(ORBIT_SHAPE); // contour sombre
+    ctx.fillStyle = col; ctx.fill(ORBIT_SHAPE);                                // tranchant coloré
+    ctx.scale(0.74, 0.74);
+    ctx.fillStyle = '#eef3ff'; ctx.fill(ORBIT_SHAPE);                          // acier
+    ctx.lineWidth = 0.12;
+    ctx.fillStyle = '#1a1d3a'; circle(0, 0, 0.32); ctx.fill(); ctx.stroke();   // moyeu
+    ctx.fillStyle = S.chargedBlades ? '#ffee58' : col; circle(0, 0, 0.15); ctx.fill();
+    ctx.restore();
+  }
+}
+
 function updateOrbitals(dt) {
   if (!S.orbit) return;
   G.orbitAng += dt * (2.5 + 0.2 * S.orbit);
@@ -1782,15 +1893,59 @@ function updateOrbitals(dt) {
   for (let i = 0; i < S.orbit; i++) {
     const a = G.orbitAng + (i * TAU) / S.orbit;
     const ox = player.x + Math.cos(a) * R, oy = player.y + Math.sin(a) * R;
-    const near = grid.query(ox, oy, 14);
+    const near = grid.query(ox, oy, ORBIT_R);
     for (const e of near) {
       if (e.dead || e.orbCd > 0) continue;
-      if (dist2(ox, oy, e.x, e.y) < (14 + e.r) ** 2) {
+      if (dist2(ox, oy, e.x, e.y) < (ORBIT_R + e.r) ** 2) {
         e.orbCd = 0.35;
         const dmg = ORBIT_DAMAGE * S.dmg * S.auxDmg;
         dealDamage(e, dmg, { knock: 160, kx: e.x - player.x, ky: e.y - player.y });
         if (S.chargedBlades && Math.random() < 0.3) chainLightning(e, dmg, 3 + (S.overload ? 2 : 0));
       }
+    }
+  }
+}
+
+/* Traînée de feu : une flamme au sol tous les FLAME_STEP px parcourus ; un ennemi qui marche dedans prend feu
+ * (même sans Balles incendiaires ; la brûlure la plus forte est gardée). */
+const FLAME_STEP = 34, FLAME_R = 24;
+const fireTrailDps = () => (3 + 4 * S.fireTrail) * S.dmg;
+function updateFireTrail(dt) {
+  if (!S.fireTrail) return;
+  const last = G.flames[G.flames.length - 1];
+  if (player.moving && (!last || dist2(last.x, last.y, player.x, player.y) > FLAME_STEP ** 2)) {
+    const life = 1.5 + 0.5 * S.fireTrail;
+    G.flames.push({ x: player.x, y: player.y + player.r * 0.8, t: 0, life, dead: false });
+  }
+  for (const f of G.flames) {
+    f.t += dt;
+    if (f.t >= f.life) { f.dead = true; continue; }
+    for (const e of grid.query(f.x, f.y, FLAME_R)) {
+      if (e.dead || dist2(f.x, f.y, e.x, e.y) > (FLAME_R + e.r) ** 2) continue;
+      e.burnT = Math.max(e.burnT, 2);
+      e.burnDps = Math.max(e.burnDps, fireTrailDps());
+      if (e.burnTick <= 0) e.burnTick = 0.5;
+    }
+  }
+  compact(G.flames);
+}
+
+// Flamme de dessin animé en deux aplats, qui danse et rétrécit en s'éteignant
+function drawFlames() {
+  for (const f of G.flames) {
+    if (!onScreen(f.x, f.y, 50)) continue;
+    const k = Math.min(1, f.t / 0.12, (f.life - f.t) / 0.5);
+    const sway = Math.sin(G.time * 9 + f.x + f.y) * 5 * k;
+    ctx.fillStyle = 'rgba(255,90,31,0.22)';
+    ellipse(f.x, f.y, FLAME_R * k, FLAME_R * 0.5 * k); ctx.fill();
+    for (const [w, h, color] of [[13, 34, '#ff5a1f'], [7, 19, '#ffd166']]) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(f.x - w * k, f.y);
+      ctx.quadraticCurveTo(f.x - w * k, f.y - h * 0.45 * k, f.x + sway, f.y - h * k);
+      ctx.quadraticCurveTo(f.x + w * k, f.y - h * 0.45 * k, f.x + w * k, f.y);
+      ctx.quadraticCurveTo(f.x, f.y + w * 0.9 * k, f.x - w * k, f.y);
+      ctx.fill();
     }
   }
 }
@@ -2212,6 +2367,7 @@ function update(dt) {
   updateEnemyBullets(dt);
   updateOrbitals(dt);
   updateAura(dt);
+  updateFireTrail(dt);
   updateDrones(dt);
   updateTacDrones(dt);
   updatePulseStorm(dt);
@@ -2445,9 +2601,38 @@ function drawHand(x, y, r, color, flash, outline, lineW) {
   }
 }
 
+/* Ennemi sous un effet : tout le personnage prend la couleur de l'effet (glace : bleu clair, feu : rouge).
+ * Les têtes teintées sont fabriquées une seule fois, puis réutilisées (aucun calcul par image). */
+const TINT_ICE = '#8fe3ff', TINT_FIRE = '#ff3b30';
+function statusTint(e) {
+  if (e.iceT > 0) return TINT_ICE;
+  const ice = e.slowT > 0, fire = e.burnT > 0;
+  if (ice && fire) return ANIM_T % 0.8 < 0.4 ? TINT_ICE : TINT_FIRE; // les deux : en alternance
+  return ice ? TINT_ICE : fire ? TINT_FIRE : null;
+}
+
+const tintedHeads = new Map(); // image -> { couleur: canvas }
+function tintedHead(img, color) {
+  let set = tintedHeads.get(img);
+  if (!set) tintedHeads.set(img, set = {});
+  if (!set[color]) {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-atop';
+    g.globalAlpha = 0.65; // laisse deviner le visage
+    g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+    set[color] = c;
+  }
+  return set[color];
+}
+
 function drawCharacter(x, y, r, o) {
   const L = o.look;
   const white = o.flash ? '#ffffff' : null;
+  const solid = white || o.tint || null; // une seule couleur partout
+  const gearFlash = o.flash || o.tint;
   const bw = r * BODY_W;                       // demi-largeur du corps
   const bodyTop = y - r * 0.15, bodyBot = y + r * 0.72;
   const hr = r * 0.55, hy = y - r * 0.48;       // tête
@@ -2465,7 +2650,7 @@ function drawCharacter(x, y, r, o) {
 
   // Pieds ronds (alternent quand le personnage marche)
   // Avec un contour clair (Tatoune), les pieds sont cernés pour rester visibles sur le sol sombre
-  ctx.fillStyle = white || o.feet || '#263238';
+  ctx.fillStyle = solid || o.feet || '#263238';
   ctx.lineWidth = o.lineW || 2;
   ctx.strokeStyle = o.outline || 'rgba(0,0,0,0)';
   for (const [fx, fy] of [[x - bw * 0.64, bodyBot + step], [x + bw * 0.64, bodyBot - step]]) {
@@ -2477,12 +2662,12 @@ function drawCharacter(x, y, r, o) {
   ctx.lineWidth = o.lineW || 2;
   ctx.strokeStyle = o.outline || 'rgba(0,0,0,0.45)';
   roundRectPath(x - bw, bodyTop, bw * 2, bodyBot - bodyTop, r * 0.38);
-  if (o.outfit && !white) {
+  if (o.outfit && !solid) {
     // Tenue : fond + motifs découpés à la forme du corps, puis on retrace le contour
     paintOutfit(o.outfit, { x, t: bodyTop, b: bodyBot, h: bodyBot - bodyTop, w: bw, r });
     roundRectPath(x - bw, bodyTop, bw * 2, bodyBot - bodyTop, r * 0.38);
   } else {
-    ctx.fillStyle = white || o.body;
+    ctx.fillStyle = solid || o.body;
     ctx.fill();
   }
   // Ombre de la tête sur le corps (o.headShadow : Tatoune, ennemis et boss) : ovale sombre fixé au corps
@@ -2505,7 +2690,7 @@ function drawCharacter(x, y, r, o) {
   // Dessinées après la tête, qui descend assez bas pour les cacher.
   // o.gripSide (-1 / 1) : cette main tient l'arme et est dessinée par drawPlayer, on ne dessine que l'autre
   const drawHands = () => {
-    const handColor = L.hands || HAND_SKIN;
+    const handColor = o.tint || L.hands || HAND_SKIN;
     for (const side of [-1, 1]) {
       if (side === o.gripSide) continue;
       const swing = (side < 0 ? -step : step) * 0.6;
@@ -2524,10 +2709,11 @@ function drawCharacter(x, y, r, o) {
     if (tilt) ctx.rotate(tilt);
     // o.back : on voit le dos de la tête (le personnage regarde vers le haut)
     const useBack = o.back && L.backImg;
-    const himg = useBack ? (o.flash ? L.backFlash : L.backImg) : (o.flash ? L.headFlash : L.headImg);
+    const plain = useBack ? L.backImg : L.headImg;
+    const himg = o.flash ? (useBack ? L.backFlash : L.headFlash) : o.tint ? tintedHead(plain, o.tint) : plain;
     ctx.drawImage(himg, -iw / 2, -ih / 2, iw, ih);
-    if (o.glasses && !useBack) drawGlasses(o.glasses, ih / 2, o.flash); // lunettes : sur les yeux (pas vues de dos)
-    if (o.hat) drawHat(o.hat, ih / 2, o.flash); // chapeau : suit l'inclinaison de la tête
+    if (o.glasses && !useBack) drawGlasses(o.glasses, ih / 2, gearFlash); // lunettes : sur les yeux (pas vues de dos)
+    if (o.hat) drawHat(o.hat, ih / 2, gearFlash); // chapeau : suit l'inclinaison de la tête
     ctx.restore();
     drawHands();
     return { hy: iy, hr: ih / 2, bodyTop, bodyBot, bw };
@@ -2535,7 +2721,7 @@ function drawCharacter(x, y, r, o) {
 
   // Tête dessinée (secours si l'image n'est pas encore chargée)
   circle(x, hy, hr);
-  ctx.fillStyle = white || L.skin;
+  ctx.fillStyle = solid || L.skin;
   ctx.fill();
   ctx.stroke();
 
@@ -2543,7 +2729,7 @@ function drawCharacter(x, y, r, o) {
   ctx.beginPath();
   ctx.arc(x, hy, hr * 1.04, Math.PI * 0.97, Math.PI * 2.03);
   ctx.closePath();
-  ctx.fillStyle = white || L.hair;
+  ctx.fillStyle = solid || L.hair;
   ctx.fill();
 
   // Yeux qui regardent vers la cible
@@ -2554,7 +2740,7 @@ function drawCharacter(x, y, r, o) {
   circle(x - hr * 0.34 + ex, hy + hr * 0.25 + ey, er); ctx.fill();
   circle(x + hr * 0.34 + ex, hy + hr * 0.25 + ey, er); ctx.fill();
 
-  if (o.hat) { ctx.save(); ctx.translate(x, hy); drawHat(o.hat, hr * 1.1, o.flash); ctx.restore(); }
+  if (o.hat) { ctx.save(); ctx.translate(x, hy); drawHat(o.hat, hr * 1.1, gearFlash); ctx.restore(); }
   drawHands();
 
   return { hy, hr, bodyTop, bodyBot, bw };
@@ -2568,7 +2754,7 @@ function drawEnemy(e) {
   const dx = tgt.x - e.x, dy = tgt.y - e.y;
   const d = Math.hypot(dx, dy) || 1;
   const lx = dx / d, ly = dy / d;
-  const flash = e.flash > 0;
+  const flash = e.flash > 0, tint = statusTint(e);
   // Épaisseur du contour : fixe en jeu ; dans un aperçu agrandi/réduit, compensée pour rester la même à l'écran
   const lineW = e.previewScale ? ENEMY_LINE_PREVIEW / e.previewScale : ENEMY_LINE_W;
 
@@ -2591,7 +2777,7 @@ function drawEnemy(e) {
     ctx.lineWidth = e.r * 0.08;
     circle(e.x, e.y, e.r * (1.3 + 0.06 * pulse)); ctx.stroke();
     const wave = Math.sin(ANIM_T * 3) * e.r * 0.08;
-    ctx.fillStyle = flash ? '#fff' : '#12002b';
+    ctx.fillStyle = flash ? '#fff' : tint || '#12002b';
     ctx.beginPath();
     ctx.moveTo(e.x - e.r * 0.55, e.y - e.r * 0.2);
     ctx.lineTo(e.x + e.r * 0.55, e.y - e.r * 0.2);
@@ -2605,7 +2791,7 @@ function drawEnemy(e) {
   // Tous les ennemis : corps en aplat + contour noir net, de la même épaisseur (corps, pieds, mains, chapeau)
   hatLineOverride = lineW;
   drawCharacter(e.x, e.y, e.r, {
-    body: T.color, look: L, flash, outline: ENEMY_OUTLINE, headShadow: true,
+    body: T.color, look: L, flash, tint, outline: ENEMY_OUTLINE, headShadow: true,
     lookX: lx, lookY: ly, phase: e.id,
     moving: !(T.pattern === 'charge' && e.chargeState === 'wind'),
     eyes: (T.pattern === 'charge' && e.chargeState) || e.overload ? '#ff1744' : T.final ? '#22e4ff' : null,
@@ -2633,15 +2819,7 @@ function drawEnemy(e) {
     }
   }
 
-  // Statuts
-  if (e.burnT > 0) {
-    circle(e.x, e.y, e.r * 1.15 + 2);
-    ctx.strokeStyle = `rgba(255,120,0,${0.5 + 0.4 * Math.sin(ANIM_T * 20)})`; ctx.lineWidth = 2; ctx.stroke();
-  }
-  if (e.slowT > 0) {
-    circle(e.x, e.y, e.r * 1.15 + 5);
-    ctx.strokeStyle = 'rgba(128,216,255,0.8)'; ctx.lineWidth = 2; ctx.stroke();
-  }
+  if (e.iceT > 0) drawIce(e);
 
   // Barre de vie au-dessus de la tête (cachée tant que l'ennemi a tous ses PV)
   if (e.hp >= e.maxHp) return;
@@ -2925,6 +3103,8 @@ function render() {
     }
   }
 
+  drawFlames(); // Traînée de feu (au sol, sous les personnages)
+
   // Ennemis
   for (const e of G.enemies) if (!e.dead && onScreen(e.x, e.y, e.r * 1.8 + 20)) drawEnemy(e);
 
@@ -2971,7 +3151,7 @@ function render() {
   }
   ctx.globalAlpha = 1;
 
-  drawAllyClone(); // atout Clonage
+  drawAllyClones(); // atout Clonage
   drawAlly(!!G.sandbox); // salle d'entraînement : Loanne regarde, sans arme
   if (!G.death) drawPlayer();
   drawAllyOverlay(); // bulle de Loanne par-dessus les personnages
@@ -2992,21 +3172,7 @@ function render() {
     ctx.restore();
   }
 
-  // Lames orbitales
-  if (S.orbit) {
-    const R = orbitRadius();
-    for (let i = 0; i < S.orbit; i++) {
-      const a = G.orbitAng + (i * TAU) / S.orbit;
-      const ox = player.x + Math.cos(a) * R, oy = player.y + Math.sin(a) * R;
-      ctx.save();
-      ctx.translate(ox, oy);
-      ctx.rotate(a + G.time * 10);
-      ctx.fillStyle = S.chargedBlades ? '#b3e5fc' : '#e0f7fa';
-      ctx.fillRect(-12, -3, 24, 6);
-      ctx.fillRect(-3, -12, 6, 24);
-      ctx.restore();
-    }
-  }
+  drawOrbitals();
 
   // Drones
   G.drones.forEach((d, i) => drawDrone(d, i));
@@ -3192,6 +3358,18 @@ function drawAmmoRing(R, reloading) {
   }
 }
 
+// Derrière ces écrans, le terrain ne bouge pas : inutile de le redessiner 60 fois par seconde.
+// Menus : un seul dessin à l'ouverture. Partie figée : 4 par seconde suffisent.
+const MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'help', 'achievements', 'login', 'start']);
+const FROZEN_STATES = new Set(['paused', 'levelup', 'gameover']);
+const FROZEN_REDRAW_MS = 250;
+let drawnAt = 0;
+function needsDraw(now) {
+  if (state !== drawnState) return true;
+  if (MENU_STATES.has(state)) return false;
+  return !FROZEN_STATES.has(state) || now - drawnAt >= FROZEN_REDRAW_MS;
+}
+
 let last = performance.now();
 function frame(now) {
   let dt = (now - last) / 1000;
@@ -3199,8 +3377,11 @@ function frame(now) {
   if (dt > 0.05) dt = 0.05;
   if (state === 'playing') update(dt);
   else if (state === 'dying') updateDeath(dt); // death.js
-  if (G) updateHud();
-  render();
+  if (needsDraw(now)) {
+    if (G) updateHud();
+    render();
+    drawnState = state; drawnAt = now;
+  }
   requestAnimationFrame(frame);
 }
 

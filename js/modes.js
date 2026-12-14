@@ -139,9 +139,9 @@ function survivorGameOver(abandoned) {
   const r = survivorRewards(G);
   const bossChests = G.boxes;
   G.boxes += r.chests; // ajoutés aux coffres de boss ramassés, à ouvrir dans Personnages
-  recordRun(G, r.coins, r.gems, player.level, weapon.id);
   const st = SAVE.stats;
-  st.survivorRuns = (st.survivorRuns || 0) + 1;
+  st.survivorRuns = (st.survivorRuns || 0) + 1; // avant recordRun : il vérifie les succès (parties Histoire = total − Survivor)
+  recordRun(G, r.coins, r.gems, player.level, weapon.id);
   st.survivorBest = Math.max(st.survivorBest || 0, Math.floor(G.time));
   const entry = { score: Math.floor(G.surv.score), time: Math.floor(G.time), kills: G.kills, weapon: weapon.id, date: Date.now() };
   SAVE.survivorScores.push(entry);

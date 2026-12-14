@@ -12,10 +12,11 @@ const ach = {
   maxed: () => PASSIVES.filter(p => passiveLvl(p.id) >= p.max).length,
 };
 
-// Catégories (ordre d'affichage)
+// Catégories (ordre d'affichage) ; color : couleur de toutes les cartes de la catégorie
 const ACH_CATS = [
+  { id: 'start', icon: 'play', name: 'Premiers pas', color: '#22e4ff' },
   { id: 'family', icon: 'skull', name: 'Clones', color: '#ff2e88' },
-  { id: 'fortune', icon: 'coins', name: 'Fortune', color: '#ffe23f' },
+  { id: 'fortune', icon: 'coins', name: 'Fortune', color: '#ffc21f' },
   { id: 'power', icon: 'sparkles', name: 'Améliorations', color: '#7dff6a' },
   { id: 'arsenal', icon: 'swords', name: 'Arsenal et collection', color: '#9b5cff' },
   { id: 'exploits', icon: 'trophy', name: 'Exploits', color: '#3d8bff' },
@@ -29,9 +30,10 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
  * Équilibrage : tous les succès réunis donnent environ la moitié des points nécessaires
  * pour monter toutes les améliorations au maximum (coûts : PASSIVES, save.js). */
 function achSeries(base, tiers) {
+  const { color } = ACH_CATS.find(c => c.id === base.cat);
   tiers.forEach(([goal, coins, gems], i) => {
     ACHIEVEMENTS.push({
-      ...base,
+      ...base, color,
       id: `${base.id}-${i + 1}`,
       tier: tiers.length > 1 ? ROMAN[i] : '',
       goal,
@@ -41,30 +43,56 @@ function achSeries(base, tiers) {
   });
 }
 
+/* ---------- Premiers pas ---------- */
+achSeries({
+  id: 'tutorial', cat: 'start', icon: 'graduation-cap',
+  name: 'Bien préparé',
+  desc: () => 'Terminer le didacticiel',
+  value: () => SAVE.tutorialDone ? 1 : 0,
+}, [[1, 100, 2]]);
+achSeries({
+  id: 'play-story', cat: 'start', icon: 'book-open',
+  name: 'Il était une fois',
+  desc: () => 'Jouer une partie en mode Histoire',
+  value: () => (SAVE.stats.runs || 0) - (SAVE.stats.survivorRuns || 0), // runs compte les deux modes
+}, [[1, 100, 2]]);
+achSeries({
+  id: 'play-survivor', cat: 'start', icon: 'hourglass',
+  name: 'Contre la montre',
+  desc: () => 'Jouer une partie en mode Survivor',
+  value: () => SAVE.stats.survivorRuns || 0,
+}, [[1, 100, 2]]);
+achSeries({
+  id: 'sandbox', cat: 'start', icon: 'gamepad-2',
+  name: 'Salle de jeux',
+  desc: () => 'Débloquer le mode Bac à sable',
+  value: () => SAVE.sandboxUnlocked ? 1 : 0,
+}, [[1, 300, 5]]);
+
 /* ---------- La famille clonée ---------- */
 const famille = [
-  ['minival', 'Mini Valentin', '#ab47bc', [[50, 100, 5], [500, 300, 10]]],
-  ['runner', 'Cyber Capucine', '#f06292', [[50, 100, 5], [500, 300, 10]]],
-  ['shooter', 'Adélaïde Boostée', '#fb8c00', [[50, 120, 5], [500, 350, 10]]],
-  ['therese', 'Mecha Thérèse', '#bdbdbd', [[1, 150, 5], [10, 400, 10]]],
-  ['jeje', 'Jéjé Blindé', '#78909c', [[1, 150, 5], [10, 400, 10]]],
+  ['minival', 'Mini Valentin', [[50, 100, 5], [500, 300, 10]]],
+  ['runner', 'Cyber Capucine', [[50, 100, 5], [500, 300, 10]]],
+  ['shooter', 'Adélaïde Boostée', [[50, 120, 5], [500, 350, 10]]],
+  ['therese', 'Mecha Thérèse', [[1, 150, 5], [10, 400, 10]]],
+  ['jeje', 'Jéjé Blindé', [[1, 150, 5], [10, 400, 10]]],
 ];
-for (const [key, name, color, tiers] of famille) {
+for (const [key, name, tiers] of famille) {
   achSeries({
-    id: `kill-${key}`, cat: 'family', portrait: key, color,
+    id: `kill-${key}`, cat: 'family', portrait: key,
     name: `Chasseur de ${name}`,
     desc: g => `Vaincre ${g.toLocaleString('fr-FR')} ${name}`,
     value: () => ach.kills(key),
   }, tiers);
 }
 achSeries({
-  id: 'win', cat: 'family', portrait: 'valentin', color: '#b388ff',
+  id: 'win', cat: 'family', portrait: 'valentin',
   name: 'Fin du Techno-Sorcier',
   desc: g => g === 1 ? 'Vaincre Valentin le Techno-Sorcier' : `Vaincre ${g} fois Valentin le Techno-Sorcier`,
   value: () => SAVE.stats.wins || 0,
 }, [[1, 500, 10], [5, 1200, 20]]);
 achSeries({
-  id: 'kills', cat: 'family', icon: 'skull', color: '#ff2e88',
+  id: 'kills', cat: 'family', icon: 'skull',
   name: 'Faucheuse de clones',
   desc: g => `Vaincre ${g.toLocaleString('fr-FR')} ennemis au total`,
   value: () => SAVE.stats.totalKills || 0,
@@ -72,14 +100,14 @@ achSeries({
 
 /* ---------- Fortune ---------- */
 achSeries({
-  id: 'coins', cat: 'fortune', icon: 'coins', color: '#ffe23f',
+  id: 'coins', cat: 'fortune', icon: 'coins',
   name: 'Tirelire',
   desc: g => `Obtenir ${g.toLocaleString('fr-FR')} pièces au total`,
   value: () => SAVE.stats.totalCoins || 0,
 }, [[1000, 0, 4], [10000, 0, 12]]);
 
 achSeries({
-  id: 'boxes', cat: 'fortune', icon: 'gift', color: '#22e4ff',
+  id: 'boxes', cat: 'fortune', icon: 'gift',
   name: 'Chasseur de coffres',
   desc: g => g === 1 ? 'Ouvrir un coffre' : `Ouvrir ${g} coffres`,
   value: () => SAVE.stats.boxesOpened || 0,
@@ -87,25 +115,25 @@ achSeries({
 
 /* ---------- Améliorations ---------- */
 achSeries({
-  id: 'lvl3-one', cat: 'power', icon: 'trending-up', color: '#7dff6a',
+  id: 'lvl3-one', cat: 'power', icon: 'trending-up',
   name: 'Ça monte !',
   desc: () => 'Obtenir une amélioration de niveau 3',
   value: ach.lvl3,
 }, [[1, 200, 4]]);
 achSeries({
-  id: 'lvl3-three', cat: 'power', icon: 'biceps-flexed', color: '#7dff6a',
+  id: 'lvl3-three', cat: 'power', icon: 'biceps-flexed',
   name: 'Triple dose',
   desc: () => 'Obtenir 3 améliorations de niveau 3',
   value: ach.lvl3,
 }, [[3, 400, 8]]);
 achSeries({
-  id: 'lvl3-all', cat: 'power', icon: 'sparkles', color: '#7dff6a',
+  id: 'lvl3-all', cat: 'power', icon: 'sparkles',
   name: 'Tout en 3',
   desc: () => `Obtenir toutes les améliorations au niveau 3`,
   value: ach.lvl3,
 }, [[PASSIVES.length, 1000, 20]]);
 achSeries({
-  id: 'maxed', cat: 'power', icon: 'crown', color: '#7dff6a',
+  id: 'maxed', cat: 'power', icon: 'crown',
   name: 'Au maximum',
   desc: g => g === 1 ? 'Monter une amélioration au niveau maximum' : `Monter ${g} améliorations au niveau maximum`,
   value: ach.maxed,
@@ -113,25 +141,25 @@ achSeries({
 
 /* ---------- Arsenal et collection ---------- */
 achSeries({
-  id: 'weapons', cat: 'arsenal', icon: 'swords', color: '#9b5cff',
+  id: 'weapons', cat: 'arsenal', icon: 'swords',
   name: 'Arsenal complet',
   desc: () => 'Obtenir toutes les armes',
   value: () => WEAPONS.filter(isWeaponUnlocked).length,
 }, [[WEAPONS.length, 1000, 20]]);
 achSeries({
-  id: 'hats', cat: 'arsenal', icon: 'top-hat', color: '#ff5fd2',
+  id: 'hats', cat: 'arsenal', icon: 'top-hat',
   name: 'Chapelier',
   desc: g => g >= HATS.length ? 'Obtenir tous les chapeaux' : `Obtenir ${g} chapeaux`,
   value: () => HATS.filter(isHatOwned).length,
 }, [[5, 200, 4]]);
 achSeries({
-  id: 'outfits', cat: 'arsenal', icon: 'shirt', color: '#3d8bff',
+  id: 'outfits', cat: 'arsenal', icon: 'shirt',
   name: 'Garde-robe',
   desc: g => g >= OUTFITS.length ? 'Obtenir toutes les tenues' : `Obtenir ${g} tenues`,
   value: () => OUTFITS.filter(isOutfitOwned).length,
 }, [[5, 200, 4]]);
 achSeries({
-  id: 'glasses', cat: 'arsenal', icon: 'glasses', color: '#9b5cff',
+  id: 'glasses', cat: 'arsenal', icon: 'glasses',
   name: 'Bigleux',
   desc: g => g >= GLASSES.length ? 'Obtenir toutes les lunettes' : `Obtenir ${g} paires de lunettes`,
   value: () => GLASSES.filter(isGlassesOwned).length,
@@ -139,25 +167,25 @@ achSeries({
 
 /* ---------- Exploits ---------- */
 achSeries({
-  id: 'wave', cat: 'exploits', icon: 'waves', color: '#3d8bff',
+  id: 'wave', cat: 'exploits', icon: 'waves',
   name: 'Vague après vague',
   desc: g => `Atteindre la vague ${g}`,
   value: () => SAVE.stats.bestWave || 0,
 }, [[10, 200, 5], [20, 500, 10], [30, 1000, 15]]);
 achSeries({
-  id: 'survive', cat: 'exploits', icon: 'timer', color: '#22e4ff',
+  id: 'survive', cat: 'exploits', icon: 'timer',
   name: 'Survivante',
   desc: g => `Survivre ${g} minutes dans une partie`,
   value: () => Math.floor((SAVE.stats.bestTime || 0) / 60),
 }, [[10, 250, 5]]);
 achSeries({
-  id: 'level', cat: 'exploits', icon: 'graduation-cap', color: '#ff5fd2',
+  id: 'level', cat: 'exploits', icon: 'graduation-cap',
   name: 'Tête bien pleine',
   desc: g => `Atteindre le niveau ${g} dans une partie`,
   value: () => SAVE.stats.bestLevel || 0,
 }, [[20, 250, 5]]);
 achSeries({
-  id: 'runs', cat: 'exploits', icon: 'repeat', color: '#3d8bff',
+  id: 'runs', cat: 'exploits', icon: 'repeat',
   name: 'Infatigable',
   desc: g => `Jouer ${g} parties`,
   value: () => SAVE.stats.runs || 0,
@@ -230,7 +258,7 @@ function achVisual(a) {
   return ico(a.icon || 'trophy');
 }
 
-function achCardHtml(a, i) {
+function achCardHtml(a) {
   const done = achDone(a), claimed = achClaimed(a);
   const v = Math.min(achValue(a), a.goal);
   const pct = Math.round((v / a.goal) * 100);
@@ -241,7 +269,7 @@ function achCardHtml(a, i) {
     : done
       ? `<button class="ach-claim" data-id="${a.id}">${ico('gift')} Récupérer</button>`
       : `<span class="ach-prog-txt">${v.toLocaleString('fr-FR')} / ${a.goal.toLocaleString('fr-FR')}</span>`;
-  return `<div class="ach-card ${state}" style="--ac:${a.color}; --i:${i}">
+  return `<div class="ach-card ${state}" style="--ac:${a.color}">
     <span class="ach-gem${a.portrait ? ' portrait' : ''}">${achVisual(a)}</span>
     <div class="ach-info">
       <div class="ach-cat-tag">${ACH_CATS.find(c => c.id === a.cat)?.name || ''}</div>
@@ -262,7 +290,6 @@ function renderAchievements(animate = false) {
   const total = ACHIEVEMENTS.length, done = ACHIEVEMENTS.filter(achDone).length;
   $('ach-count').textContent = `${done} / ${total}`;
   $('ach-bar').style.width = `${Math.round((done / total) * 100)}%`;
-  let i = 0;
   // Une section par catégorie, chacune en grille.
   // Dans une catégorie : prêts à récupérer d'abord, puis en cours, puis obtenus.
   const rank = a => (achDone(a) && !achClaimed(a) ? 0 : achClaimed(a) ? 2 : 1);
@@ -272,10 +299,9 @@ function renderAchievements(animate = false) {
     const n = list.filter(achDone).length;
     return `<section class="ach-cat" style="--cc:${c.color}">
       <h3>${ico(c.icon)} ${c.name} <small>${n} / ${list.length}</small></h3>
-      <div class="ach-grid">${list.map(a => achCardHtml(a, i++)).join('')}</div>
+      <div class="ach-grid">${list.map(a => achCardHtml(a)).join('')}</div>
     </section>`;
   }).join('');
-  $('ach-list').classList.toggle('anim', animate);
   for (const b of $('ach-list').querySelectorAll('.ach-claim')) {
     b.onclick = () => {
       const a = ACHIEVEMENTS.find(x => x.id === b.dataset.id);

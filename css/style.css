@@ -178,15 +178,13 @@ body :is(
 ) {
   border: 1px solid rgba(255, 255, 255, .14);
   border-radius: var(--s-radius);
-  background: var(--s-glass);
-  backdrop-filter: blur(14px);
+  background: var(--s-glass); /* sans flou d'arrière-plan : coûteux, et le fond est déjà un dégradé doux */
   box-shadow: 0 14px 36px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .16);
 }
 /* Fenêtres et consignes posées sur un autre écran ou sur le jeu : verre presque opaque.
- * Pas de flou ici : le jeu bouge derrière, il faudrait le recalculer à chaque image. */
+ * Règle du projet : aucun flou (blur, backdrop-filter) dans l'interface, trop coûteux sur un petit PC. */
 body :is(.modal-box, .clue-box, .ti-card, .tuto-panel, .dlg-box, .toast) {
   --s-glass: linear-gradient(160deg, rgba(38, 48, 98, .95), rgba(20, 25, 58, .95));
-  backdrop-filter: none;
 }
 .tuto-panel { --s-radius: 14px; }
 .toast { --s-radius: 12px; }
@@ -237,12 +235,9 @@ body :is(
 .card { overflow: hidden; } /* le reflet qui passe au survol reste dans la carte */
 /* Cadres et bandes à l'intérieur des cartes : arrondis assortis */
 .si-icon, .ht-icon, .cx-visual, .sd-box { border-radius: 8px; }
-.shop-item .si-price.done { border-radius: 0 0 11px 11px; }
 .upg-card:hover { --s-color: var(--pc, var(--accent)); }
 .upg-card.maxed, .ach-card.ready { --s-line: 100%; --s-tint: 12%; }
-.ach-card.claimed { --s-color: var(--lime); }
 .clue-row.locked, .cx-item.locked, .cx-item.secret { --s-color: rgba(154, 163, 199, .45); --s-tint: 0%; --s-glow: 0%; }
-.cx-item.locked:is([data-nk="hats"], [data-nk="outfits"], [data-nk="weapons"]) { --s-color: color-mix(in srgb, var(--rc) 55%, transparent); }
 
 /* =====================================================================
  *  HUD
@@ -420,14 +415,14 @@ body :is(
     rgba(7, 9, 22, .94);
   animation: wipeIn .42s var(--snap);
 }
-/* Trame de points qui dérive */
+/* Trame de points */
 .overlay::before {
   content: ''; position: fixed; inset: -40px; z-index: -1; pointer-events: none;
   background-image: radial-gradient(rgba(255,255,255,.07) 1.6px, transparent 1.8px);
   background-size: 22px 22px;
   -webkit-mask-image: linear-gradient(115deg, #000 0%, transparent 55%, #000 100%);
   mask-image: linear-gradient(115deg, #000 0%, transparent 55%, #000 100%);
-  animation: drift 18s linear infinite;
+  /* Trame immobile : l'animer obligeait à redessiner tout l'écran à chaque image (menu très lent sur petit PC) */
 }
 /* Grandes bandes diagonales */
 .overlay::after {
@@ -569,7 +564,7 @@ body :is(
   --t: 0; --b: 0; --w: 100; --dx: 0px;
   --edge: var(--accent); --fill: var(--panel2);
   --W: calc(var(--w) * 1cqw);
-  width: var(--W); text-align: left; font-size: 19px; padding: clamp(14px, 2.5vh, 30px) 24px;
+  width: var(--W); text-align: left; font-size: 19px; padding: 16px 24px; /* taille fixe, quelle que soit la fenêtre */
   background: transparent; border: none; box-shadow: none; isolation: isolate;
   transform: translateX(var(--dx)) skewX(-10deg);
   filter: drop-shadow(5px 5px 0 var(--black));
@@ -614,10 +609,12 @@ body :is(
 .mainmenu button:nth-child(5) { --t: -0.025; --b: 0.02;   --w: 90;  --dx: 12px; animation-delay: .58s; }
 .mainmenu button.big {
   --edge: var(--black); --fill: var(--accent);
-  font-size: 26px; padding: clamp(17px, 3.1vh, 34px) 24px;
+  font-size: 26px; padding: 20px 24px;
   animation: slideInLeft .45s var(--pop) .25s backwards, mmGlow 1.6s ease-in-out 1s infinite;
 }
 .mainmenu button.big:hover { --fill: #fff; color: var(--black); }
+@media (max-width: 480px) { .mainmenu button.big { font-size: 21px; } } /* téléphone : le texte tient sur une ligne */
+@media (max-height: 700px) and (min-width: 861px) { .overlay.menu-main { padding-block: 16px; } } /* fenêtre basse : on réduit les marges, pas les boutons */
 @keyframes mmGlow {
   0%, 100% { filter: drop-shadow(6px 7px 0 var(--pink)); }
   50% { filter: drop-shadow(6px 7px 0 var(--pink)) drop-shadow(0 0 14px rgba(31, 107, 255, .55)); }
@@ -722,7 +719,7 @@ body :is(
 .tab.active { background: var(--accent); color: var(--on-accent); box-shadow: 5px 5px 0 var(--pink); }
 
 /* Encyclopédie */
-#codexbody { width: min(1100px, 94vw); display: flex; flex-direction: column; gap: 20px; animation: fadeUp .35s ease-out; }
+#codexbody { width: min(1100px, 94vw); display: flex; flex-direction: column; gap: 20px; }
 .cx-section h3 {
   display: inline-block; padding: 3px 16px; margin-bottom: 10px;
   font: 20px var(--title); letter-spacing: 1.5px; text-transform: uppercase;
@@ -744,10 +741,7 @@ body :is(
 .cx-item {
   display: flex; gap: 14px; align-items: flex-start;
   padding: 12px 14px;
-  transition: transform .15s var(--pop), filter .15s;
-  animation: fadeUp .4s ease-out backwards;
 }
-.cx-item.locked { opacity: .55; }
 .cx-item.locked .cx-visual { filter: grayscale(1); }
 .cx-visual {
   flex: 0 0 64px; height: 64px; display: flex; align-items: center; justify-content: center; font-size: 34px;
@@ -771,6 +765,7 @@ body :is(
   background: var(--lime); color: var(--black); transform: skewX(-12deg); /* même couleur pour tous les badges */
 }
 .cx-tag .ico { width: 11px; height: 11px; }
+.cx-tag.off { background: rgba(154, 163, 199, .3); color: #fff; } /* arme verrouillée */
 .cx-desc { font-size: 13px; color: var(--ink-soft); margin: 4px 0 8px; line-height: 1.45; }
 .cx-stats { display: flex; flex-wrap: wrap; gap: 5px; }
 .cx-stats span { font: italic 600 11px var(--font); background: var(--black); padding: 2px 8px; transform: skewX(-10deg); }
@@ -858,7 +853,7 @@ kbd {
 @keyframes badgePulse { 0%, 100% { scale: 1; } 50% { scale: 1.15; } }
 
 #btn-openbox { font-size: 14px; padding: 8px 18px; }
-#btn-openbox:not(:disabled) { animation: glow 1.6s ease-in-out infinite; }
+#btn-openbox:not(:disabled) { animation: glow 1.6s steps(8) infinite; }
 #btn-openbox:disabled { opacity: .45; cursor: var(--cur-no); animation: none; }
 .box-result {
   display: flex; align-items: center; gap: 10px; max-width: 230px;
@@ -969,14 +964,10 @@ kbd {
   transition: transform .15s var(--pop), background .15s, box-shadow .15s;
 }
 .shop-item > div:nth-child(2) { flex: 1; display: flex; flex-direction: column; align-items: center; }
-/* Animation d'entrée seulement à l'ouverture de la boutique ou au changement d'onglet */
-/* Les cards apparaissent une à une : --i = rang de la card (donné par renderShop) */
-.shop-list.anim .shop-item { animation: cardIn .4s var(--pop) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
-/* Survol : la card grossit un peu · Sélection : elle grossit davantage (sans se soulever), avec un rebond */
+/* Survol : la card grossit un peu · Sélection : elle reste un peu plus grande */
 .shop-item { transition: scale .2s var(--pop), background .15s, box-shadow .15s; }
 .shop-item:hover { scale: 1.03; }
-.shop-item.sel { scale: 1.08; z-index: 1; animation: shopSel .4s var(--pop); }
-@keyframes shopSel { 0% { scale: 1; } 45% { scale: 1.14; } 100% { scale: 1.08; } }
+.shop-item.sel { scale: 1.04; z-index: 1; }
 .si-icon {
   width: 76px; height: 76px; display: flex; align-items: center; justify-content: center; font-size: 38px;
   background: var(--black); /* cadre carré, droit */
@@ -1022,7 +1013,7 @@ kbd {
 .sd-row b { color: var(--accent-text); font-style: italic; text-align: right; }
 .sd-row.next b { color: var(--lime); }
 .sd-buy { width: 100%; font-size: 20px; padding: 13px; margin-top: 6px; }
-.sd-buy:not(:disabled) { animation: glow 1.6s ease-in-out infinite; }
+.sd-buy:not(:disabled) { animation: glow 1.6s steps(8) infinite; }
 .sd-buy:hover, .sd-buy.secondary { animation: none; }
 .sd-buy.done:disabled { background: rgba(125, 255, 106, .1); color: var(--lime); border-color: var(--lime); opacity: 1; }
 .sd-missing { font: italic 700 12px var(--font); color: var(--red-soft); }
@@ -1055,9 +1046,6 @@ kbd {
   .overlay h2 { font-size: clamp(26px, 3.6vw, 38px); padding: 4px 26px 2px; }
 
   .menu-left { gap: 12px; }
-  .mainmenu { gap: 8px; }
-  .mainmenu button { font-size: 16px; padding: clamp(13px, 2.2vh, 20px) 20px; }
-  .mainmenu button.big { font-size: 21px; padding: clamp(16px, 2.6vh, 24px) 20px; }
 
   .cards { gap: 16px; }
   .card { width: 206px; padding: 16px 12px 14px; }
@@ -1090,8 +1078,6 @@ kbd {
 @media (max-height: 700px) {
   .overlay h1 { font-size: 44px; }
   .tagline, .records { display: none; }
-  .mainmenu button { font-size: 15px; padding: 11px 18px; }
-  .mainmenu button.big { font-size: 18px; padding: 13px 18px; }
   .sb-list { max-height: 48vh; }
   .card { width: 190px; }
   .card .icon { font-size: 28px; }
@@ -1133,7 +1119,6 @@ kbd {
 @keyframes bossPulse { 0%, 100% { box-shadow: 4px 4px 0 var(--black); } 50% { box-shadow: 4px 4px 0 var(--black), 0 0 22px var(--red); } }
 @keyframes shine { from { left: -60%; } to { left: 130%; } }
 @keyframes growX { from { transform: scaleX(0); } }
-@keyframes drift { from { background-position: 0 0; } to { background-position: 220px 110px; } }
 @keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
 @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 @keyframes blinkSoft { 0%, 100% { opacity: .35; } 50% { opacity: .9; } }
@@ -1179,13 +1164,12 @@ button:hover .ico, button:not(.secondary):not(.tab):not(.cat):not(.hat-tile) .ic
   width: calc(100% + 56px); margin: 0 -28px 10px; padding: 18px 28px 22px;
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
   /* En haut de page : aucun fond (le fond de la page reste continu derrière le titre).
-     Dès qu'on fait défiler (classe .scrolled posée par menu.js) : barre nette, floutée, liseré cyan. */
+     Dès qu'on fait défiler (classe .scrolled posée par menu.js) : barre nette, presque opaque, liseré cyan. */
   background: transparent;
-  transition: background .2s, box-shadow .2s, backdrop-filter .2s;
+  transition: background .2s, box-shadow .2s;
 }
 .page.scrolled .page-head {
-  background: rgba(7, 9, 22, .9);
-  backdrop-filter: blur(8px);
+  background: rgba(7, 9, 22, .97);
   box-shadow: 0 2px 0 rgba(31, 107, 255, .3), 0 12px 24px rgba(0, 0, 0, .35);
 }
 .page-head .back { justify-self: start; font-size: 14px; padding: 14px 22px; animation: slideInLeft .4s var(--pop) .1s backwards; }
@@ -1221,35 +1205,55 @@ button:hover .ico, button:not(.secondary):not(.tab):not(.cat):not(.hat-tile) .ic
 
 .gadget-icon { font-size: 28px; }
 /* Cartes de gadgets (fenêtre de choix, page Personnage) : --gc = couleur du gadget */
-#hat-modal.gadgets .modal-box { width: min(920px, 100%); }
-.hat-grid.gadgets { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; padding: 14px 14px 16px 8px; }
-.gadget-card {
-  position: relative; isolation: isolate;
-  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 14px 16px;
+#hat-modal.gadgets .modal-box { width: min(1080px, 100%); max-height: min(94vh, 800px); }
+.hat-grid.gadgets { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); grid-auto-rows: max-content; gap: 16px; padding: 14px 14px 14px 8px; } /* max-content : les cartes ne sont jamais écrasées, la liste défile */
+/* Même habillage que les cartes d'arme et de mode : rayures, halo derrière l'emblème, liseré en bas */
+#hat-grid .gadget-card {
+  --rc: var(--gc); --s-line: 85%;
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; padding: 18px 14px 16px;
   text-transform: none; font-style: normal; text-align: center; color: var(--ink);
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--gc) 8%, transparent) 16px 30px) bottom / 100% 60% no-repeat,
+    radial-gradient(circle at 50% 58px, color-mix(in srgb, var(--gc) 42%, transparent), transparent 180px),
+    linear-gradient(180deg, color-mix(in srgb, var(--gc) 20%, #0a0e22), #0a0e22 75%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--gc) 28%, transparent), inset 0 -4px 0 var(--gc);
   transform: none;
-  transition: transform .2s var(--pop), border-color .2s, background .2s;
+  transition: transform .2s var(--pop), border-color .2s, box-shadow .2s;
   animation: cardIn .4s var(--pop) backwards;
 }
+#hat-grid .gadget-card:is(:hover, :focus-visible, .pad-focus) { transform: translateY(-6px); box-shadow: 0 0 30px color-mix(in srgb, var(--gc) 55%, transparent), inset 0 -4px 0 var(--gc); }
+#hat-grid .gadget-card.on { --s-border: color-mix(in srgb, var(--gc) 45%, #fff); box-shadow: 0 0 0 1px var(--s-border), 0 0 26px color-mix(in srgb, var(--gc) 60%, transparent), inset 0 -4px 0 var(--gc); }
+#hat-grid .gadget-card:active { transform: translateY(1px); }
 .gadget-card:nth-child(2) { animation-delay: .04s; } .gadget-card:nth-child(3) { animation-delay: .08s; }
 .gadget-card:nth-child(4) { animation-delay: .12s; } .gadget-card:nth-child(5) { animation-delay: .16s; }
 .gadget-card:nth-child(6) { animation-delay: .2s; }  .gadget-card:nth-child(n+7) { animation-delay: .24s; }
-/* Lignes de balayage façon écran holographique */
-.gadget-card:hover {
-  transform: translateY(-6px);
-}
-.gadget-card:active { transform: translateY(1px); }
- /* Emblème : losange lumineux avec le picto */
+/* Emblème : losange lumineux avec le picto et une onde ; demi-tour au survol (comme les modes de jeu) */
 .gc-emblem {
-  width: 64px; height: 64px; margin: 4px 0 6px; display: grid; place-items: center;
-  background: radial-gradient(circle, color-mix(in srgb, var(--gc) 40%, var(--panel)), var(--panel) 75%);
+  position: relative; flex: none; width: 60px; height: 60px; margin: 6px 0 18px; display: grid; place-items: center;
+  background: radial-gradient(circle, color-mix(in srgb, var(--gc) 30%, var(--panel)), var(--panel) 75%);
   border: 3px solid var(--gc); transform: rotate(45deg);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--gc) 60%, transparent), inset 0 0 12px color-mix(in srgb, var(--gc) 45%, transparent);
-  transition: transform .3s var(--pop), box-shadow .2s;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--gc) 55%, transparent), inset 0 0 12px color-mix(in srgb, var(--gc) 40%, transparent);
 }
-.gc-emblem .ico { width: 32px; height: 32px; transform: rotate(-45deg); color: var(--gc) !important; filter: drop-shadow(0 0 6px var(--gc)); }
-.gadget-card:hover .gc-emblem { transform: rotate(45deg) scale(1.12); box-shadow: 0 0 30px var(--gc), inset 0 0 16px color-mix(in srgb, var(--gc) 60%, transparent); }
-.gc-name { font: 19px var(--title); letter-spacing: 1px; text-transform: uppercase; color: var(--gc); text-shadow: 0 0 10px color-mix(in srgb, var(--gc) 50%, transparent); }
+.gc-emblem::after {
+  content: ''; position: absolute; inset: 0; border: 2px solid var(--gc); border-radius: 12px; pointer-events: none;
+  animation: gadgetWave 2.4s ease-out infinite;
+}
+.gc-emblem .ico { width: 30px; height: 30px; margin: 0; transform: rotate(-45deg); color: var(--gc) !important; filter: drop-shadow(0 0 6px var(--gc)); }
+.gc-emblem, .gc-emblem .ico { transition: transform .55s var(--snap), box-shadow .2s; }
+.gadget-card:is(:hover, :focus-visible, .pad-focus) .gc-emblem { transform: rotate(225deg) scale(1.1); box-shadow: 0 0 30px var(--gc); }
+.gadget-card:is(:hover, :focus-visible, .pad-focus) .gc-emblem .ico { transform: rotate(-225deg); }
+.gc-name { font: 22px/1.15 var(--title); letter-spacing: 1px; text-transform: uppercase; color: #fff; text-shadow: 0 0 14px color-mix(in srgb, var(--gc) 80%, transparent); }
+.gc-special {
+  display: flex; justify-content: center; gap: 16px; width: 100%; margin-top: auto; padding: 5px 8px;
+  font: italic 700 12px var(--font); color: #fff; background: rgba(5, 7, 20, .6); border-radius: 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gc) 55%, transparent);
+}
+.gc-special > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.gc-special .ico { width: 13px; height: 13px; margin: 0; color: var(--gc) !important; }
+.gadget-card .mode-go { margin-top: 10px; font-size: 16px; }
+.gadget-card .mode-go .ico { color: inherit !important; }
+.gadget-card:not(.on):is(:hover, .pad-focus) .mode-go .ico { translate: 6px 0; }
 .gc-meta { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .gc-chip {
   display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
@@ -1258,7 +1262,7 @@ button:hover .ico, button:not(.secondary):not(.tab):not(.cat):not(.hat-tile) .ic
   transform: skewX(-12deg);
 }
 .gc-chip .ico { width: 12px; height: 12px; color: var(--gc) !important; }
-.gc-desc { font: 600 12px var(--font); color: var(--ink-soft); line-height: 1.4; }
+.gc-desc { margin: 6px 0 12px; font: 600 12.5px/1.4 var(--font); color: var(--ink-soft); }
 .gc-badge {
   position: absolute; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px;
   font: italic 900 10px var(--font); letter-spacing: 1.2px; text-transform: uppercase;
@@ -1270,7 +1274,7 @@ button:hover .ico, button:not(.secondary):not(.tab):not(.cat):not(.hat-tile) .ic
  * ===================================================================== */
 .modal {
   position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px;
-  background: rgba(5, 6, 13, .74); backdrop-filter: blur(4px);
+  background: rgba(5, 6, 13, .84);
   animation: fadeIn .2s ease-out;
 }
 .modal-box {
@@ -1347,7 +1351,7 @@ button:hover .ico, button:not(.secondary):not(.tab):not(.cat):not(.hat-tile) .ic
 .si-icon .wpn-ico { width: 1.75em; height: 1.4em; }
 .sd-icon .wpn-ico { width: 2.6em; height: 1.6em; }
 .cx-visual .wpn-ico { width: 1.75em; height: 1.4em; }
-.cx-item.locked .cx-visual .wpn-ico, .shop-item:not(.owned) .si-icon .wpn-ico { filter: grayscale(.6) brightness(.8); }
+.shop-item:not(.owned) .si-icon .wpn-ico { filter: grayscale(.6) brightness(.8); }
 
 /* =====================================================================
  *  Écran de démarrage
@@ -1378,8 +1382,7 @@ button:hover .ico, button:not(.secondary):not(.tab):not(.cat):not(.hat-tile) .ic
   transition: background .2s, box-shadow .2s;
 }
 .page.scrolled .page-body > .tabs::before {
-  background: rgba(7, 9, 22, .9);
-  backdrop-filter: blur(8px);
+  background: rgba(7, 9, 22, .97);
   box-shadow: 0 2px 0 rgba(31, 107, 255, .3), 0 12px 24px rgba(0, 0, 0, .35);
 }
 /* Quand les onglets prennent le relais, le liseré passe sous les onglets (pas entre l'en-tête et les onglets) */
@@ -1590,24 +1593,12 @@ body.fs-open #mutebtn { right: 178px; }
 
 /* Chapeaux et tenues : badge « Possédé » bleu (comme le contour) */
 .cx-item[data-nk="hats"] .cx-tag, .cx-item[data-nk="outfits"] .cx-tag { background: var(--blue); color: #fff; }
-/* Cadre derrière l'objet : bleuté pour tous, possédés ou non (pâle si pas possédé) */
-.cx-item[data-nk="hats"].locked .cx-visual, .cx-item[data-nk="outfits"].locked .cx-visual {
-  background: radial-gradient(circle at 50% 55%, rgba(61, 139, 255, .14), rgba(0, 0, 0, .35) 72%);
-  box-shadow: inset 0 0 0 2px rgba(61, 139, 255, .35);
-}
-/* Chapeaux et tenues pas possédés : contour bleu pâle (au lieu du pointillé gris) */
-.cx-item[data-nk="hats"].locked, .cx-item[data-nk="outfits"].locked { outline: none; }
-.cx-item.locked {
-  opacity: .5;
-  outline: 2px dashed rgba(154, 163, 199, .3); outline-offset: -6px;
-}
+/* « locked » : seulement les objets secrets. Un objet connu garde ses couleurs, même s'il n'est pas possédé */
+.cx-item.locked { opacity: .5; }
 .cx-item.locked:hover { opacity: .75; }
 .cx-item.locked .cx-visual { filter: grayscale(1) brightness(.45) contrast(.9); box-shadow: inset 0 0 0 2px rgba(154, 163, 199, .25); background: rgba(0, 0, 0, .35); }
 .cx-item.locked .cx-name { color: var(--mute); }
 
-/* Armes : contour à la couleur de chaque arme (--rc), plein si débloquée, pâle si verrouillée.
- * Sélecteurs aussi précis que ceux du contour bleu (.cx-item[data-nk]:not(.locked)) et placés après : ils l'emportent. */
-.cx-item[data-nk="weapons"].locked { outline: none; }
 .cx-visual { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rc, #fff) 45%, transparent), inset 0 0 16px color-mix(in srgb, var(--rc, #fff) 30%, transparent); }
 .cx-visual > .ico { filter: drop-shadow(0 0 6px currentColor); }
 .cx-name { text-shadow: 0 0 10px color-mix(in srgb, var(--rc, var(--accent)) 45%, transparent); }
@@ -1737,7 +1728,8 @@ body.fs-open #mutebtn { right: 178px; }
   transition: scale .2s var(--pop), box-shadow .15s, background .15s;
 }
 .upg-card:hover { scale: 1.03; }
-.upg-card.bought { animation: shopSel .4s var(--pop); }
+@keyframes upgBought { 0% { scale: 1; } 45% { scale: 1.14; } 100% { scale: 1.08; } }
+.upg-card.bought { animation: upgBought .4s var(--pop); }
 .upg-list.anim .upg-card { animation: popIn .25s var(--pop) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
 .upg-card .upg-icon {
   width: 64px; height: 64px; display: grid; place-items: center; font-size: 32px; color: var(--lime);
@@ -1925,7 +1917,7 @@ body.fs-open #mutebtn { right: 178px; }
   filter: drop-shadow(0 0 6px rgba(31, 107, 255, .6)) drop-shadow(0 0 12px rgba(255, 46, 136, .25));
 }
 .mainmenu button:hover::before { animation: neonSweep .7s var(--snap) .12s both; }
-.mainmenu button.big { animation: slideInLeft .45s var(--pop) .25s backwards, mmNeon 2.4s ease-in-out 1s infinite; }
+.mainmenu button.big { animation: slideInLeft .45s var(--pop) .25s backwards, mmNeon 2.4s steps(8) 1s infinite; }
 .mainmenu button.big:hover {
   --fill: linear-gradient(105deg, var(--pink) 0 38%, var(--pink-soft) 48%, #fff 50%, var(--pink-soft) 52%, var(--pink) 62% 100%);
 }
@@ -1969,7 +1961,14 @@ body.fs-open #mutebtn { right: 178px; }
 .overlay h1.logo { font-size: 0; line-height: 0; text-shadow: none; transform: rotate(-3deg); }
 .overlay h1.logo img {
   display: block; width: min(560px, 100%); height: auto; pointer-events: none;
-  filter: drop-shadow(0 0 10px rgba(31, 107, 255, .35)) drop-shadow(0 0 22px rgba(255, 46, 136, .2));
+}
+/* Halo du logo : simples dégradés. Un filtre drop-shadow était recalculé à chaque image du balancement */
+.overlay h1.logo { position: relative; }
+.overlay h1.logo::before {
+  content: ''; position: absolute; inset: -14% -8%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(closest-side at 42% 50%, rgba(31, 107, 255, .3), transparent),
+    radial-gradient(closest-side at 62% 55%, rgba(255, 46, 136, .18), transparent);
 }
 #start h1.logo img { width: min(820px, 88vw); }
 .menu-left h1.logo { margin-bottom: 6px; position: relative; z-index: 1; }
@@ -2004,7 +2003,7 @@ body.fs-open #mutebtn { right: 178px; }
   color: var(--on-accent); background: var(--accent); border: 3px solid var(--cyan-soft); overflow: hidden;
   text-shadow: none;
   box-shadow: 0 0 8px rgba(31, 107, 255, .6), 0 0 22px rgba(31, 107, 255, .35), inset 0 0 12px rgba(255, 255, 255, .2);
-  animation: popIn .5s var(--pop) .25s backwards, startNeon 2.4s ease-in-out .8s infinite;
+  animation: popIn .5s var(--pop) .25s backwards, startNeon 2.4s steps(8) .8s infinite;
 }
 .start-btn::after { /* reflet qui traverse le bouton au survol */
   content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -2239,8 +2238,6 @@ body.fs-open #mutebtn { right: 178px; }
 .shop-item {
   isolation: isolate; overflow: visible;
 }
-/* Article acheté : la barre ✓ du bas garde toute la largeur */
-.shop-item .si-price.done { margin: 6px -12px -14px; position: relative; z-index: 1; }
 
 .cx-item, #help .keylist, #help .howto section, #help .lore section {
   position: relative; isolation: isolate;
@@ -2303,7 +2300,6 @@ body.fs-open #mutebtn { right: 178px; }
 .shop-item { gap: 6px; padding: 12px 10px 12px; }
 .si-name { font-size: 15px; letter-spacing: .6px; line-height: 1.1; }
 .si-sub { font-size: 11px; }
-.shop-item .si-price.done { margin: 4px -10px -12px; padding: 6px 0; }
 
 /* =====================================================================
  *  Personnage : bouton d'amélioration en losange (néon vert)
@@ -2345,72 +2341,43 @@ body.fs-open #mutebtn { right: 178px; }
 .upg-card .upg-buy:disabled, .upg-card .upg-buy:disabled:hover { margin-right: 14px; }
 
 /* =====================================================================
- *  Personnage : vitrine holographique autour de Tatoune
- *  - équerres lumineuses façon viseur aux 4 coins
- *  - sol quadrillé en perspective + socle lumineux qui pulse sous les pieds
- *  - faisceau de scan qui balaie lentement la vitrine
+ *  Personnage : vitrine autour de Tatoune et Loanne, même style que les cartes
+ *  - fond à la couleur du personnage : halo, rayures, liseré en bas
+ *  - grand losange lumineux derrière lui, socle sous ses pieds
  * ===================================================================== */
 .char-stage {
   position: relative; isolation: isolate; overflow: hidden;
   width: 236px; height: 286px; display: grid; place-items: end center; padding-bottom: 26px;
 }
-/* Équerres lumineuses aux 4 coins (dessinées en dégradés) */
-.char-stage::before {
-  content: ''; position: absolute; inset: 12px; z-index: 3; pointer-events: none;
-  --c: rgba(190, 230, 255, .9); --l: 18px; --w: 2px;
+/* Même habillage que les cartes d'arme, de mode et de gadget : couleur du personnage (--s-color), halo, rayures, liseré en bas */
+body .char-stage {
+  --s-line: 85%; container-type: size; /* cqmin : le losange suit la taille de la vitrine */
   background:
-    linear-gradient(var(--c), var(--c)) left top / var(--l) var(--w),
-    linear-gradient(var(--c), var(--c)) left top / var(--w) var(--l),
-    linear-gradient(var(--c), var(--c)) right top / var(--l) var(--w),
-    linear-gradient(var(--c), var(--c)) right top / var(--w) var(--l),
-    linear-gradient(var(--c), var(--c)) left bottom / var(--l) var(--w),
-    linear-gradient(var(--c), var(--c)) left bottom / var(--w) var(--l),
-    linear-gradient(var(--c), var(--c)) right bottom / var(--l) var(--w),
-    linear-gradient(var(--c), var(--c)) right bottom / var(--w) var(--l);
-  background-repeat: no-repeat;
-  filter: drop-shadow(0 0 4px rgba(31, 107, 255, .8));
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--s-color) 8%, transparent) 16px 30px) bottom / 100% 60% no-repeat,
+    radial-gradient(circle at 50% 48%, color-mix(in srgb, var(--s-color) 40%, transparent), transparent 62cqmin),
+    linear-gradient(180deg, color-mix(in srgb, var(--s-color) 14%, #0a0e22), #0a0e22 75%);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--s-color) 28%, transparent), inset 0 -4px 0 var(--s-color);
 }
-/* Lignes holographiques par-dessus */
-.char-stage::after {
-  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .6;
-  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .035) 0 1px, transparent 1px 4px);
+/* Grand losange lumineux derrière le personnage, avec une onde (comme l'emblème des cartes) */
+.cs-gem {
+  position: absolute; left: 50%; top: 48%; width: 54cqmin; height: 54cqmin; translate: -50% -50%; rotate: 45deg; z-index: -1;
+  border: 3px solid var(--s-color); border-radius: 16px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--s-color) 34%, #0a0e22), #0a0e22 78%);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--s-color) 50%, transparent), inset 0 0 22px color-mix(in srgb, var(--s-color) 35%, transparent);
 }
-/* Sol quadrillé en perspective */
-.cs-grid {
-  position: absolute; left: -40%; right: -40%; bottom: -10px; height: 46%; z-index: -1;
-  background:
-    repeating-linear-gradient(90deg, rgba(31, 107, 255, .28) 0 1px, transparent 1px 26px),
-    repeating-linear-gradient(0deg, rgba(31, 107, 255, .28) 0 1px, transparent 1px 22px);
-  transform: perspective(220px) rotateX(58deg); transform-origin: 50% 100%;
-  -webkit-mask-image: linear-gradient(0deg, #000 30%, transparent);
-          mask-image: linear-gradient(0deg, #000 30%, transparent);
+.cs-gem::after {
+  content: ''; position: absolute; inset: 0; border: 2px solid var(--s-color); border-radius: inherit;
+  animation: gadgetWave 3.2s ease-out infinite;
 }
 /* Socle lumineux sous les pieds */
 .cs-pad {
   position: absolute; left: 50%; bottom: 30px; width: 150px; height: 34px; translate: -50% 0; z-index: -1;
-  border-radius: 50%;
-  border: 2px solid rgba(31, 107, 255, .85);
-  background: radial-gradient(ellipse, rgba(31, 107, 255, .35), rgba(31, 107, 255, .12) 60%, transparent 72%);
-  box-shadow: 0 0 16px rgba(31, 107, 255, .55), inset 0 0 12px rgba(31, 107, 255, .45);
-  animation: padPulse 2.6s ease-in-out infinite;
-}
-.cs-pad::after { /* second anneau rose, plus large */
-  content: ''; position: absolute; inset: -9px -22px; border-radius: 50%;
-  border: 1px solid rgba(255, 46, 136, .55); box-shadow: 0 0 10px rgba(255, 46, 136, .35);
-}
-@keyframes padPulse {
-  0%, 100% { box-shadow: 0 0 12px rgba(31, 107, 255, .45), inset 0 0 10px rgba(31, 107, 255, .35); }
-  50% { box-shadow: 0 0 24px rgba(31, 107, 255, .8), inset 0 0 16px rgba(31, 107, 255, .6); }
+  border-radius: 50%; border: 2px solid var(--s-color);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--s-color) 60%, #0a0e22), color-mix(in srgb, var(--s-color) 22%, #0a0e22));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--s-color) 55%, transparent);
 }
 .char-stage .char-canvas { position: relative; z-index: 1; }
-/* Faisceau de scan qui descend lentement */
-.cs-beam {
-  position: absolute; left: 0; right: 0; top: -20%; height: 18%; z-index: 2; pointer-events: none;
-  background: linear-gradient(180deg, transparent, rgba(31, 107, 255, .16) 70%, rgba(190, 240, 255, .55) 96%, transparent);
-  animation: stageScan 4.5s linear infinite;
-}
-@keyframes stageScan { from { top: -20%; } to { top: 110%; } }
-@media (prefers-reduced-motion: reduce) { .cs-beam, .cs-pad { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cs-gem::after { animation: none; } }
 
 /* Améliorations : jauge des paliers à droite du nom */
 .upg-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
@@ -2483,7 +2450,6 @@ body.fs-open #mutebtn { right: 178px; }
   position: relative; display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: 14px;
   padding: 12px 16px 12px 14px;
 }
-#ach-list.anim .ach-card { animation: cardIn .4s var(--pop) backwards; animation-delay: calc(var(--i, 0) * 25ms); }
 
 /* Icône dans un losange (l'icône reste droite) */
 .ach-gem { position: relative; isolation: isolate; width: 62px; height: 62px; display: grid; place-items: center; color: var(--ac); }
@@ -2516,23 +2482,14 @@ body.fs-open #mutebtn { right: 178px; }
 /* États */
 .ach-card.locked { filter: saturate(.55); }
 .ach-card.locked .ach-gem, .ach-card.locked .ach-name { opacity: .75; }
-.ach-card.ready {
-  animation: achReady 2.4s ease-in-out infinite;
-}
-#ach-list.anim .ach-card.ready { animation: cardIn .4s var(--pop) backwards, achReady 2.4s ease-in-out .5s infinite; animation-delay: calc(var(--i, 0) * 25ms), .5s; }
-.ach-card.claimed .ach-bar i { background: var(--lime); box-shadow: 0 0 8px var(--lime); }
 
 @media (max-width: 700px) {
   .ach-grid { grid-template-columns: 1fr; }
   .ach-card { grid-template-columns: 52px minmax(0, 1fr); }
   .ach-side { grid-column: 2; flex-direction: row; align-items: center; justify-content: space-between; width: 100%; }
 }
-@media (prefers-reduced-motion: reduce) { .ach-card.ready { animation: none; } }
 
 /* Succès : contour identique aux autres cartes du jeu (voir « Surfaces ») */
-@keyframes achReady {
-  50% { box-shadow: 0 0 14px color-mix(in srgb, var(--s-color) 60%, transparent), inset 0 0 22px color-mix(in srgb, var(--s-color) 35%, transparent); }
-}
 
 /* Succès : boutons « Récupérer » et « Tout récupérer » au même néon que les autres boutons
  * (allumé bleu électrique, reflet et passage au rose au survol) */
@@ -2557,25 +2514,14 @@ body.fs-open #mutebtn { right: 178px; }
 .ach-claim:active, #ach-claim-all:active { transform: skewX(-12deg) translateY(1px); }
 .ach-claim .ico, #ach-claim-all .ico { color: inherit; }
 
-/* Succès en grille : tuiles verticales (losange en haut, textes, barre, récompense et bouton en bas) */
-.ach-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
-.ach-card {
-  grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; justify-items: center; align-items: start;
-  gap: 8px; padding: 16px 14px 14px; text-align: center;
-}
-.ach-card .ach-gem { width: 70px; height: 70px; }
-.ach-card .ach-gem.portrait img { width: 52px; height: 52px; }
-.ach-card .ach-info { width: 100%; display: flex; flex-direction: column; align-items: center; }
-.ach-card .ach-name { font-size: 16px; }
-.ach-card .ach-desc { margin: 4px 0 8px; min-height: 2.7em; }
-.ach-card .ach-bar { width: 100%; }
-.ach-card .ach-side { width: 100%; align-items: center; gap: 8px; }
+/* Succès : cartes en largeur, 2 par rangée (losange à gauche, textes et barre au milieu, récompense et bouton à droite) */
+.ach-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ach-card { grid-template-columns: 76px minmax(0, 1fr) 132px; align-items: center; gap: 14px; }
+.ach-card .ach-gem { width: 76px; height: 76px; }
+.ach-card .ach-gem.portrait img { width: 56px; height: 56px; }
+.ach-card .ach-side { align-items: center; gap: 8px; }
 .ach-card .ach-rewards { justify-content: center; }
-@media (max-width: 700px) {
-  .ach-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  .ach-card { grid-template-columns: 1fr; }
-  .ach-card .ach-side { grid-column: auto; flex-direction: column; }
-}
+@media (max-width: 900px) { .ach-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* Menu principal : tous les pictos des boutons en rose néon */
 .mainmenu button .ico {
@@ -2610,9 +2556,11 @@ body.fs-open #mutebtn { right: 178px; }
   position: relative; overflow: hidden; color: var(--on-accent); background: var(--accent); border: 2px solid var(--cyan-soft);
   text-shadow: none;
   box-shadow: 0 0 8px rgba(31, 107, 255, .6), 0 0 20px rgba(31, 107, 255, .3), inset 0 0 10px rgba(255, 255, 255, .2);
-  animation: popIn .4s var(--pop), chestNeon 2.2s ease-in-out .4s infinite;
+  animation: popIn .4s var(--pop), chestNeon 2.2s steps(8) .4s infinite;
   transition: transform .22s var(--snap), background-color .2s, border-color .2s;
 }
+/* Lueurs en boucle (mmNeon, startNeon, chestNeon, glow) : steps(8) = quelques
+ * dessins par seconde au lieu de 60. La lueur est lente, l'œil ne voit pas la différence. */
 @keyframes chestNeon {
   50% { box-shadow: 0 0 12px rgba(31, 107, 255, .8), 0 0 28px rgba(255, 46, 136, .35), inset 0 0 12px rgba(255, 255, 255, .28); }
 }
@@ -2669,7 +2617,7 @@ body.fs-open #mutebtn { right: 178px; }
  * ===================================================================== */
 .pc {
   position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
-  background: rgba(2, 3, 10, .78); backdrop-filter: blur(3px);
+  background: rgba(2, 3, 10, .84);
   animation: pcIn .35s var(--pop);
 }
 .pc.hidden { display: none; }
@@ -2848,7 +2796,12 @@ body.fs-open #mutebtn { right: 178px; }
 .cr-continue:hover { background: var(--pink); border-color: var(--pink-soft); }
 
 /* Outils de test du menu (visibles après le code secret) */
-.test-tools { display: flex; gap: 18px; margin-top: 2px; width: max-content; max-width: 88vw; flex-wrap: wrap; } /* sur une ligne : la hauteur sert aux boutons du menu */
+.test-tools { display: flex; gap: 8px 18px; margin-top: 2px; width: max-content; max-width: 88vw; flex-wrap: wrap; }
+.test-tools .text-btn.danger { color: #ff6b78; }
+@media (min-width: 1000px) { /* en haut à droite, sous les pièces : en bas du menu, la liste sortait de l'écran */
+  .test-tools { position: fixed; top: 66px; right: 20px; margin: 0; display: grid; grid-template-columns: auto auto; gap: 4px 20px; justify-items: end; }
+  .test-tools .text-btn { font-size: 12px; margin: 0; padding-block: 2px; }
+}
 
 /* Repère : bouton « Énigmes » en haut à droite et panneau des indices connus */
 .lair-clues-btn { display: none; }
@@ -2861,7 +2814,7 @@ body.fs-open #mutebtn { right: 178px; }
 #hud.lair .lair-clues-btn .ico { color: var(--pink) !important; }
 #hud.lair .lair-clues-btn kbd { font-size: 11px; opacity: .8; }
 
-.clue-panel { position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; background: rgba(2, 3, 10, .7); backdrop-filter: blur(3px); animation: pcIn .25s var(--pop); }
+.clue-panel { position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; background: rgba(2, 3, 10, .8); animation: pcIn .25s var(--pop); }
 .clue-box {
   width: min(720px, 92vw); max-height: 84vh; overflow-y: auto; padding: 20px 24px 24px;
 }
@@ -2974,8 +2927,12 @@ body.fs-open #mutebtn { right: 178px; }
 #equip-modal .modal-box { align-items: stretch; width: min(1040px, 100%); height: min(86vh, 680px); max-height: none; padding: 18px 22px; }
 #equip-modal .equip-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 22px; }
 #equip-modal .equip-stage { width: 100%; height: 100%; max-height: none; padding: 0; align-self: stretch; }
-#equip-modal .equip-stage .char-canvas { position: absolute; left: 50%; bottom: 16%; translate: -50% 0; }
-#equip-modal .equip-stage .cs-pad { bottom: 16%; width: 210px; height: 46px; }
+/* Personnage centré en hauteur ; --eh = hauteur du dessin (même calcul que startCharacterPreview, menu.js).
+ * -54 % au lieu de -50 % : le haut du dessin est réservé aux grands chapeaux. Socle et losange suivent. */
+#equip-modal .equip-stage > * { --eh: min(100cqh - 20px, 105cqw); }
+#equip-modal .equip-stage .char-canvas { position: absolute; left: 50%; top: 50%; translate: -50% -54%; }
+#equip-modal .equip-stage .cs-pad { top: calc(50% + var(--eh) * .385); bottom: auto; width: calc(var(--eh) * .64); height: calc(var(--eh) * .14); translate: -50% -50%; }
+#equip-modal .equip-stage .cs-gem { top: 50%; width: 62cqmin; height: 62cqmin; }
 #equip-modal .equip-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 #equip-modal .equip-tabs { justify-content: flex-start; padding-left: 6px; }
 #equip-modal .hat-grid { flex: 1; min-height: 0; overflow-y: auto; align-content: start; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
@@ -2983,8 +2940,6 @@ body.fs-open #mutebtn { right: 178px; }
 @media (max-width: 760px) {
   #equip-modal .modal-box { height: 92vh; padding: 14px; }
   #equip-modal .equip-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 190px minmax(0, 1fr); gap: 12px; }
-  #equip-modal .equip-stage .char-canvas { bottom: 10px; }
-  #equip-modal .equip-stage .cs-pad { bottom: 12px; width: 124px; height: 28px; }
   #equip-modal .equip-tabs { gap: 6px; flex-wrap: nowrap; justify-content: center; padding: 0; }
   #equip-modal .equip-tabs .tab { padding: 7px 9px; font-size: 12px; }
   #equip-modal .hat-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
@@ -3105,7 +3060,6 @@ body.fs-open #mutebtn { right: 178px; }
 /* Bande de symboles : chaque case fait la hauteur du rouleau (défilement : rollReel, sandbox.js) */
 .slot-strip { position: absolute; inset: 0; will-change: transform; }
 .slot-strip i { display: grid; place-items: center; height: 100%; }
-.slot-reel.fast .slot-strip { filter: blur(2px); }
 .slot-reel:not(.spin) span { animation: slotStop .28s ease-out; }
 @keyframes slotStop { 40% { transform: translateY(9px); } }
 /* Suspense : deux symboles identiques, le dernier rouleau ralentit */
@@ -3360,7 +3314,6 @@ html.dom-cursor .neo-cursor.on { display: block; }
   box-shadow: 0 0 5px rgba(31, 107, 255, .4), inset 0 0 6px rgba(31, 107, 255, .18);
   transition: transform .22s var(--snap), box-shadow .2s, background-color .2s, color .15s, border-color .2s;
 }
-.char-custom .ico { color: inherit; filter: drop-shadow(0 0 3px rgba(31, 107, 255, .6)); }
 .char-custom::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(105deg, transparent 0 38%, rgba(168, 242, 255, .5) 50%, transparent 62% 100%) no-repeat;
@@ -3404,15 +3357,19 @@ html.dom-cursor .neo-cursor.on { display: block; }
 /* --- Vitrines --- */
 #character .cp-team { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 16px; overflow: hidden; }
 .char-card { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; min-height: 0; }
-.char-card .char-stage { flex: 1 1 0; min-height: 0; width: 100%; height: auto; padding: 0; }
-.char-card .char-stage .char-canvas { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; }
-.char-card .cs-pad { bottom: 14px; width: calc(var(--ch, 200px) * .62); height: calc(var(--ch, 200px) * .14); }
+.char-card .char-stage { --foot: 62px; /* bas du cadre : bouton « Personnaliser » */ flex: 1 1 0; min-height: 0; width: 100%; height: auto; padding: 0; }
+.char-card .cs-gem { top: calc(50% - var(--foot) / 2 + 4px); }
+.char-card .char-stage .char-canvas { position: absolute; left: 50%; bottom: var(--foot); translate: -50% 0; }
+.char-card .cs-pad { bottom: var(--foot); width: calc(var(--ch, 200px) * .62); height: calc(var(--ch, 200px) * .14); }
 .char-card .char-stage .char-card-name {
-  position: absolute; top: 22px; left: 26px; z-index: 4; pointer-events: none; /* juste dans l'équerre du coin */
+  position: absolute; top: 18px; left: 22px; z-index: 4; pointer-events: none;
   font-size: 22px; line-height: 1;
 }
-/* Boutons « Personnaliser » : droits (pas d'inclinaison), même au survol et au clic */
-#character .char-custom { flex: none; width: min(280px, 100%); padding: 9px 14px; font-size: 14px; }
+/* Boutons « Personnaliser », en bas dans le cadre : droits (pas d'inclinaison), même au survol et au clic */
+#character .char-custom {
+  position: absolute; left: 50%; bottom: 16px; z-index: 4; width: min(240px, 100% - 32px); margin-left: calc(min(240px, 100% - 32px) / -2);
+  padding: 7px 14px; font-size: 14px; border-color: var(--s-color);
+}
 #character .char-custom, #character .char-custom:hover, #character .char-custom:active { transform: none; }
 #character .char-custom:hover { translate: 0 -2px; }
 #character .char-custom:active { translate: 0 1px; }
@@ -3573,21 +3530,55 @@ html.dom-cursor .neo-cursor.on { display: block; }
  * ceux en cours gardent leurs couleurs normales */
 .ach-card.locked { filter: none; }
 .ach-card.locked .ach-gem, .ach-card.locked .ach-name { opacity: 1; }
-.ach-card.claimed { filter: brightness(.6) saturate(.6); }
-.ach-card.claimed:hover { filter: brightness(.8) saturate(.8); }
+.ach-card.claimed { filter: brightness(.35) saturate(.5); }
+.ach-card.claimed:hover { filter: brightness(.65) saturate(.7); }
 
-/* Page Succès : succès à gauche, historique des parties fixé à droite (il reste visible en défilant) */
+/* Cartes de succès : même habillage que les cartes d'arme, de mode et de gadget (halo, rayures, liseré en bas).
+ * --k : intensité de la couleur (discrète en cours, vive quand la récompense est à récupérer) */
+#ach-list .ach-card {
+  --k: 24%; --s-line: 60%; overflow: hidden; padding: 14px 16px 18px 14px;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--s-color) 7%, transparent) 16px 30px) bottom / 100% 60% no-repeat,
+    radial-gradient(circle at 52px 50%, color-mix(in srgb, var(--s-color) var(--k), transparent), transparent 190px),
+    linear-gradient(180deg, color-mix(in srgb, var(--s-color) 14%, #0a0e22), #0a0e22 75%);
+  box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--s-color) 60%, #0a0e22);
+}
+#ach-list .ach-card.ready { --k: 48%; --s-line: 100%; box-shadow: 0 0 16px color-mix(in srgb, var(--s-color) 40%, transparent), inset 0 -4px 0 var(--s-color); }
+#ach-list .ach-card:hover { rotate: -.3deg; --k: 48%; --s-line: 100%; box-shadow: 0 0 26px color-mix(in srgb, var(--s-color) 50%, transparent), inset 0 -4px 0 var(--s-color); }
+/* Aucune animation sur ces cartes, sauf la carte qui se soulève au survol (le losange ne bouge pas) */
+#ach-list .ach-gem { opacity: 1; filter: none; } /* annule le style .portrait des dialogues (gris, transparent) */
+#ach-list .ach-gem .ico { color: var(--ac) !important; } /* même couleur que la carte, même pour les pictos qui ont la leur (crâne, couronne) */
+#ach-list .ach-name { text-wrap: balance; font-size: 19px; line-height: 1.15; text-shadow: 0 0 14px color-mix(in srgb, var(--ac) 80%, transparent); }
+#ach-list .ach-desc { font-size: 12.5px; opacity: 1; }
+/* Récompense dans un encadré, comme les caractéristiques des autres cartes */
+#ach-list .ach-rewards {
+  width: 100%; gap: 14px; padding: 5px 8px; background: rgba(5, 7, 20, .6); border-radius: 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s-color) 50%, transparent);
+}
+#ach-list :is(.ach-prog-txt, .ach-got) { min-height: 24px; font: italic 900 15px/24px var(--font); }
+#ach-list .ach-prog-txt { color: color-mix(in srgb, var(--ac) 70%, #fff); }
+
+/* Page Succès : succès à gauche, historique des parties fixé à droite (avec le nombre de succès terminés au-dessus) */
 #achievements .page-body { max-width: 1600px; }
 .ach-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; width: 100%; }
 .ach-main { min-width: 0; }
+.ach-aside { /* colonne de droite : reste visible en défilant */
+  position: sticky; top: calc(var(--head-h, 96px) + 6px); display: flex; flex-direction: column; gap: 14px;
+  max-height: calc(100vh - var(--head-h, 96px) - 34px);
+}
+.ach-aside .ach-summary { flex: none; margin: 0; padding: 14px 20px; }
+@media (max-height: 860px) { /* écran peu haut : lignes resserrées, tout l'historique reste visible */
+  .ach-aside .ach-summary { padding: 10px 20px; }
+  .ach-history.char-panel { padding-block: 10px; }
+  .ach-history .stat-line { padding-block: 2px; min-height: 0; line-height: 1.5; }
+}
 .ach-history {
-  position: sticky; top: calc(var(--head-h, 96px) + 6px);
-  max-height: calc(100vh - var(--head-h, 96px) - 80px); overflow-y: auto;
+  min-height: 0; overflow-y: auto; /* écran peu haut : seul l'historique défile */
   scrollbar-width: thin; scrollbar-color: var(--accent) transparent;
 }
 @media (max-width: 1000px) {
   .ach-layout { grid-template-columns: 1fr; }
-  .ach-history { position: static; max-height: none; order: -1; }
+  .ach-aside { position: static; max-height: none; order: -1; }
 }
 
 /* Jamais de barre de défilement visible dans l'app (le défilement à la molette, au doigt ou à la manette reste possible) */
@@ -3757,13 +3748,74 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
   .ufx-core, .ufx-core *, .ufx-rays { animation: none; }
 }
 
-/* Encyclopédie, atouts : cadre du picto en losange (le picto reste droit) */
-.cx-perk .cx-visual { position: relative; isolation: isolate; background: none; box-shadow: none; }
-.cx-perk .cx-visual::before {
-  content: ''; position: absolute; left: 50%; top: 50%; z-index: -1; width: 50px; height: 50px; margin: -25px 0 0 -25px; rotate: 45deg; border-radius: 9px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--rc) 32%, var(--panel)), var(--panel) 80%);
-  box-shadow: inset 0 0 0 2px var(--rc), 0 0 12px color-mix(in srgb, var(--rc) 40%, transparent);
+/* Encyclopédie : même habillage que les cartes de succès (halo, rayures, liseré en bas, losange derrière le dessin).
+ * Aucune animation, sauf la carte qui se soulève au survol.
+ * --hx / --hy : centre du halo · --d : côté du losange */
+#codexbody .cx-item {
+  --hx: 50px; --hy: 50%; --d: 52px; --s-line: 70%; padding: 16px 18px 18px; overflow: hidden;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--s-color) 7%, transparent) 16px 30px) bottom / 100% 60% no-repeat,
+    radial-gradient(circle at var(--hx) var(--hy), color-mix(in srgb, var(--s-color) 30%, transparent), transparent 190px),
+    linear-gradient(180deg, color-mix(in srgb, var(--s-color) 14%, #0a0e22), #0a0e22 80%);
+  box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--s-color) 70%, #0a0e22);
 }
+#codexbody .cx-item:hover { --s-line: 100%; box-shadow: 0 0 26px color-mix(in srgb, var(--s-color) 50%, transparent), inset 0 -4px 0 var(--s-color); }
+#codexbody .cx-visual { position: relative; isolation: isolate; background: none; box-shadow: none; }
+#codexbody .cx-visual::before {
+  content: ''; position: absolute; left: 50%; top: 50%; z-index: -1; width: var(--d); height: var(--d); translate: -50% -50%; rotate: 45deg; border-radius: 10px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--s-color) 30%, #0a0e22), #0a0e22 80%);
+  box-shadow: inset 0 0 0 2px var(--s-color), 0 0 14px color-mix(in srgb, var(--s-color) 40%, transparent);
+}
+#codexbody .cx-name { color: #fff; text-shadow: 0 0 14px color-mix(in srgb, var(--s-color) 80%, transparent); }
+#codexbody .cx-item.locked .cx-name { color: var(--mute); text-shadow: none; }
+#codexbody .cx-item :is(.new-dot, .sbar div) { animation: none; }
+/* Atouts : picto et textes centrés en hauteur */
+#codexbody .cx-perk { align-items: center; }
+/* Ennemis et énigme : grand losange derrière le personnage */
+#codexbody .cx-enemy { --hx: 88px; --hy: 88px; --d: 96px; }
+#codexbody .cx-grid.riddle .cx-item { --hx: 88px; --d: 96px; }
+#codexbody .cx-grid.riddle .cx-visual { flex-basis: 140px; height: 140px; }
+/* Armes, chapeaux, tenues, lunettes : cartes verticales, dessin en haut, textes centrés */
+#codexbody .cx-grid.compact { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+#codexbody :is(.cx-grid.compact, .cx-grid.weapons) .cx-item { --hx: 50%; --hy: 62px; --d: 62px; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+#codexbody :is(.cx-grid.compact, .cx-grid.weapons) .cx-visual { flex: none; width: 92px; height: 92px; }
+#codexbody :is(.cx-grid.compact, .cx-grid.weapons) .cx-info { width: 100%; display: flex; flex-direction: column; align-items: center; }
+#codexbody :is(.cx-grid.compact, .cx-grid.weapons) .cx-name { align-items: center; }
+#codexbody :is(.cx-grid.compact, .cx-grid.weapons) .cx-tag { margin: 2px 0 0; }
+#codexbody .cx-grid.weapons .cx-item { --hy: 70px; --d: 74px; }
+#codexbody .cx-grid.weapons .cx-visual { width: 110px; height: 110px; font-size: 44px; }
+#codexbody .cx-grid.weapons .cx-name { font-size: 22px; }
+#codexbody .cx-grid.weapons .cx-bars { width: 100%; }
+#codexbody .cx-grid.weapons .cx-stats { justify-content: center; margin-bottom: 4px; }
+#codexbody .cx-grid.weapons .cx-stats + .cx-note { margin-top: auto; padding-top: 6px; }
+
+/* Boutique : articles au même habillage que les succès et l'encyclopédie. Aucune animation, sauf au survol */
+#shop-list .shop-item {
+  --k: 30%; --s-line: 70%; gap: 4px; padding: 16px 12px 18px; overflow: hidden;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--s-color) 7%, transparent) 16px 30px) bottom / 100% 60% no-repeat,
+    radial-gradient(circle at 50% 60px, color-mix(in srgb, var(--s-color) var(--k), transparent), transparent 160px),
+    linear-gradient(180deg, color-mix(in srgb, var(--s-color) 14%, #0a0e22), #0a0e22 80%);
+  box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--s-color) 70%, #0a0e22);
+}
+#shop-list .shop-item:is(:hover, .pad-focus) { --k: 44%; --s-line: 100%; box-shadow: 0 0 26px color-mix(in srgb, var(--s-color) 50%, transparent), inset 0 -4px 0 var(--s-color); }
+#shop-list .shop-item.sel { /* article choisi : contour clair et fond plus vif */
+  --k: 58%; box-shadow: 0 0 0 1px var(--s-border), 0 0 26px color-mix(in srgb, var(--s-color) 60%, transparent), inset 0 -4px 0 var(--s-color);
+}
+#shop-list .si-icon { position: relative; isolation: isolate; flex: none; width: 92px; height: 92px; background: none; box-shadow: none; border: 0; }
+#shop-list .si-icon::before { /* losange derrière l'article */
+  content: ''; position: absolute; left: 50%; top: 50%; z-index: -1; width: 62px; height: 62px; translate: -50% -50%; rotate: 45deg; border-radius: 10px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--s-color) 30%, #0a0e22), #0a0e22 80%);
+  box-shadow: inset 0 0 0 2px var(--s-color), 0 0 14px color-mix(in srgb, var(--s-color) 40%, transparent);
+}
+#shop-list .si-name { font-size: 18px; line-height: 1.15; color: #fff; text-shadow: 0 0 14px color-mix(in srgb, var(--s-color) 80%, transparent); }
+#shop-list .si-sub { margin-top: 3px; font-size: 12px; color: var(--ink-soft); }
+#shop-list .si-price { margin-top: 8px; }
+#shop-list .si-price.done { /* déjà acheté : simple mention, comme « Obtenu » dans les succès */
+  align-self: auto; width: auto; padding: 3px 0; transform: none; background: none; border: 0; box-shadow: none;
+  font: italic 900 15px/24px var(--font); letter-spacing: 1px; text-transform: uppercase; color: var(--lime);
+}
+#shop-list .si-price.done .ico { width: 16px; height: 16px; }
 
 /* Fin de partie : pièces et points gagnés (showGains, game.js) */
 .gains { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 56px; padding: 10px 0 12px; }
@@ -3797,7 +3849,6 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 .cx-cat:is(:hover, :focus-visible, .pad-focus) { color: #fff; background: color-mix(in srgb, var(--rc) 16%, rgba(7, 9, 22, .6)); border-color: var(--rc); box-shadow: none; }
 .cx-cat.on { color: #fff; background: color-mix(in srgb, var(--rc) 28%, rgba(7, 9, 22, .6)); border-color: var(--rc); box-shadow: 0 0 16px color-mix(in srgb, var(--rc) 40%, transparent); }
 .cx-perk-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.cx-perk-list .cx-item { animation: cardIn .3s var(--pop) backwards; animation-delay: calc(var(--i, 0) * 25ms); }
 /* Écrans étroits : les catégories passent au-dessus de la liste */
 @media (max-width: 860px) {
   .cx-perks { grid-template-columns: minmax(0, 1fr); gap: 18px; }
@@ -3807,9 +3858,6 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 @media (max-width: 600px) { .cx-perk-list { grid-template-columns: minmax(0, 1fr); } }
 
 /* Montée de niveau : choix d'une catégorie (tous les 3 niveaux) */
-#choices.cats .card .icon .ico { color: var(--rc); }
-#choices.cats .card { border-width: 2px; }
-#choices.cats .card .desc { min-height: 40px; }
 .cat-count { margin-top: auto; padding-top: 8px; font: italic 800 12px var(--font); letter-spacing: .5px; color: var(--rc); }
 
 /* Cartes d'atouts et de catégories (niveau supérieur) : même habillage que les cartes de mode et d'arme */
@@ -3860,3 +3908,83 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 /* Scène de mort (death.js) : l'interface s'efface */
 #hud { transition: opacity .35s; }
 #hud.dying { opacity: 0; }
+
+/* =====================================================================
+ *  « Jouable uniquement sur PC » : remplace tout le jeu sur téléphone et tablette (écran tactile
+ *  sans souris) et dans une fenêtre très étroite. Un PC portable tactile n'est pas concerné.
+ * ===================================================================== */
+#pc-only { display: none; }
+@media (max-width: 700px), (hover: none) and (pointer: coarse) {
+  body > :not(#pc-only, .neo-cursor, script) { display: none !important; }
+  #pc-only {
+    position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; place-items: safe center; padding: 20px; overflow-y: auto;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(255, 46, 136, .2), transparent 45%),
+      radial-gradient(circle at 90% 95%, rgba(31, 107, 255, .16), transparent 45%),
+      #070916;
+  }
+}
+/* Même habillage que les cartes du jeu */
+.po-card {
+  display: flex; flex-direction: column; align-items: center; width: min(420px, 100%); padding: 24px 22px 28px; text-align: center;
+  border: 1px solid var(--accent); border-radius: 18px;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--accent) 8%, transparent) 16px 30px) bottom / 100% 60% no-repeat,
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 36%, transparent), transparent 240px),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, #0a0e22), #0a0e22 75%);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 35%, transparent), inset 0 -4px 0 var(--accent);
+}
+.po-logo { width: min(280px, 90%); height: auto; }
+.po-gem {
+  display: grid; place-items: center; flex: none; width: 76px; height: 76px; margin: 34px 0 32px; rotate: 45deg;
+  color: var(--pink); border: 3px solid var(--accent); border-radius: 12px; background: #0a0e22;
+  box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.po-gem svg { width: 38px; height: 38px; rotate: -45deg; }
+.po-card h2 { font: 28px/1.15 var(--title); letter-spacing: 1px; text-transform: uppercase; color: #fff; text-shadow: 0 0 14px var(--accent); }
+.po-card p { margin-top: 12px; font: 600 15px/1.5 var(--font); color: var(--ink-soft); }
+.po-card .po-url { /* adresse de la page, sélectionnable d'un appui */
+  max-width: 100%; margin-top: 16px; padding: 8px 14px; border-radius: 8px; overflow-wrap: anywhere;
+  font-weight: 800; color: var(--cyan-soft); background: rgba(5, 7, 20, .6); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+  -webkit-user-select: all; user-select: all;
+}
+.po-card .po-hint { font-size: 13px; font-style: italic; color: var(--mute); }
+
+/* Mots clés dans la description des atouts (carte de niveau, pause, encyclopédie) */
+.card .desc b, .cx-desc b, .pu-tip small b {
+  display: inline; font-family: inherit; font-size: inherit; line-height: inherit; font-weight: 900; letter-spacing: normal; text-transform: none;
+  color: color-mix(in srgb, var(--rc, var(--accent)) 45%, #fff);
+}
+
+/* Choix d'une catégorie (tous les 3 niveaux) : même habillage que les atouts, mais en pile de 3 cartes,
+ * avec un grand losange centré dans la carte. */
+#choices.cats { gap: 34px; }
+#choices.cats .card {
+  --stack: 7px; border-width: 2px;
+  box-shadow: inset 0 -4px 0 var(--rc),
+    var(--stack) var(--stack) 0 -1px #0a0e22, var(--stack) var(--stack) 0 1px color-mix(in srgb, var(--rc) 60%, #0a0e22),
+    calc(var(--stack) * 2) calc(var(--stack) * 2) 0 -1px #0a0e22, calc(var(--stack) * 2) calc(var(--stack) * 2) 0 1px color-mix(in srgb, var(--rc) 32%, #0a0e22);
+}
+#choices.cats .card:is(:hover, :focus-visible, .pad-focus) { --stack: 10px; }
+#choices.cats .card .icon { width: 108px; height: 108px; margin: auto; font-size: 54px; }
+#choices.cats .card .icon .ico { color: var(--rc); }
+#choices.cats .card .name { margin: 0 0 8px; }
+#choices.cats .card .desc { min-height: 0; margin-bottom: 12px; }
+#choices.cats .card :is(.cat-count, .mode-go) { margin-top: 0; }
+#choices.cats .card .cat-count + .mode-go { margin-top: 12px; }
+@media (max-height: 760px), (max-width: 520px) {
+  #choices.cats .card .icon { width: 74px; height: 74px; font-size: 38px; }
+}
+
+/* Gadget pas encore débloqué (boss à battre en mode Histoire) */
+#hat-grid .gadget-card.locked { --gc: #8790b5 !important; cursor: var(--cur-no); opacity: 1; transform: none; box-shadow: none; filter: none; }
+.gadget-card.locked :is(.gc-emblem, .gc-name, .gc-desc, .gc-special) { opacity: .5; }
+.gadget-card.locked .gc-emblem { transform: rotate(45deg) !important; box-shadow: none !important; }
+.gadget-card.locked .gc-emblem .ico { transform: rotate(-45deg) !important; }
+.gadget-card.locked .gc-emblem::after { display: none; }
+.gc-lock { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font: 700 12.5px/1.3 var(--font); color: var(--ink); text-align: left; text-transform: none; letter-spacing: 0; }
+.gc-lock .ico { flex: none; width: 16px; height: 16px; margin: 0; color: #ffe23f !important; }
+
+/* Niveau supérieur : rappel « un seul élément par partie » */
+#lu-sub { text-align: center; }
+.lu-warn { display: block; margin-top: 4px; font-size: 13px; color: #ffe23f; }

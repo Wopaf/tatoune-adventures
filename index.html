@@ -111,6 +111,8 @@
         <button id="btn-allcosmetics" class="text-btn" type="button"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Débloquer tous les cosmétiques</button>
         <button id="btn-resetriddle" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> Réinitialiser l'énigme</button>
         <button id="btn-resetitems" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser objets et succès</span></button>
+        <button id="btn-resetmoney" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser pièces et améliorations</span></button>
+        <button id="btn-resetall" class="text-btn danger" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser toute la progression</span></button>
       </div>
     </div>
     <!-- En haut à droite : pièces, points d'amélioration -->
@@ -158,7 +160,7 @@
   <div id="modeselect" class="overlay page hidden">
     <header class="page-head">
       <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
-      <h2><svg class="ico i-gamepad-2"><use href="#i-gamepad-2"/></svg> Choisis ton mode de jeu</h2>
+      <h2>Choisis ton mode de jeu</h2>
       <div class="page-tools"></div>
     </header>
     <div class="page-body ms-body">
@@ -179,7 +181,7 @@
   <div id="weaponselect" class="overlay page hidden">
     <header class="page-head">
       <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
-      <h2><svg class="ico i-crosshair"><use href="#i-crosshair"/></svg> Choisis ton arme</h2>
+      <h2>Choisis ton arme</h2>
       <div class="page-tools"><span id="ws-mode" class="ws-mode"></span></div>
     </header>
     <div class="page-body ws-body">
@@ -195,7 +197,7 @@
   <div id="character" class="overlay page hidden">
     <header class="page-head">
       <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
-      <h2><svg class="ico i-users"><use href="#i-users"/></svg> Personnages</h2>
+      <h2>Personnages</h2>
       <div class="page-tools"><div class="wallet">
           <span class="wallet-chip coins" title="Pièces"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
           <span class="wallet-chip gems" title="Points d'amélioration"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
@@ -212,22 +214,20 @@
             <div class="char-card" data-who="tatoune">
               <div class="char-stage">
                 <div class="char-card-name">Tatoune</div>
-                <span class="cs-grid"></span>
+                <span class="cs-gem"></span>
                 <span class="cs-pad"></span>
                 <canvas id="char-canvas" class="char-canvas"></canvas>
-                <span class="cs-beam"></span>
+                <button class="char-custom" data-who="tatoune">Personnaliser</button>
               </div>
-              <button class="char-custom" data-who="tatoune"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Personnaliser</button>
             </div>
             <div class="char-card loanne" data-who="loanne">
               <div class="char-stage">
                 <div class="char-card-name">Loanne</div>
-                <span class="cs-grid"></span>
+                <span class="cs-gem"></span>
                 <span class="cs-pad"></span>
                 <canvas id="char-canvas-l" class="char-canvas"></canvas>
-                <span class="cs-beam"></span>
+                <button class="char-custom" data-who="loanne">Personnaliser</button>
               </div>
-              <button class="char-custom" data-who="loanne"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Personnaliser</button>
             </div>
           </section>
           <section class="char-panel char-equip char-gadget">
@@ -235,7 +235,7 @@
             <div class="equip-grid">
               <button id="char-gadget-btn" class="equip-tile eq-wide" title="Changer de gadget (Espace en jeu)">
                 <span id="char-gadget-icon" class="eq-icon gadget-icon"></span>
-                <b id="char-gadget-name">Dash</b>
+                <b id="char-gadget-name">Chaussette puante</b>
                 <span id="char-gadget-meta" class="gc-meta"></span>
                 <span id="char-gadget-desc" class="eq-desc"></span>
                 <span class="eq-go"><svg class="ico i-chevron-right"><use href="#i-chevron-right"/></svg></span>
@@ -274,7 +274,7 @@
   <div id="shop" class="overlay page hidden">
     <header class="page-head">
       <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
-      <h2><svg class="ico i-shopping-cart"><use href="#i-shopping-cart"/></svg> Boutique</h2>
+      <h2>Boutique</h2>
       <div class="page-tools"><div class="wallet">
           <span class="wallet-chip coins" title="Pièces"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
           <span class="wallet-chip gems" title="Points d'amélioration"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
@@ -302,25 +302,27 @@
   <div id="achievements" class="overlay page hidden">
     <header class="page-head">
       <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
-      <h2><svg class="ico i-trophy"><use href="#i-trophy"/></svg> Succès</h2>
+      <h2>Succès</h2>
       <div class="page-tools"><div class="wallet">
           <span class="wallet-chip coins" title="Pièces"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
           <span class="wallet-chip gems" title="Points d'amélioration"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
         </div></div>
     </header>
     <div class="page-body">
-      <!-- Succès à gauche, historique des parties fixé à droite -->
+      <!-- Succès à gauche ; à droite, fixés : nombre de succès terminés et historique des parties -->
       <div class="ach-layout">
         <div class="ach-main">
+          <div id="ach-list"></div>
+        </div>
+        <aside class="ach-aside">
           <div class="ach-summary">
             <div class="ach-sum-text"><b id="ach-count">0 / 0</b><small>succès terminés</small></div>
             <div class="ach-sum-bar"><i id="ach-bar"></i></div>
           </div>
-          <div id="ach-list"></div>
-        </div>
-        <aside class="char-panel ach-history">
-          <h3>Historique</h3>
-          <div id="char-history" class="char-grid"></div>
+          <section class="char-panel ach-history">
+            <h3>Historique</h3>
+            <div id="char-history" class="char-grid"></div>
+          </section>
         </aside>
       </div>
     </div>
@@ -329,7 +331,7 @@
   <div id="help" class="overlay page hidden">
     <header class="page-head">
       <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
-      <h2><svg class="ico i-circle-help"><use href="#i-circle-help"/></svg> Aide</h2>
+      <h2>Aide</h2>
       <div class="page-tools"></div>
     </header>
     <div class="page-body">
@@ -373,7 +375,7 @@
       </section>
       <section>
         <h3><svg class="ico i-wind"><use href="#i-wind"/></svg> Gadgets</h3>
-        <p>La touche <b>Espace</b> lance ton <b>gadget</b>, à choisir dans la page <b>Personnages</b> : <b>Dash</b> (esquive invulnérable), <b>Chaussette puante</b> (les ennemis fuient), <b>Rage</b> (cadence et dégâts ×2), <b>Activateur temporel</b> (tout est figé), <b>Impulsion ionique</b> (grande onde de dégâts), <b>Kit de soin</b> ou <b>Bouclier plasma</b> (invincible). Sa recharge est visible sous ta barre de vie.</p>
+        <p>La touche <b>Espace</b> lance ton <b>gadget</b>, à choisir dans la page <b>Personnages</b> : <b>Chaussette puante</b> (les ennemis fuient), <b>Kit de soin</b>, <b>Dash</b> (esquive invulnérable), <b>Chaussures à roulettes</b> (vitesse +25%), <b>Bouclier plasma</b> (invincible), <b>Rage</b> (cadence et dégâts ×2), <b>Impulsion ionique</b> (grande onde de dégâts) ou <b>Activateur temporel</b> (tout est figé). Les deux premiers sont disponibles dès le départ ; les autres se débloquent en battant <b>Mecha Thérèse</b>, <b>Jéjé Blindé</b> puis <b>Valentin</b> une première fois en mode Histoire. Sa recharge est visible sous ta barre de vie.</p>
       </section>
       <section>
         <h3><svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Expérience et niveaux</h3>
@@ -381,7 +383,7 @@
       </section>
       <section>
         <h3><svg class="ico i-link"><use href="#i-link"/></svg> Types d'atouts</h3>
-        <p>La couleur d'une carte indique le type de l'atout : <b>orange</b> pour le feu, <b>bleu clair</b> pour la glace, <b>bleu</b> pour l'électrique, <b>rouge</b> pour la puissance de feu, <b>jaune</b> pour les munitions, <b>violet</b> pour les armes auxiliaires, <b>gris argent</b> pour les drones, <b>vert</b> pour la survie et <b>rose</b> pour la mobilité. Certains atouts sont plus forts ensemble (ex. : Balles incendiaires et Combustion) : à toi de trouver les bonnes combinaisons !</p>
+        <p>La couleur d'une carte indique le type de l'atout : <b>orange</b> pour le feu, <b>bleu clair</b> pour la glace, <b>bleu</b> pour l'électrique, <b>rouge</b> pour la puissance de feu, <b>jaune orangé</b> pour les projectiles, <b>turquoise</b> pour les munitions, <b>violet</b> pour l'escouade (drones, lames orbitales…), <b>vert</b> pour la survie et <b>rose</b> pour la mobilité. <b>Un seul élément par partie</b> : dès que tu prends un atout de feu, de glace ou électrique (drones compris), les atouts des deux autres éléments n'apparaissent plus. Certains atouts sont plus forts ensemble (ex. : Balles incendiaires et Combustion) : à toi de trouver les bonnes combinaisons !</p>
       </section>
       <section>
         <h3><svg class="ico i-crown"><use href="#i-crown"/></svg> Les boss</h3>
@@ -413,7 +415,7 @@
   <div id="codex" class="overlay page hidden">
     <header class="page-head">
       <button id="closecodex" class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
-      <h2><svg class="ico i-book-open"><use href="#i-book-open"/></svg> Encyclopédie</h2>
+      <h2>Encyclopédie</h2>
       <div class="page-tools"></div>
     </header>
     <div class="page-body">
@@ -576,10 +578,9 @@
       </header>
       <div class="equip-body">
         <div class="char-stage equip-stage">
-          <span class="cs-grid"></span>
+          <span class="cs-gem"></span>
           <span class="cs-pad"></span>
           <canvas id="equip-canvas" class="char-canvas"></canvas>
-          <span class="cs-beam"></span>
         </div>
         <div class="equip-side">
           <div class="tabs equip-tabs">
@@ -666,6 +667,18 @@
   <button id="fullscreen" title="Plein écran"><svg class="ico i-maximize"><use href="#i-maximize"/></svg><span class="fs-label">Plein écran</span></button>
   <!-- Son on/off : musique et bruitages (visible partout) -->
   <button id="mutebtn" title="Couper le son"><svg class="ico i-volume-2"><use href="#i-volume-2"/></svg></button>
+
+  <!-- Téléphone, tablette ou fenêtre très étroite : le jeu n'est jouable que sur PC (affiché par style.css, #pc-only) -->
+  <div id="pc-only" role="alert">
+    <div class="po-card">
+      <img class="po-logo" src="assets/logo.png" alt="Tatoune Adventure's" draggable="false">
+      <span class="po-gem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></span>
+      <h2>Jouable uniquement sur PC</h2>
+      <p>Ce jeu se joue au clavier et à la souris, ou à la manette. Ouvre cette page sur un ordinateur pour y jouer !</p>
+      <p id="po-url" class="po-url"></p>
+      <p class="po-hint">Déjà sur PC ? Agrandis la fenêtre.</p>
+    </div>
+  </div>
 
   <script src="js/utils.js"></script>
   <script src="js/icons.js"></script>

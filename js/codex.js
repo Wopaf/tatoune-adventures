@@ -90,11 +90,11 @@ function renderCodexWeapons() {
     const unlocked = isWeaponUnlocked(w);
     const status = w.starter
       ? '<span class="cx-tag">DÉPART</span>'
-      : unlocked ? '<span class="cx-tag">DÉBLOQUÉE</span>' : '<span class="cx-tag"><svg class="ico i-lock"><use href="#i-lock"/></svg> VERROUILLÉE</span>';
+      : unlocked ? '<span class="cx-tag">DÉBLOQUÉE</span>' : '<span class="cx-tag off"><svg class="ico i-lock"><use href="#i-lock"/></svg> VERROUILLÉE</span>';
     const unlockNote = w.starter ? '' :
       `<div class="cx-note${unlocked ? ' req' : ''}"><svg class="ico i-shopping-cart"><use href="#i-shopping-cart"/></svg> Boutique : ${w.price} pièces</div>`;
     return `
-      <div class="cx-item${unlocked ? '' : ' locked'}" data-nk="weapons" data-nid="${w.id}" style="--rc:${w.color}">
+      <div class="cx-item" data-nk="weapons" data-nid="${w.id}" style="--rc:${w.color}">
         <div class="cx-visual">${weaponIcon(w)}</div>
         <div class="cx-info">
           <div class="cx-name">${w.name}${status}</div>
@@ -110,7 +110,7 @@ function renderCodexWeapons() {
   return `
     <p class="cx-intro">Armes débloquées : ${count} / ${WEAPONS.length}. « DPS avec recharge » = dégâts par seconde en vidant le chargeur puis en rechargeant, si toutes les balles touchent.<br>
     La critique inclut les 5% de base du personnage (dégâts critiques ×1,5). Recharge automatique après ${RELOAD_IDLE_DELAY} s sans tirer.</p>
-    <div class="cx-grid">${items.join('')}</div>`;
+    <div class="cx-grid weapons">${items.join('')}</div>`;
 }
 
 /* Atouts : menu des catégories à gauche, atouts de la catégorie choisie à droite (2 par rangée) */
@@ -123,7 +123,7 @@ function renderCodexUpgrades() {
   const cats = Object.entries(PERK_CATS).map(([type, T]) => `
       <button class="cx-cat" data-perk-type="${type}" style="--rc:${T.color}">${ico(T.icon)}<span>${T.label}</span><b>${perksOf(type).length}</b></button>`);
   return `
-    <p class="cx-intro">À chaque niveau, 3 atouts sont tirés au hasard, chacun avec la même chance. Leur couleur indique leur type.</p>
+    <p class="cx-intro">À chaque niveau, 3 atouts sont tirés au hasard, chacun avec la même chance. Leur couleur indique leur type. Feu, glace ou électrique : un seul élément par partie, le premier choisi écarte les deux autres.</p>
     <div class="cx-perks">
       <nav class="cx-cats" aria-label="Catégories d'atouts">${cats.join('')}</nav>
       <div class="cx-perk-list" id="cx-perk-list"></div>
@@ -137,8 +137,8 @@ function showPerkType(type) {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on);
   }
-  $('cx-perk-list').innerHTML = perksOf(type).map((u, i) => `
-        <div class="cx-item cx-perk" style="--rc:${UPGRADE_TYPES[u.type].color}; --i:${Math.min(i, 14)}">
+  $('cx-perk-list').innerHTML = perksOf(type).map(u => `
+        <div class="cx-item cx-perk" style="--rc:${UPGRADE_TYPES[u.type].color}">
           <div class="cx-visual">${upgradeIcon(u)}</div>
           <div class="cx-info">
             <div class="cx-name">${u.name}<span class="cx-tag">${u.max === 1 ? 'Unique' : 'Max ' + u.max}</span></div>
@@ -163,7 +163,7 @@ function renderCodexHats() {
     const have = isHatOwned(h);
     const tag = have ? `<span class="cx-tag">${ico('check')} POSSÉDÉ</span>` : '';
     return `
-      <div class="cx-item${have ? '' : ' locked'}" data-nk="hats" data-nid="${h.id}" style="--rc:#3d8bff">
+      <div class="cx-item" data-nk="hats" data-nid="${h.id}" style="--rc:#3d8bff">
         <div class="cx-visual"><canvas data-hat="${h.id}"></canvas></div>
         <div class="cx-info">
           <div class="cx-name">${h.name}${tag}</div>
@@ -192,7 +192,7 @@ function renderCodexOutfits() {
     const have = isOutfitOwned(o);
     const tag = have ? `<span class="cx-tag">${ico('check')} POSSÉDÉE</span>` : '';
     return `
-      <div class="cx-item${have ? '' : ' locked'}" data-nk="outfits" data-nid="${o.id}" style="--rc:#3d8bff">
+      <div class="cx-item" data-nk="outfits" data-nid="${o.id}" style="--rc:#3d8bff">
         <div class="cx-visual"><canvas data-outfit="${o.id}"></canvas></div>
         <div class="cx-info">
           <div class="cx-name">${o.name}${tag}</div>
@@ -220,7 +220,7 @@ function renderCodexGlasses() {
     const have = isGlassesOwned(g);
     const tag = have ? `<span class="cx-tag">${ico('check')} POSSÉDÉES</span>` : '';
     return `
-      <div class="cx-item${have ? '' : ' locked'}" data-nk="glasses" data-nid="${g.id}" style="--rc:#3d8bff">
+      <div class="cx-item" data-nk="glasses" data-nid="${g.id}" style="--rc:#3d8bff">
         <div class="cx-visual"><canvas data-glasses="${g.id}"></canvas></div>
         <div class="cx-info">
           <div class="cx-name">${g.name}${tag}</div>
@@ -308,31 +308,33 @@ function renderCodex() {
   refreshNewDots();
 }
 
-// Aperçus animés des ennemis (dessinés comme en jeu)
+// Aperçus des ennemis (dessinés comme en jeu) : immobiles, animés seulement au survol de leur carte
 let previewRaf = 0;
 function startEnemyPreviews() {
   cancelAnimationFrame(previewRaf);
   const SIZE = 140; // garder en phase avec .cx-portrait (style.css)
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const canvases = [...codexBody.querySelectorAll('canvas[data-enemy]')].map(c => {
-    c.width = SIZE * dpr;
-    c.height = SIZE * dpr;
-    c.style.width = SIZE + 'px';
-    c.style.height = SIZE + 'px';
-    return { c, key: c.dataset.enemy, g: c.getContext('2d') };
-  });
-  const t0 = performance.now();
-  const loop = now => {
-    // On s'arrête dès qu'on quitte l'onglet Ennemis
-    if (state !== 'codex' || codexTab !== 'enemies' || !canvases[0] || !canvases[0].c.isConnected) return;
-    const t = (now - t0) / 1000;
-    for (const p of canvases) {
-      p.g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawEnemyPreview(p.g, p.key, SIZE, SIZE, t);
-    }
-    previewRaf = requestAnimationFrame(loop);
-  };
-  previewRaf = requestAnimationFrame(loop);
+  for (const c of codexBody.querySelectorAll('canvas[data-enemy]')) {
+    c.width = c.height = SIZE * dpr;
+    c.style.width = c.style.height = SIZE + 'px';
+    const g = c.getContext('2d'), card = c.closest('.cx-item');
+    const draw = t => { g.setTransform(dpr, 0, 0, dpr, 0, 0); drawEnemyPreview(g, c.dataset.enemy, SIZE, SIZE, t); };
+    draw(0);
+    let time = 0; // l'animation reprend là où elle s'est arrêtée
+    card.addEventListener('mouseenter', () => {
+      cancelAnimationFrame(previewRaf);
+      let lastDraw = performance.now();
+      const loop = now => {
+        if (!c.isConnected || state !== 'codex' || !card.matches(':hover')) return;
+        previewRaf = requestAnimationFrame(loop);
+        if (now - lastDraw < PREVIEW_MS) return; // 30 images par seconde (menu.js)
+        time += Math.min(.1, (now - lastDraw) / 1000);
+        lastDraw = now;
+        draw(time);
+      };
+      previewRaf = requestAnimationFrame(loop);
+    });
+  }
 }
 
 for (const t of codexEl.querySelectorAll('.tab')) {

@@ -459,7 +459,7 @@ function equipGlasses(id) {
 
 function drawGlasses(g, u, flash) {
   ctx.save();
-  g.draw(u, flash ? '#ffffff' : null);
+  g.draw(u, typeof flash === 'string' ? flash : flash ? '#ffffff' : null); // texte : teinte (feu, glace)
   ctx.restore();
 }
 

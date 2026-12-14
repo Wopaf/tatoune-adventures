@@ -18,7 +18,7 @@ Ouvre `index.html` dans un navigateur récent (Chrome, Edge, Firefox). Aucune in
 | Souris | Viser |
 | Clic gauche (maintenu) | Tirer |
 | R | Recharger |
-| Espace | Gadget équipé (Dash, Chaussette puante, Rage, Activateur temporel, Impulsion ionique, Kit de soin, Bouclier plasma — choisi dans la page Personnage) |
+| Espace | Gadget équipé (Chaussette puante, Kit de soin, Dash, Chaussures à roulettes, Bouclier plasma, Rage, Impulsion ionique, Activateur temporel — choisi dans la page Personnage ; les six derniers se débloquent en battant Thérèse, Jéjé puis Valentin en mode Histoire) |
 | T | Activer / couper la visée automatique |
 | Échap ou P | Pause |
 | 1, 2, 3 | Choisir un atout |
@@ -32,7 +32,7 @@ Ouvre `index.html` dans un navigateur récent (Chrome, Edge, Firefox). Aucune in
 - **8 armes futuristes** avec leurs propres stats (dégâts, cadence, chargeur, rechargement, portée…). Le Pistolet Blaster et le Disperseur Ionique sont disponibles dès le départ, les autres se débloquent dans la boutique (dont le Sniper à Plasma à une seule munition, l’Arc Tesla et son arc électrique, le Disque Boomerang qui revient vers toi et le Lance Missile Téléguidé).
 - **Vagues d'ennemis** de plus en plus difficiles, avec un boss toutes les 5 vagues (Thérèse et Jéjé en alternance).
 - **Boss final** : Valentin le Techno-Sorcier arrive à la vague 15, après Thérèse (vague 5) et Jéjé (vague 10). Le battre gagne la partie, et à chaque victoire il revient une vague plus tard.
-- **66 atouts** proposés à chaque niveau (3 au choix, même chance pour tous), classés et colorés par type : feu, glace, électrique, puissance de feu, munitions, armes auxiliaires, drones, survie, mobilité. Tous les 3 niveaux, on choisit d'abord une catégorie parmi 3, puis un de ses atouts.
+- **73 atouts** proposés à chaque niveau (3 au choix, même chance pour tous), classés et colorés par type : feu, glace, électrique, puissance de feu, projectiles, munitions, escouade (drones, lames orbitales), survie, mobilité. Tous les 3 niveaux, on choisit d'abord une catégorie parmi 3, puis un de ses atouts. Un seul élément par partie : le premier atout de feu, de glace ou électrique choisi écarte les deux autres.
 - **Pièces et points d'amélioration** : en fin de partie on gagne des pièces et des points d'amélioration (flèche verte). La boutique vend armes, chapeaux et tenues contre des pièces ; les points achètent les améliorations permanentes dans la page Personnage. Les coffres de boss donnent un chapeau, une tenue ou des lunettes, et des pièces. La boutique vend 12 chapeaux, 12 tenues et 12 paires de lunettes, ainsi que des coffres ; les autres sont secrets et ne se trouvent que dans les coffres.
 - **Tableau des scores** (menu principal) : tes 10 meilleures parties et un classement mondial en ligne (Firebase), où chaque joueur apparaît avec son pseudo et son meilleur score. Mise en place : voir FIREBASE.md.
 - **Histoire** : un dialogue entre Tatoune et Valentin au début de chaque partie, et le lore complet dans l'onglet Histoire de la page Aide.

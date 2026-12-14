@@ -237,7 +237,7 @@ function updateTraining(dt) {
 function updateDummy(e, dt) {
   e.kx = e.ky = 0;
   e.wobble = Math.max(0, (e.wobble || 0) - dt * 3);
-  if (e.orbR && G.freezeT <= 0) {
+  if (e.orbR && G.freezeT <= 0 && e.iceT <= 0) {
     e.orbA += e.orbW * (e.slowT > 0 ? 1 - e.slowF : 1) * dt;
     e.x = Math.cos(e.orbA) * e.orbR;
     e.y = Math.sin(e.orbA) * e.orbR;
@@ -660,9 +660,10 @@ function drawDummy(e) {
   ctx.fillStyle = '#05060d'; ctx.fillRect(-5, -r * 1.2, 10, r * 1.2);
   ctx.fillStyle = '#7a5a3a'; ctx.fillRect(-3, -r * 1.2, 6, r * 1.2);
   ctx.translate(0, -r * 1.35);
-  const ring = [e.flash > 0 ? '#ffffff' : e.type.color, '#f5f0ff', '#ff1744', '#f5f0ff', '#ff1744'];
+  const tint = statusTint(e); // feu / glace : cible toute rouge ou toute bleue
+  const ring = [tint || e.type.color, '#f5f0ff', '#ff1744', '#f5f0ff', '#ff1744'];
   for (let k = 0; k < ring.length; k++) {
-    ctx.fillStyle = k === 0 ? ring[0] : (e.flash > 0 ? '#ffffff' : ring[k]);
+    ctx.fillStyle = e.flash > 0 ? '#ffffff' : tint || ring[k];
     circle(0, 0, r * (1 - k * 0.19)); ctx.fill();
     ctx.strokeStyle = ENEMY_OUTLINE; ctx.lineWidth = k ? 1.2 : 2.5; ctx.stroke();
   }
@@ -893,7 +894,7 @@ function slotSpin() {
     setTimeout(() => {
       slot.reels[k] = result[k];
       el.innerHTML = slotSvg(result[k]);
-      reel.classList.remove('spin', 'fast', 'tension');
+      reel.classList.remove('spin', 'tension');
       playSfx('hit');
       if (k === 1 && duo) slotTension(result[0]);
       if (k === 2) slotEnd(bet, result, sb);
@@ -929,7 +930,6 @@ function rollReel(el, from, to, stop, slow) {
     const left = t > flat ? 1 - (t - flat) / slow : 1; // part du ralentissement qui reste
     const pos = t <= flat ? speed * t : speed * (flat + slow / REEL_EASE * (1 - Math.pow(left, REEL_EASE)));
     strip.style.transform = `translateY(${(pos - n) * 100}%)`;
-    reel.classList.toggle('fast', left > 0.75);
     // Tic-tac de plus en plus espacé sur le rouleau décisif
     const step = Math.floor(pos + 0.5);
     if (step !== last) { last = step; if (slow === REEL_SLOW_DUO && left < 1 && slotOpen()) playSfx('click'); }

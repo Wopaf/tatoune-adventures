@@ -7,7 +7,7 @@
  *    que Tatoune mais plus lentement (ALLY_RATE) ;
  *  - elle est intouchable : les ennemis l'ignorent et leurs tirs la traversent.
  *
- *  - l'atout Clonage ajoute une deuxième Loanne (allyClone), identique.
+ *  - l'atout Clonage ajoute une Loanne identique par niveau (allyClones).
  *
  *  game.js appelle : allyReset() au début d'une partie, updateAlly(dt) à chaque
  *  image de jeu et drawAlly() juste avant de dessiner Tatoune.
@@ -21,21 +21,23 @@ const ALLY_BODY = '#e53935';
 const ALLY_TELEPORT = 380; // trop loin de Tatoune : elle est téléportée près d'elle
 const LOANNE_HAT = 'cyberhelm'; // son casque de départ (portable même s'il n'est pas acheté)
 
-let ally = { x: 0, y: 0, aim: 0, cd: 1, side: 1 }; // la Loanne dont on s'occupe (la vraie, sauf pendant asClone)
+let ally = { x: 0, y: 0, aim: 0, cd: 1, side: 1 }; // la Loanne dont on s'occupe (la vraie, sauf pendant asClones)
 
-/* Clone de Loanne (atout Clonage) : toutes les fonctions ci-dessous travaillent sur « ally »,
- * asClone les fait travailler sur le clone le temps d'un appel. */
-const allyClone = { x: 0, y: 0, aim: 0, cd: 1, side: -1, on: false };
-const ALLY_GAP = 46; // écart minimum entre les deux Loanne
-function asClone(fn) {
+/* Clones de Loanne (atout Clonage, un par niveau) : toutes les fonctions ci-dessous travaillent sur « ally »,
+ * asClones les fait travailler sur chaque clone à tour de rôle. */
+let allyClones = [];
+const ALLY_GAP = 46; // écart minimum entre les Loanne
+function asClones(fn) {
   const main = ally;
-  ally = allyClone;
-  try { fn(main); } finally { ally = main; }
+  try { for (const c of allyClones) { ally = c; fn(main); } } finally { ally = main; }
 }
 function spawnAllyClone() {
-  Object.assign(allyClone, { x: ally.x + 1, y: ally.y - ALLY_GAP, aim: ally.aim, cd: 0.6, moving: false, say: null, sayT: 0, on: true });
-  burst(allyClone.x, allyClone.y, '#22e4ff', 26, 240, 4, 0.5);
-  G.rings.push({ x: allyClone.x, y: allyClone.y, maxR: 110, t: 0, dur: 0.4, color: '#22e4ff' });
+  const a = -Math.PI / 2 + allyClones.length * TAU / 5; // chacune arrive d'un côté différent
+  const c = { x: ally.x + Math.cos(a) * ALLY_GAP, y: ally.y + Math.sin(a) * ALLY_GAP, aim: ally.aim,
+    cd: 0.6 + allyClones.length * 0.13, side: -1, moving: false, say: null, sayT: 0 }; // tirs décalés entre elles
+  allyClones.push(c);
+  burst(c.x, c.y, '#22e4ff', 26, 240, 4, 0.5);
+  G.rings.push({ x: c.x, y: c.y, maxR: 110, t: 0, dur: 0.4, color: '#22e4ff' });
 }
 
 /* Équipement de Loanne (choisi dans la page Personnages, parmi la garde-robe commune) */
@@ -57,7 +59,7 @@ function allyReset() {
   ally.cd = 1;
   ally.moving = false;
   ally.say = null; ally.sayT = 0;
-  allyClone.on = false;
+  allyClones = [];
 }
 
 /* Suivre Tatoune (indépendamment de la souris).
@@ -134,9 +136,9 @@ function drawAllyBubble(top) {
 function updateAlly(dt) {
   if (!G || G.lair) return;
   stepAlly(dt);
-  if (allyClone.on) asClone(main => {
+  asClones(main => {
     stepAlly(dt);
-    // Les deux Loanne ne se superposent pas : le clone s'écarte
+    // Un clone ne se superpose pas à la vraie Loanne : il s'écarte
     const dx = ally.x - main.x, dy = ally.y - main.y, d = Math.hypot(dx, dy) || 1;
     if (d < ALLY_GAP) {
       const k = Math.min(1, dt * 8) * (ALLY_GAP - d) / d;
@@ -145,9 +147,27 @@ function updateAlly(dt) {
   });
 }
 
+/* Les clones escortent Tatoune : chacune a sa place sur un cercle autour de lui (places réparties selon leur nombre).
+ * Elle ne bouge que si elle en est assez loin, pour ne pas glisser à chaque petit pas. */
+const CLONE_RING = 100;
+function cloneFollow(dt, speed) {
+  const a = -Math.PI / 2 + allyClones.indexOf(ally) * TAU / allyClones.length;
+  const tx = player.x + Math.cos(a) * CLONE_RING, ty = player.y + Math.sin(a) * CLONE_RING;
+  const px = tx - ally.x, py = ty - ally.y, pd = Math.hypot(px, py) || 1;
+  let dx = 0, dy = 0;
+  if (pd > ALLY_TELEPORT) allyTeleport(tx, ty);
+  else if (pd > 34 || (ally.moving && pd > 4)) {
+    const sp = Math.min(pd, Math.max(speed * 1.1, pd * 4) * dt);
+    dx = (px / pd) * sp; dy = (py / pd) * sp;
+    ally.x += dx; ally.y += dy;
+  }
+  ally.moving = Math.hypot(dx, dy) > 0.5;
+  return { dx, dy };
+}
+
 function stepAlly(dt) {
   if (ally.sayT > 0) ally.sayT -= dt;
-  const { dx, dy } = allyFollow(dt, S.speed);
+  const { dx, dy } = allyClones.includes(ally) ? cloneFollow(dt, S.speed) : allyFollow(dt, S.speed);
 
   // --- Viser l'ennemi le plus proche à portée ---
   const range = Math.min(ALLY_RANGE, weapon.range * S.range);
@@ -222,8 +242,8 @@ function drawAlly(inLair = false) {
   ally.bubbleTop = ally.y - r * (loanneHat() ? 2.2 : 1.5);
 }
 
-function drawAllyClone() {
-  if (allyClone.on && G && !G.lair && !G.sandbox) asClone(() => drawAlly());
+function drawAllyClones() {
+  if (G && !G.lair && !G.sandbox) asClones(() => drawAlly());
 }
 
 // Dessinée après Tatoune pour rester au premier plan

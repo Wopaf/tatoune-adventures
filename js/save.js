@@ -21,7 +21,8 @@ function defaultSave() {
     hat: null,            // id du chapeau équipé (null = aucun)
     outfits: [],          // ids des tenues obtenues (la tenue de base est toujours là)
     outfit: null,         // id de la tenue portée (null = tenue de base)
-    gadget: 'dash',       // id du gadget équipé (lancé avec Espace, voir gadgets.js)
+    gadget: 'sock',       // id du gadget équipé (lancé avec Espace, voir gadgets.js)
+    storyBosses: { therese: false, jeje: false, valentin: false }, // boss déjà battus en mode Histoire (débloquent des gadgets)
     reticles: [],         // ids des réticules achetés (la « Croix » de base est toujours là, voir reticles.js)
     reticle: null,        // id du réticule équipé (null = Croix)
     glasses: [],          // ids des lunettes achetées
@@ -83,7 +84,10 @@ function normalizeSave(raw) {
     hat: typeof raw.hat === 'string' ? raw.hat : null,
     outfits: Array.isArray(raw.outfits) ? raw.outfits : [],
     outfit: typeof raw.outfit === 'string' ? raw.outfit : null,
-    gadget: typeof raw.gadget === 'string' ? raw.gadget : 'dash',
+    gadget: typeof raw.gadget === 'string' ? raw.gadget : 'sock',
+    // Ancienne sauvegarde (sans cette information) : on se fie aux boss déjà vaincus, tous modes confondus
+    storyBosses: Object.fromEntries(Object.keys(def.storyBosses).map(k => [k,
+      !!(raw.storyBosses ? raw.storyBosses[k] : raw.stats?.killsByType?.[k] || (k === 'valentin' && raw.stats?.wins))])),
     reticles: Array.isArray(raw.reticles) ? raw.reticles : [],
     reticle: typeof raw.reticle === 'string' ? raw.reticle : null,
     glasses: Array.isArray(raw.glasses) ? raw.glasses : [],

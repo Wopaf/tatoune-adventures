@@ -303,13 +303,11 @@ function shopItems() {
 
 const pipsHtml = (l, max) => `<div class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div>`;
 
-// animate : rejoue l'animation d'entrée de la liste (ouverture, changement d'onglet) ;
-// pas quand on sélectionne ou achète un article
 // Couleur d'accent d'un article : celle de l'arme, violet pour les chapeaux et les tenues, cyan pour les réticules
 const shopAccent = it => (shopTab === 'weapons' ? it.data.color : shopTab === 'reticles' ? '#3d8bff' : shopTab === 'chests' ? '#ffc21f' : shopTab === 'glasses' ? '#9b5cff' : '#ff5fd2');
 
 // pose : le chapeau ou les lunettes choisis tombent sur la tête de Tatoune en rebondissant
-function renderShop(animate = false, pose = animate) {
+function renderShop(opening = false, pose = opening) { // opening : ouverture ou changement d'onglet
   refreshCoins();
   for (const t of document.querySelectorAll('[data-shoptab]')) t.classList.toggle('active', t.dataset.shoptab === shopTab);
   $('shop-intro').textContent = SHOP_INTRO[shopTab];
@@ -321,15 +319,13 @@ function renderShop(animate = false, pose = animate) {
   }
 
   const list = $('shop-list');
-  list.classList.toggle('anim', animate);
   list.innerHTML = '';
-  items.forEach((it, i) => {
+  items.forEach(it => {
     const row = document.createElement('div');
     row.className = 'shop-item' + (it.owned ? ' owned' : '') + (it.id === shopSel[shopTab] ? ' sel' : '');
     row.style.setProperty('--ic', shopAccent(it));
-    row.style.setProperty('--i', i); // rang : décale l'animation d'apparition
     let price;
-    if (it.owned) price = `<span class="si-price done"><svg class="ico i-check"><use href="#i-check"/></svg>${it.max ? ' MAX' : ''}</span>`;
+    if (it.owned) price = `<span class="si-price done"><svg class="ico i-check"><use href="#i-check"/></svg> ${it.max ? 'Max' : 'Obtenu'}</span>`;
     else price = `<span class="si-price ${SAVE.coins < it.price ? 'poor' : ''}"><svg class="ico i-coins"><use href="#i-coins"/></svg> ${it.price}</span>`;
     row.innerHTML = `
       <div class="si-icon">${it.iconHtml || (it.icon ? ico(it.icon) : '')}</div>
@@ -606,18 +602,19 @@ const PICKERS = {
     word: ['tenue', 'tenues', 'débloquées'], color: '#3d8bff',
   },
   gadget: {
-    title: `${ico('zap')} Choisis ton gadget`, all: () => GADGETS, owned: () => true,
+    title: `${ico('zap')} Choisis ton gadget`, all: () => GADGETS, owned: () => true, locked: g => !isGadgetUnlocked(g),
     current: () => equippedGadget(), none: null,
-    // Carte détaillée : emblème lumineux, nom, recharge / durée, description
+    // Même carte que les armes et les modes de jeu : emblème, nom, description, recharge / durée, action
     card: (g, on) => `
       <span class="gc-emblem">${ico(g.icon)}</span>
       <span class="gc-name">${g.name}</span>
-      <span class="gc-meta">
-        <span class="gc-chip">${ico('refresh-cw')} ${g.cd} s</span>
-        <span class="gc-chip">${g.dur ? `${ico('timer')} ${g.dur} s` : `${ico('zap')} Instantané`}</span>
-      </span>
       <span class="gc-desc">${g.desc}</span>
-      ${on ? `<span class="gc-badge">${ico('check')} Équipé</span>` : ''}`,
+      <span class="gc-special">
+        <span title="Temps de recharge">${ico('refresh-cw')} ${g.cd} s</span>
+        <span title="Durée de l'effet">${g.dur ? `${ico('timer')} ${g.dur} s` : `${ico('zap')} Instantané`}</span>
+      </span>
+      ${isGadgetUnlocked(g) ? `<span class="mode-go">${on ? `${ico('check')} Équipé` : `Équiper ${ico('chevron-right')}`}</span>`
+    : `<span class="gc-lock">${ico('lock')} <span>Bats <b>${ENEMY_TYPES[g.boss].name}</b> en mode Histoire</span></span>`}`,
     equip: g => equipGadget(g.id), refresh: () => { renderGadgetButton(); renderCharacter(); },
     note: 'Le gadget se lance avec <b>Espace</b> pendant la partie.',
   },
@@ -649,6 +646,7 @@ function fillPicker(kind, grid, note, picked) {
       b.className = 'gadget-card' + (on ? ' on' : '');
       b.style.setProperty('--gc', item.color);
       b.innerHTML = P.card(item, on);
+      if (P.locked(item)) { b.classList.add('locked'); b.disabled = true; }
     } else {
       b.className = 'hat-tile' + (on ? ' on' : '') + (item ? '' : ' none');
       b.style.setProperty('--i', grid.children.length);
@@ -851,27 +849,52 @@ $('btn-resetriddle').onclick = () => {
   toast(`${ico('undo-2')} Énigme réinitialisée : indices, fin du jeu et Bac à sable effacés.`, 'ok');
 };
 
-// Bouton de test : retire les objets débloqués (armes, chapeaux, tenues, lunettes, réticules) et remet les succès à zéro.
+// Bouton de test : retire les objets débloqués (armes, chapeaux, tenues, lunettes, réticules, gadgets) et remet les succès à zéro.
 // Les statistiques sont gardées : un succès déjà rempli redevient « à récupérer ». Deux clics, car on ne peut pas revenir en arrière.
-let resetItemsTimer = 0;
-$('btn-resetitems').onclick = e => {
-  const b = e.currentTarget, label = b.querySelector('span');
-  const idle = () => { clearTimeout(resetItemsTimer); resetItemsTimer = 0; label.textContent = 'Réinitialiser objets et succès'; };
-  if (!resetItemsTimer) {
+// Bouton à deux clics : le premier demande confirmation pendant 3 s, le second lance l'action
+function confirmButton(id, text, action) {
+  const b = $(id), label = b.querySelector('span');
+  let timer = 0;
+  const idle = () => { clearTimeout(timer); timer = 0; label.textContent = text; };
+  b.onclick = () => {
+    if (timer) { idle(); action(); return; }
     label.textContent = 'Cliquer encore pour confirmer';
-    resetItemsTimer = setTimeout(idle, 3000);
-    return;
-  }
-  idle();
+    timer = setTimeout(idle, 3000);
+  };
+}
+
+confirmButton('btn-resetitems', 'Réinitialiser objets et succès', () => {
   const def = defaultSave();
-  for (const k of ['weapons', 'hats', 'hat', 'outfits', 'outfit', 'glasses', 'glass', 'reticles', 'reticle', 'loanne', 'achievements']) SAVE[k] = def[k];
+  for (const k of ['weapons', 'hats', 'hat', 'outfits', 'outfit', 'glasses', 'glass', 'reticles', 'reticle', 'loanne', 'achievements', 'gadget', 'storyBosses']) SAVE[k] = def[k];
   Object.assign(SAVE.newItems, { weapons: [], hats: [], outfits: [], glasses: [] });
   checkAchievements(true); // succès déjà remplis : sans messages
   persist();
   refreshNewDots(); renderCharacter();
   playSfx('levelup');
   toast(`${ico('undo-2')} Objets débloqués et succès réinitialisés.`, 'ok');
-};
+});
+
+// Bouton de test : pièces et points d'amélioration à zéro, améliorations achetées comprises. Les objets et les statistiques sont gardés.
+confirmButton('btn-resetmoney', 'Réinitialiser pièces et améliorations', () => {
+  SAVE.coins = 0;
+  SAVE.gems = 0;
+  SAVE.passives = {};
+  persist();
+  refreshCoins(); refreshUpgradeButton(); renderCharacter();
+  playSfx('levelup');
+  toast(`${ico('undo-2')} Pièces, points d'amélioration et améliorations remis à zéro.`, 'ok');
+});
+
+// Bouton de test : toute la progression repart de zéro, comme une première partie (aussi dans la sauvegarde en ligne).
+// On garde le compte, les scores déjà publiés dans le classement mondial et les cadeaux déjà reçus (sinon ils seraient redonnés).
+const RESET_KEEP = ['name', 'account', 'accountOnline', 'globalSent', 'globalSentName', 'survivorSent', 'survivorSentName', 'gifts'];
+confirmButton('btn-resetall', 'Réinitialiser toute la progression', () => {
+  replaceSave(Object.fromEntries(RESET_KEEP.filter(k => k in SAVE).map(k => [k, SAVE[k]])));
+  persist();
+  openScreen('menu');
+  playSfx('levelup');
+  toast(`${ico('undo-2')} Toute la progression a été remise à zéro.`, 'ok');
+});
 
 /* Boutons de test : cachés, visibles seulement après avoir tapé le code secret dans le menu.
  * Ils disparaissent dès qu'on quitte le menu ou qu'on recharge la page.
@@ -905,6 +928,9 @@ for (const page of document.querySelectorAll('.overlay.page')) {
   page.addEventListener('scroll', () => page.classList.toggle('scrolled', page.scrollTop > 4), { passive: true });
 }
 
+// Aperçus animés des menus : 30 images par seconde suffisent (moitié moins de travail pour un petit PC)
+const PREVIEW_MS = 1000 / 30 - 4; // marge : sur un écran 60 Hz, une image sur deux
+
 // Tatoune animé (il marche sur place, comme en jeu)
 let charRaf = 0;
 function startCharacterPreview() {
@@ -923,29 +949,36 @@ function startCharacterPreview() {
   const stage = $('char-canvas').parentElement;
   let CW = 0, CH = 0, gT, gL;
   const fitStages = () => {
-    const h = Math.max(80, Math.floor(Math.min(stage.clientHeight - 24, stage.clientWidth * 1.05)));
+    // 74 : place du bouton « Personnaliser » en bas du cadre (--foot dans style.css) + marge en haut
+    const h = Math.max(80, Math.floor(Math.min(stage.clientHeight - 74, stage.clientWidth * 1.05)));
     if (h === CH) return;
     CH = h; CW = Math.round(h * 0.95);
     gT = prep('char-canvas', CW, CH); gL = prep('char-canvas-l', CW, CH);
     stage.closest('.cp-team').style.setProperty('--ch', CH + 'px'); // taille du socle
   };
   const t0 = performance.now();
+  let lastDraw = -Infinity;
   const loop = now => {
     if (state !== 'character') return; // on s'arrête dès qu'on quitte la page
+    charRaf = requestAnimationFrame(loop);
+    if (now - lastDraw < PREVIEW_MS) return;
+    lastDraw = now;
     const t = (now - t0) / 1000;
-    fitStages();
-    gT.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawPlayerPreview(gT, CW, CH, t, equippedHat(), equippedOutfit(), equippedGlasses());
-    gL.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawPlayerPreview(gL, CW, CH, t + 0.37, loanneHat(), loanneOutfit(), loanneGlasses(), 'loanne');
+    const dressing = !$('equip-modal').classList.contains('hidden');
+    if (!dressing || !gT) { // cachés derrière la fenêtre « Personnaliser » : pas la peine de les dessiner
+      fitStages();
+      gT.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawPlayerPreview(gT, CW, CH, t, equippedHat(), equippedOutfit(), equippedGlasses());
+      gL.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawPlayerPreview(gL, CW, CH, t + 0.37, loanneHat(), loanneOutfit(), loanneGlasses(), 'loanne');
+    }
     // Fenêtre « Personnaliser » ouverte : le personnage habillé, à gauche de la liste
-    if (!$('equip-modal').classList.contains('hidden')) {
+    if (dressing) {
       const h = Math.max(120, Math.floor(Math.min(eStage.clientHeight - 20, eStage.clientWidth * 1.05)));
       if (h !== EH) { EH = h; EW = Math.round(h * 0.95); gE = prep('equip-canvas', EW, EH); }
       gE.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawPlayerPreview(gE, EW, EH, t, curHat(), curOutfit(), curGlasses(), charWho);
     }
-    charRaf = requestAnimationFrame(loop);
   };
   charRaf = requestAnimationFrame(loop);
 }
@@ -1157,3 +1190,12 @@ window.addEventListener('resize', refreshWeaponNav);
 const weaponNavObs = new ResizeObserver(() => refreshWeaponNav());
 weaponNavObs.observe($('weapons'));
 new MutationObserver(() => requestAnimationFrame(refreshWeaponNav)).observe($('weapons'), { childList: true });
+
+/* ---------- Panneau « Jouable uniquement sur PC » ----------
+ * Affiché par style.css (#pc-only) sur téléphone, tablette ou fenêtre très étroite. */
+const pcOnly = $('pc-only');
+$('po-url').textContent = location.href; // adresse à recopier sur l'ordinateur
+pcOnly.addEventListener('pointerdown', e => e.stopPropagation()); // toucher le panneau ne lance pas la musique
+window.addEventListener('resize', () => { // fenêtre rétrécie en pleine partie : pause
+  if (state === 'playing' && getComputedStyle(pcOnly).display !== 'none') setPause(true);
+});

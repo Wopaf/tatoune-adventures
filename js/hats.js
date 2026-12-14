@@ -688,7 +688,7 @@ function openBox() {
 /* Dessine un chapeau dans le repère de la tête (utilisé par drawCharacter) */
 function drawHat(h, u, flash) {
   ctx.save();
-  h.draw(u, flash ? '#ffffff' : null);
+  h.draw(u, typeof flash === 'string' ? flash : flash ? '#ffffff' : null); // texte : teinte (feu, glace)
   ctx.restore();
 }
 
