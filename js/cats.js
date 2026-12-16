@@ -3,8 +3,9 @@
 /* =====================================================================
  *  Les deux chats (en bas à gauche de l'écran, pendant la partie)
  *  - le Maine Coon gris-bleu dort tout le temps (respiration + « z z z ») ;
- *  - le tigré argenté est réveillé : ses yeux suivent le curseur, il cligne,
- *    remue la queue et commente la partie dans une petite bulle.
+ *  - le tigré brun clair est réveillé : ses yeux suivent le curseur, il cligne,
+ *    remue la queue et commente la partie dans une petite bulle ; il porte le chapeau et les lunettes
+ *    du personnage principal (Tatoune en Histoire, le personnage choisi en Survivor).
  *
  *  game.js appelle : catReset() au début d'une partie, catEvent(nom) quand
  *  il se passe quelque chose, catsUpdate(dt) à chaque image, drawCats() au rendu.
@@ -109,7 +110,7 @@ function fluffyEllipse(cx, cy, rx, ry, n, amp, rot = 0) {
 /* Chat endormi : Maine Coon gris-bleu à poil long, roulé en boule
  * (gros poils, collerette crème, queue très touffue, oreilles à plumets). x, y = sol au centre ; k = échelle */
 function drawSleepyCat(x, y, k, t) {
-  const fur = '#8b919c', dark = '#5b616c', cream = '#d9cdb5';
+  const fur = '#8f7f70', dark = '#5f5147', cream = '#dccfb6'; // gris-brun (un peu marron)
   const breathe = 1 + Math.sin(t * 1.8) * 0.045;
   ctx.lineWidth = 2.4 * k; ctx.strokeStyle = CAT_LINE; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   // Ombre
@@ -178,7 +179,7 @@ function drawSleepyCat(x, y, k, t) {
  * ses yeux (jaune-vert) suivent le curseur. x, y = sol au centre */
 function drawAwakeCat(x, y, k, t) {
   ctx.lineWidth = 2.4 * k; ctx.strokeStyle = CAT_LINE; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const fur = '#a7aaae', light = '#cfd1d3', stripe = '#2b2d31';
+  const fur = '#a99381', light = '#d8cab9', stripe = '#30251d'; // tigré brun clair
   // Ombre
   ctx.fillStyle = 'rgba(0,0,0,.35)';
   ctx.beginPath(); ctx.ellipse(x, y, 30 * k, 6 * k, 0, 0, TAU); ctx.fill();
@@ -264,7 +265,25 @@ function drawAwakeCat(x, y, k, t) {
       ctx.beginPath(); ctx.moveTo(hx + s * 9 * k, hy + 7 * k); ctx.lineTo(hx + s * 28 * k, hy + (7 + wy * 1.6) * k); ctx.stroke();
     }
   }
-  return { headX: hx, headTop: hy - 26 * k };
+  const hatOn = drawCatGear(hx, hy, k);
+  return { headX: hx, headTop: hy - (hatOn ? 38 : 26) * k }; // avec un chapeau, la bulle monte un peu
+}
+
+/* Chapeau et lunettes du personnage principal sur le chat qui parle :
+ * Tatoune en mode Histoire, le personnage choisi en Survivor (equippedHat / equippedGlasses passent par gearOf).
+ * Mêmes dessins que sur les têtes : origine au centre de la tête, u = demi-hauteur de la tête. */
+function drawCatGear(hx, hy, k) {
+  const gl = typeof equippedGlasses === 'function' ? equippedGlasses() : null;
+  const hat = typeof equippedHat === 'function' ? equippedHat() : null;
+  if (gl) { // les verres tombent sur ses yeux (±8,5 k ; yeux des lunettes à ±0,29 u, 0,095 u sous le centre)
+    const u = 8.5 * k / GL_EYE_X;
+    ctx.save(); ctx.translate(hx, hy - 1 * k - GL_EYE_Y * u); drawGlasses(gl, u, false); ctx.restore();
+  }
+  if (hat) { // posé sur le haut du crâne, entre les oreilles
+    const u = 21 * k;
+    ctx.save(); ctx.translate(hx, hy - 4 * k); drawHat(hat, u, false); ctx.restore();
+  }
+  return !!hat;
 }
 
 /* Dessin des deux chats, en coordonnées écran (appelé à la fin du rendu) */
@@ -274,7 +293,7 @@ function drawCats() {
   const groundY = VH - 2 * k; // les chats sont posés sur le bord bas de l'écran
   ctx.save();
   drawSleepyCat(70 * k, groundY, k, t);
-  const head = drawAwakeCat(160 * k, groundY, k, t);
+  const head = drawAwakeCat(128 * k, groundY, k, t); // collé au chat endormi
   ctx.restore();
   // La bulle se place au-dessus du chat réveillé
   catBubble.style.left = Math.max(8, head.headX - 28 * k) + 'px';

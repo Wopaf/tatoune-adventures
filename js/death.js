@@ -165,7 +165,7 @@ function drawDeathPlayer(D, r) {
   ctx.translate(-player.x, -ground);
   const o = equippedOutfit();
   drawCharacter(player.x, player.y, r, {
-    body: '#4dd0e1', look: LOOKS.player, hat: equippedHat(), outfit: o, glasses: equippedGlasses(), feet: o.feet,
+    body: TATOUNE_BODY, look: slotLook('tatoune'), hat: equippedHat(), outfit: o, glasses: equippedGlasses(), feet: o.feet,
     lineW: 2.5, headShadow: true, flash: !D.calm && t < DEATH.stop && Math.floor(t * 25) % 2 === 0,
     lookX: ax, lookY: 0.2, walk: 0, moving: false,
     groundY: player.y + 1e5, // son ombre est dessinée plus haut, à plat

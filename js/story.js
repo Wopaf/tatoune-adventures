@@ -11,21 +11,27 @@ const SPEAKERS = {
   tatoune: { name: 'Tatoune', side: 'left' },
   mechant: { name: VILLAIN_NAME, side: 'right' },
   // Famille libérée (repère de Valentin) : portrait dessiné comme en jeu
-  loanne: { name: 'Loanne', side: 'left', ally: true }, // l'équipière : toujours à gauche de Tatoune
+  loane: { name: 'Loane', side: 'left', ally: true }, // l'équipière : toujours à gauche de Tatoune
   capucine: { name: 'Capucine', side: 'right', key: 'runner' },
   adelaide: { name: 'Adélaïde', side: 'right', key: 'shooter' },
   therese: { name: 'Thérèse', side: 'right', key: 'therese' },
   jeje: { name: 'Jéjé', side: 'right', key: 'jeje' },
 };
 
-/* ---------- Énigme : 4 indices remis dans le repère de Valentin ----------
- * Un indice par victoire contre Valentin, dans cet ordre. key = membre de la famille (ENEMY_TYPES) */
+/* ---------- Code secret : 4 clés USB remises dans le repère de Valentin ----------
+ * Une clé par victoire contre Valentin, dans cet ordre. key = membre de la famille (ENEMY_TYPES),
+ * part = morceau du code de l'ordinateur. Mis bout à bout, ils donnent PC_CODE (computer.js) : 5 8 42 37. */
 const CLUES = [
-  { key: 'runner',  name: 'Capucine', text: "Le jour de la date d'anniversaire de Capucine" },
-  { key: 'shooter', name: 'Adélaïde', text: 'Indice n°2 (à écrire)' },
-  { key: 'therese', name: 'Thérèse',  text: 'Indice n°3 (à écrire)' },
-  { key: 'jeje',    name: 'Jéjé',     text: 'Indice n°4 (à écrire)' },
+  { key: 'runner',  name: 'Capucine', part: '5' },
+  { key: 'shooter', name: 'Adélaïde', part: '8' },
+  { key: 'therese', name: 'Thérèse',  part: '42' },
+  { key: 'jeje',    name: 'Jéjé',     part: '37' },
 ];
+// Picto clé USB (dessiné ici : la bibliothèque de pictos n'en a pas)
+const USB_SVG = `<svg class="usb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="7" y="9" width="10" height="13" rx="2"/><path d="M9 9V3h6v6"/><path d="M11 5.5h0M13 5.5h0"/><path d="M10 15h4"/></svg>`;
+// Code assemblé avec les clés déjà récupérées : « 5 · 8 · ?? · ?? »
+const usbCodeSoFar = found => CLUES.map((c, i) => i < found ? c.part : '?'.repeat(c.part.length)).join(' · ');
 
 /* ---------- Lore (affiché dans l'encyclopédie, onglet Histoire) ---------- */
 const LORE = [
@@ -60,9 +66,9 @@ const LORE = [
   },
   {
     title: '<svg class="ico i-users"><use href="#i-users"/></svg> La famille clonée',
-    text: `<b>Loanne</b>, toujours partante pour tout : elle a échappé aux capsules et se bat à tes côtés.<br>
+    text: `<b>Loane</b>, toujours partante pour tout : elle a échappé aux capsules et se bat à tes côtés.<br>
     <b>Les Mini Valentin</b>, petites copies du Techno-Sorcier, imprimées par centaines chaque nuit.<br>
-    <b>Capucine</b>, la plus jeune cousine de Tatoune et Loanne, toujours pressée, toujours la première partout.<br>
+    <b>Capucine</b>, la plus jeune cousine de Tatoune et Loane, toujours pressée, toujours la première partout.<br>
     <b>Adélaïde</b>, leur autre cousine, championne incontestée du lance-pierre aux fêtes de famille : sa copie vise juste… et loin.<br>
     <b>Thérèse</b>, leur tante, cheffe de la tribu. Même copiée, les petits se rassemblent autour d'elle.<br>
     <b>Jéjé</b>, leur père, un costaud, ancien rugbyman. Sa copie ne connaît qu'un réglage : <i>foncer</i>.`,
@@ -90,15 +96,15 @@ const DIALOGUES = [
     id: 'intro', first: true,
     lines: [
       ['mechant', 'Tiens, tiens… Tatoune. Je t\'attendais.'],
-      ['loanne', 'Et moi, tu m\'attendais aussi ?'],
-      ['mechant', 'Loanne ?! Comment es-tu sortie de ta capsule ?'],
-      ['loanne', 'Tu as oublié de fermer le couvercle. Comme d\'habitude.'],
+      ['loane', 'Et moi, tu m\'attendais aussi ?'],
+      ['mechant', 'Loane ?! Comment es-tu sortie de ta capsule ?'],
+      ['loane', 'Tu as oublié de fermer le couvercle. Comme d\'habitude.'],
       ['tatoune', 'Où est le reste de ma famille ?!'],
       ['mechant', 'En sécurité. Endormie dans mes capsules, sous la colline. Ils ne manquent de rien… sauf de toi.'],
       ['tatoune', 'Libère-les tout de suite !'],
       ['mechant', 'Les libérer ? Je les ai améliorés ! Regarde : un Mini Valentin, deux Mini Valentin… cent Mini Valentin ! Une armée qui obéit, enfin.'],
       ['tatoune', 'Ce ne sont que des copies. Ma vraie famille, je vais la chercher.'],
-      ['loanne', 'On va la chercher. Je viens avec toi, et j\'ai la même arme que toi.'],
+      ['loane', 'On va la chercher. Je viens avec toi, et j\'ai la même arme que toi.'],
       ['mechant', 'Alors survis, Tatoune. Mon armée t\'attend… et elle a tes yeux.'],
     ],
   },
@@ -108,7 +114,7 @@ const DIALOGUES = [
     lines: [
       ['mechant', 'Encore toi ? Tu ne lâches donc jamais rien ?'],
       ['tatoune', 'Jamais quand il s\'agit de ma famille.'],
-      ['loanne', 'Et moi non plus, au cas où tu m\'aurais oubliée.'],
+      ['loane', 'Et moi non plus, au cas où tu m\'aurais oubliée.'],
       ['mechant', 'Parfait. J\'ai imprimé deux cents Mini Valentin cette nuit. Ils ont hâte de te serrer dans leurs bras.'],
       ['tatoune', 'Ils serrent un peu trop fort, tes copies.'],
     ],
@@ -121,7 +127,7 @@ const DIALOGUES = [
       ['tatoune', 'Ça a très bien marché la dernière fois.'],
       ['mechant', 'La dernière fois, je n\'avais pas encore réglé le Duplicateur sur « vitesse maximale ».'],
       ['tatoune', 'Alors je tirerai plus vite.'],
-      ['loanne', 'Et moi, je tirerai juste à côté. Ça fait deux {weapon}.'],
+      ['loane', 'Et moi, je tirerai juste à côté. Ça fait deux {weapon}.'],
     ],
   },
   {
@@ -132,7 +138,7 @@ const DIALOGUES = [
       ['tatoune', 'Aujourd\'hui, je fais mieux.'],
       ['mechant', 'C\'est ce que tu dis à chaque fois.'],
       ['tatoune', 'Et à chaque fois, je reviens.'],
-      ['loanne', 'On revient. À deux, ce record ne tiendra pas longtemps.'],
+      ['loane', 'On revient. À deux, ce record ne tiendra pas longtemps.'],
     ],
   },
   {
@@ -143,7 +149,7 @@ const DIALOGUES = [
       ['mechant', 'Parce que toi, tu as une famille qui t\'aime. Moi, je n\'avais que mes machines.'],
       ['mechant', 'Alors j\'ai décidé de fabriquer la mienne. Plus grande. Plus obéissante. Meilleure.'],
       ['tatoune', 'Une famille, ça ne se fabrique pas. Ça se protège.'],
-      ['loanne', 'Et la nôtre se défend. Tu vas t\'en rendre compte.'],
+      ['loane', 'Et la nôtre se défend. Tu vas t\'en rendre compte.'],
       ['mechant', 'Belles paroles. Voyons combien de vagues elles tiennent.'],
     ],
   },
@@ -154,7 +160,7 @@ const DIALOGUES = [
       ['mechant', 'Mes Capucines sont mes préférées. Petites, rapides, obéissantes.'],
       ['tatoune', 'Ma cousine Capucine, la vraie, n\'a jamais obéi à personne.'],
       ['mechant', '… J\'ai corrigé ce défaut.'],
-      ['loanne', 'Corrigé ? On va la retrouver, la vraie. Avec tous ses défauts.'],
+      ['loane', 'Corrigé ? On va la retrouver, la vraie. Avec tous ses défauts.'],
     ],
   },
   {
@@ -165,7 +171,7 @@ const DIALOGUES = [
       ['mechant', 'La vraie, peut-être. La mienne vise les mouches. Et toi.'],
       ['tatoune', 'Elle visait déjà mal au lance-pierre, ton clone n\'y changera rien.'],
       ['mechant', 'Elle visait mal ? … Je vais vérifier les réglages.'],
-      ['loanne', 'Pendant que tu vérifies, nous, on s\'occupe de tes copies.'],
+      ['loane', 'Pendant que tu vérifies, nous, on s\'occupe de tes copies.'],
     ],
   },
   {
@@ -176,7 +182,7 @@ const DIALOGUES = [
       ['mechant', 'Elle fait une générale parfaite. Les petites Capucines l\'écoutent au doigt et à l\'œil.'],
       ['tatoune', 'La vraie Thérèse t\'aurait déjà privé de dessert pour dix ans.'],
       ['mechant', 'Heureusement, la mienne ne fait pas de desserts. Seulement des cercles de projectiles.'],
-      ['loanne', 'Tata va être furieuse quand elle saura ça. Et elle saura.'],
+      ['loane', 'Tata va être furieuse quand elle saura ça. Et elle saura.'],
     ],
   },
   {
@@ -186,7 +192,7 @@ const DIALOGUES = [
       ['mechant', 'As-tu croisé la copie de ton père ? Je l\'ai réglé sur « charge ». Uniquement « charge ».'],
       ['tatoune', 'Mon vrai père sait au moins freiner.'],
       ['mechant', 'Les freins étaient en option. Je n\'ai pas pris l\'option.'],
-      ['loanne', 'Pas de freins ? Alors on s\'écarte, et il fonce dans le mur.'],
+      ['loane', 'Pas de freins ? Alors on s\'écarte, et il fonce dans le mur.'],
     ],
   },
   {
@@ -197,7 +203,7 @@ const DIALOGUES = [
       ['tatoune', 'Autant de fois qu\'il le faudra.'],
       ['mechant', 'Ma Fabrique tourne jour et nuit. Mes copies ne se fatiguent jamais.'],
       ['tatoune', 'Moi non plus.'],
-      ['loanne', 'Et nous, on est deux.'],
+      ['loane', 'Et nous, on est deux.'],
     ],
   },
   {
@@ -207,7 +213,7 @@ const DIALOGUES = [
       ['mechant', 'Tiens bon jusqu\'à la vague {final}, Tatoune… et je viendrai m\'occuper de toi en personne.'],
       ['tatoune', 'Enfin ! J\'en ai assez de tes copies.'],
       ['mechant', 'Prépare-toi. Mes sorts et mes machines ne pardonnent pas.'],
-      ['loanne', 'On t\'attendra de pied ferme. Toutes tes copies d\'abord, toi ensuite.'],
+      ['loane', 'On t\'attendra de pied ferme. Toutes tes copies d\'abord, toi ensuite.'],
     ],
   },
   {
@@ -218,7 +224,7 @@ const DIALOGUES = [
       ['tatoune', 'Et pourtant, ma famille est toujours dans tes capsules.'],
       ['mechant', 'Cette fois, je n\'arriverai qu\'à la vague {final}. D\'ici là, mon armée t\'aura usé jusqu\'à l\'os.'],
       ['tatoune', 'Je t\'attendrai. Comme la dernière fois.'],
-      ['loanne', 'On t\'attendra. Et cette fois encore, on ira chercher la famille ensemble.'],
+      ['loane', 'On t\'attendra. Et cette fois encore, on ira chercher la famille ensemble.'],
     ],
   },
 ];
@@ -249,7 +255,7 @@ function fillVars(text) {
 /* ---------- Lecteur de dialogue ---------- */
 const dlg = {
   el: $('dialogue'), name: $('dlg-name'), text: $('dlg-text'),
-  pLeft: $('dlg-left'), pRight: $('dlg-right'), pLoanne: $('dlg-loanne-p'),
+  pLeft: $('dlg-left'), pRight: $('dlg-right'), pLoane: $('dlg-loane-p'),
   lines: [], i: 0, shown: 0, full: '', timer: null, onDone: null,
 };
 
@@ -274,14 +280,14 @@ function drawDialogueFamily(key) {
   drawFamilyPreview(g, key, W, H);
 }
 
-/* Portrait de Loanne, à gauche de Tatoune, avec l'équipement choisi dans la page Personnages */
-function drawDialogueLoanne() {
-  const c = $('dlg-loanne'), W = 150, H = 192, dpr = Math.min(window.devicePixelRatio || 1, 2);
+/* Portrait de Loane, à gauche de Tatoune, avec l'équipement choisi dans la page Personnages */
+function drawDialogueLoane() {
+  const c = $('dlg-loane'), W = 150, H = 192, dpr = Math.min(window.devicePixelRatio || 1, 2);
   c.width = W * dpr; c.height = H * dpr;
   c.style.width = W + 'px'; c.style.height = H + 'px';
   const g = c.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawPlayerPreview(g, W, H, 0, loanneHat(), loanneOutfit(), loanneGlasses(), 'loanne');
+  drawPlayerPreview(g, W, H, 0, loaneHat(), loaneOutfit(), loaneGlasses(), 'loane');
 }
 
 /* Portrait de Valentin : dessiné exactement comme en jeu (cape, haut-de-forme, lunettes, aura),
@@ -298,9 +304,9 @@ function drawDialogueValentin() {
 function startDialogue(dialogue, onDone) {
   drawDialogueValentin();
   drawDialogueTatoune();
-  drawDialogueLoanne();
+  drawDialogueLoane();
   // Dialogue avec la famille (repère de Valentin) : le portrait de droite reste celui de la famille
-  // pendant tout le dialogue, même quand Tatoune ou Loanne parlent (plus de Valentin grisé)
+  // pendant tout le dialogue, même quand Tatoune ou Loane parlent (plus de Valentin grisé)
   const fam = dialogue.lines.map(([w]) => SPEAKERS[w]).find(sp => sp && sp.key);
   dlg.pRight.classList.toggle('family', !!fam);
   if (fam) drawDialogueFamily(fam.key);
@@ -318,9 +324,9 @@ function showLine() {
   dlg.full = fillVars(raw);
   dlg.shown = 0;
   dlg.name.textContent = sp.name;
-  dlg.name.className = 'dlg-name ' + sp.side + (who === 'loanne' ? ' loanne' : '');
+  dlg.name.className = 'dlg-name ' + sp.side + (who === 'loane' ? ' loane' : '');
   dlg.pLeft.classList.toggle('active', who === 'tatoune');
-  dlg.pLoanne.classList.toggle('active', who === 'loanne');
+  dlg.pLoane.classList.toggle('active', who === 'loane');
   dlg.pRight.classList.toggle('active', sp.side === 'right');
   // Membre de la famille qui parle : son portrait s'affiche à droite (à la place de Valentin)
   if (sp.key) drawDialogueFamily(sp.key);

@@ -4,13 +4,43 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tatoune Adventure's</title>
+  <!-- Écran noir d'ouverture : affiché avant même le chargement de style.css et des polices.
+       Jamais sur téléphone ou tablette : seul l'écran « Jouable uniquement sur PC » s'y affiche (même règle que dans style.css) -->
+  <style>
+    html, body { background: #000; }
+    #splash { position: fixed; inset: 0; z-index: 95; background: #000; }
+    #splash.hidden { display: none; }
+    @media (max-width: 700px), (hover: none) and (pointer: coarse) { #splash { display: none !important; } }
+  </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Exo+2:ital,wght@0,400;0,600;0,800;1,700;1,900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <!-- Ouverture du jeu : écran noir de 5 s (conseil plein écran, petit cercle de chargement, fausse barre de chargement, pourcentage), puis l'écran « Jouer ».
+       Premier élément de la page et style de base écrit dans <head> : la toute première image affichée est noire -->
+  <div id="splash" class="splash" aria-live="polite">
+    <img class="splash-logo" src="assets/logo.png" alt="Tatoune Adventure's" draggable="false">
+    <div class="splash-msg">
+      <!-- Picto « information » écrit ici (et pas via icons.js) : visible dès la première image -->
+      <svg class="splash-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+      </svg>
+      <p class="splash-text">Pour une meilleure expérience, il est recommandé de jouer en plein écran</p>
+    </div>
+    <div class="splash-load">
+      <span class="splash-spin" aria-hidden="true"></span>
+      <div class="splash-bar"><i></i></div>
+      <span class="splash-pct">0 %</span>
+    </div>
+  </div>
+
   <canvas id="game"></canvas>
+  <!-- Vignetage : bords de l'écran assombris, par-dessus le jeu et sous l'interface (dégradé CSS fixe : ne coûte rien) -->
+  <div id="vignette" aria-hidden="true"></div>
+  <!-- Transition au choix de l'arme (game.js : launchRun) -->
+  <div id="run-wipe" class="run-wipe" aria-hidden="true"><i></i></div>
 
   <!-- HUD -->
   <div id="hud" class="hidden">
@@ -66,7 +96,7 @@
       <button id="tuto-finish" class="tuto-finish hidden" type="button"><svg class="ico i-check"><use href="#i-check"/></svg> Terminer le didacticiel</button>
     </div>
     <div id="banner"></div>
-    <button id="lair-clues-btn" class="lair-clues-btn" type="button" title="Énigmes connues (F)"><svg class="ico i-book-open-text"><use href="#i-book-open-text"/></svg> Énigmes <kbd>F</kbd></button>
+    <button id="lair-clues-btn" class="lair-clues-btn" type="button" title="Clés USB (F)"><svg class="ico i-book-open-text"><use href="#i-book-open-text"/></svg> Clés USB <kbd>F</kbd></button>
     <button id="lair-action" class="lair-action hidden" type="button"><svg class="ico i-zap"><use href="#i-zap"/></svg> <span>Libérer</span> <kbd>Espace</kbd></button>
   </div>
 
@@ -74,6 +104,8 @@
   <div id="start" class="overlay hidden">
     <h1 class="logo"><img src="assets/logo.png" alt="Tatoune Adventure's" draggable="false"></h1>
     <button id="btn-start" class="big start-btn"><svg class="ico i-play"><use href="#i-play"/></svg> Jouer</button>
+    <!-- Son et plein écran : déplacés ici tant que l'écran de démarrage est affiché (menu.js) -->
+    <div id="start-tools" class="start-tools"></div>
   </div>
 
   <!-- Première connexion : choix du pseudo (= le compte, sans mot de passe) -->
@@ -83,10 +115,15 @@
       <p class="login-text">Choisis ton pseudo pour commencer. C'est ton compte : il apparaîtra dans le classement.
         Sur un autre appareil, retape le même pseudo pour retrouver ton compte.</p>
       <input id="login-name" maxlength="16" placeholder="Ton pseudo" spellcheck="false">
+      <!-- Image de profil : tête d'un personnage ou picto (avatars.js) -->
+      <div id="login-av" class="login-av">
+        <div class="login-av-label">Choisis ton image de profil</div>
+        <div id="login-avatars" class="login-avatars" role="radiogroup" aria-label="Image de profil"></div>
+      </div>
       <div id="login-msg" class="login-msg"></div>
       <div class="login-btns">
-        <button type="submit" id="login-go" class="big"><svg class="ico i-play"><use href="#i-play"/></svg> C'est parti</button>
         <button type="button" id="login-cancel" class="secondary hidden">Annuler</button>
+        <button type="submit" id="login-go" class="big"><svg class="ico i-play"><use href="#i-play"/></svg> C'est parti</button>
       </div>
     </form>
   </div>
@@ -104,12 +141,12 @@
         <button id="btn-help" class="secondary"><svg class="ico i-circle-help"><use href="#i-circle-help"/></svg> Aide</button>
       </div>
       <button id="menu-chest" class="menu-chest hidden" type="button"></button>
-      <div class="sb-account"><svg class="ico i-user"><use href="#i-user"/></svg> <b id="sb-account"></b> <button id="sb-switch" class="secondary">Changer</button></div>
+      <div class="sb-account"><span id="sb-avatar"></span> <b id="sb-account"></b> <button id="sb-switch" class="secondary">Changer</button></div>
       <div id="test-tools" class="test-tools hidden">
         <button id="btn-freebox" class="text-btn" type="button"><svg class="ico i-gift"><use href="#i-gift"/></svg> Gagner un coffre</button>
         <button id="btn-freecoins" class="text-btn" type="button"><svg class="ico i-coins"><use href="#i-coins"/></svg> Gagner 500 pièces</button>
         <button id="btn-allcosmetics" class="text-btn" type="button"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Débloquer tous les cosmétiques</button>
-        <button id="btn-resetriddle" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> Réinitialiser l'énigme</button>
+        <button id="btn-resetriddle" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> Réinitialiser les clés USB</button>
         <button id="btn-resetitems" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser objets et succès</span></button>
         <button id="btn-resetmoney" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser pièces et améliorations</span></button>
         <button id="btn-resetall" class="text-btn danger" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser toute la progression</span></button>
@@ -117,8 +154,8 @@
     </div>
     <!-- En haut à droite : pièces, points d'amélioration -->
     <div class="menu-top">
-      <span class="wallet-chip coins" title="Pièces"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
-      <span class="wallet-chip gems" title="Points d'amélioration"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
+      <span class="wallet-chip coins"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
+      <span class="wallet-chip gems"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
     </div>
     <div class="menu-right">
       <!-- Tableaux des scores (menu.js) : le classement (Firebase) par défaut, ou mes scores via un bouton (Histoire ou Survivor). Le classement ne montre que le mode Survivor -->
@@ -199,34 +236,45 @@
       <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
       <h2>Personnages</h2>
       <div class="page-tools"><div class="wallet">
-          <span class="wallet-chip coins" title="Pièces"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
-          <span class="wallet-chip gems" title="Points d'amélioration"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
+          <span class="wallet-chip coins"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
+          <span class="wallet-chip gems"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
         </div></div>
     </header>
     <div class="page-body char-body">
       <!-- Tout tient dans l'écran, sans défilement :
-           [ Tatoune        ][ Loanne         ] [ Statistiques            ]
+           [ Tatoune        ][ Loane         ] [ Statistiques            ]
            [ Gadget             ][ Réticule   ] [ bouton « Améliorations » ]
            Les améliorations s'achètent dans une fenêtre (#upg-modal). -->
       <div class="cp">
         <div class="cp-main">
           <section class="char-panel cp-team">
+            <!-- Onglets : équipement du mode Histoire, ou du mode Survivor (personnage + tenue propres à ce mode, heroes.js) -->
+            <div class="tabs char-mode-tabs" role="tablist">
+              <button class="tab active" type="button" data-charmode="story"><svg class="ico i-book-open"><use href="#i-book-open"/></svg> Mode Histoire</button>
+              <button class="tab" type="button" data-charmode="survivor" title="Personnage et tenue utilisés seulement en mode Survivor"><svg class="ico i-hourglass"><use href="#i-hourglass"/></svg> Mode Survivor</button>
+            </div>
             <div class="char-card" data-who="tatoune">
               <div class="char-stage">
                 <div class="char-card-name">Tatoune</div>
                 <span class="cs-gem"></span>
                 <span class="cs-pad"></span>
                 <canvas id="char-canvas" class="char-canvas"></canvas>
-                <button class="char-custom" data-who="tatoune">Personnaliser</button>
+                <div class="char-actions">
+                  <button class="char-custom char-hero hidden" type="button" data-who="tatoune">Personnage</button>
+                  <button class="char-custom" type="button" data-who="tatoune">Personnaliser</button>
+                </div>
               </div>
             </div>
-            <div class="char-card loanne" data-who="loanne">
+            <div class="char-card loane" data-who="loane">
               <div class="char-stage">
-                <div class="char-card-name">Loanne</div>
+                <div class="char-card-name">Loane</div>
                 <span class="cs-gem"></span>
                 <span class="cs-pad"></span>
                 <canvas id="char-canvas-l" class="char-canvas"></canvas>
-                <button class="char-custom" data-who="loanne">Personnaliser</button>
+                <div class="char-actions">
+                  <button class="char-custom char-hero hidden" type="button" data-who="loane">Personnage</button>
+                  <button class="char-custom" type="button" data-who="loane">Personnaliser</button>
+                </div>
               </div>
             </div>
           </section>
@@ -241,7 +289,7 @@
                 <span class="eq-go"><svg class="ico i-chevron-right"><use href="#i-chevron-right"/></svg></span>
               </button>
             </div>
-            <p class="char-note gadget-note"><svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Loanne t'apporte parfois son soutien en utilisant ses gadgets secrets.</p>
+            <p class="char-note gadget-note"><svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Loane t'apporte parfois son soutien en utilisant ses gadgets secrets.</p>
           </section>
           <section class="char-panel char-equip char-reticle">
             <h3>Réticule</h3>
@@ -276,8 +324,8 @@
       <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
       <h2>Boutique</h2>
       <div class="page-tools"><div class="wallet">
-          <span class="wallet-chip coins" title="Pièces"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
-          <span class="wallet-chip gems" title="Points d'amélioration"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
+          <span class="wallet-chip coins"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
+          <span class="wallet-chip gems"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
         </div></div>
     </header>
     <div class="page-body shop-body">
@@ -304,8 +352,8 @@
       <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
       <h2>Succès</h2>
       <div class="page-tools"><div class="wallet">
-          <span class="wallet-chip coins" title="Pièces"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
-          <span class="wallet-chip gems" title="Points d'amélioration"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
+          <span class="wallet-chip coins"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
+          <span class="wallet-chip gems"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
         </div></div>
     </header>
     <div class="page-body">
@@ -426,7 +474,7 @@
       <button data-tab="hats" class="tab">Chapeaux<span class="new-dot hidden" data-new-for="hats"></span></button>
       <button data-tab="outfits" class="tab">Tenues<span class="new-dot hidden" data-new-for="outfits"></span></button>
       <button data-tab="glasses" class="tab">Lunettes<span class="new-dot hidden" data-new-for="glasses"></span></button>
-      <button data-tab="riddle" class="tab">Énigme<span class="new-dot hidden" data-new-for="riddle"></span></button>
+      <button data-tab="riddle" class="tab">Code secret<span class="new-dot hidden" data-new-for="riddle"></span></button>
     </div>
     <div id="codexbody"></div>
     </div>
@@ -436,8 +484,8 @@
   <div id="dialogue" class="overlay dialogue hidden">
     <div class="dlg-stage">
       <div class="dlg-left-group">
-        <div id="dlg-loanne-p" class="portrait loanne-p">
-          <canvas id="dlg-loanne" class="p-char-canvas"></canvas>
+        <div id="dlg-loane-p" class="portrait loane-p">
+          <canvas id="dlg-loane" class="p-char-canvas"></canvas>
         </div>
         <div id="dlg-left" class="portrait tatoune">
           <canvas id="dlg-tatoune" class="p-char-canvas"></canvas>
@@ -462,7 +510,7 @@
   <!-- Repère : indices connus (touche F) -->
   <div id="clue-panel" class="clue-panel hidden">
     <div class="clue-box">
-      <div class="clue-head"><h3><svg class="ico i-book-open-text"><use href="#i-book-open-text"/></svg> Énigmes connues</h3>
+      <div class="clue-head"><h3><svg class="ico i-book-open-text"><use href="#i-book-open-text"/></svg> Clés USB</h3>
         <button id="clue-close" class="modal-close secondary" title="Fermer (F ou Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button></div>
       <div id="clue-list" class="clue-list"></div>
     </div>
@@ -569,7 +617,19 @@
     </div>
   </div>
 
-  <!-- Fenêtre : équipement de Tatoune ou de Loanne (page Personnages) -->
+  <!-- Fenêtre : personnage de Tatoune ou de Loane pour le mode Survivor (page Personnages, onglet Survivor, heroes.js) -->
+  <div id="hero-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="hero-modal-title">
+    <div class="modal-box hero-box">
+      <header class="modal-head">
+        <h3 id="hero-modal-title"></h3>
+        <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
+      </header>
+      <div id="hero-list" class="hat-grid hero-grid"></div>
+      <p id="hero-note" class="modal-note"></p>
+    </div>
+  </div>
+
+  <!-- Fenêtre : équipement de Tatoune ou de Loane (page Personnages) -->
   <div id="equip-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="equip-modal-title">
     <div class="modal-box char-equip">
       <header class="modal-head">
@@ -600,7 +660,7 @@
     <div class="modal-box">
       <header class="modal-head">
         <h3 id="upg-modal-title"><svg class="ico i-trending-up"><use href="#i-trending-up"/></svg> Améliorations</h3>
-        <span class="wallet-chip gems" title="Points d'amélioration"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
+        <span class="wallet-chip gems"><svg class="ico i-gem"><use href="#i-gem"/></svg> <b class="gemcount">0</b></span>
         <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
       </header>
       <p class="char-note">Bonus permanents pour chaque partie, achetés avec des points d'amélioration (gagnés en fin de partie).</p>
@@ -622,7 +682,7 @@
   <!-- Bac à sable : machine à sous (sandbox.js) -->
   <div id="slot-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="slot-title">
     <div class="slot-wrap">
-    <span class="wallet-chip coins" title="Tes pièces"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
+    <span class="wallet-chip coins"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
     <div id="slot-box" class="modal-box slot-box">
       <header class="modal-head">
         <h3 id="slot-title"><svg class="ico i-dices"><use href="#i-dices"/></svg> Machine à sous</h3>
@@ -684,9 +744,11 @@
   <script src="js/icons.js"></script>
   <script src="js/cursor.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/floor.js"></script>
   <script src="js/weapons.js"></script>
   <script src="js/guns.js"></script>
   <script src="js/save.js"></script>
+  <script src="js/avatars.js"></script>
   <script src="js/firebase-config.js"></script>
   <script src="js/leaderboard.js"></script>
   <script src="js/hats.js"></script>
@@ -710,6 +772,7 @@
   <script src="js/chest.js"></script>
   <script src="js/menu.js"></script>
   <script src="js/modes.js"></script>
+  <script src="js/heroes.js"></script>
   <script src="js/sandbox.js"></script>
   <script src="js/tutorial.js"></script>
   <script src="js/achievements.js"></script>

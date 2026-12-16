@@ -7,8 +7,8 @@
  *  Dans le terminal, « Désactiver le Convertisseur Convex Temporel » -> Oui
  *  lance la fin du jeu (dialogue de la famille, puis crédits).
  * ===================================================================== */
-// Code d'accès : la réponse à l'énigme (6 chiffres)
-const PC_CODE = '123456';
+// Code d'accès : les 4 morceaux des clés USB mis bout à bout (CLUES dans story.js : 5, 8, 42, 37)
+const PC_CODE = '584237';
 const PC_TRIES = 3;
 
 const pcEl = $('pc');
@@ -220,11 +220,10 @@ function pcDesktop() {
       <div class="pc-wall"><span>VALENTIN-OS</span></div>
       <div class="pc-icons">
         <button class="pc-icon" data-app="projects">${PC_ICONS.folder}<span>Mes projets maléfiques</span></button>
-        <button class="pc-icon" data-app="photos">${PC_ICONS.folder}<span>Photos maléfiques</span></button>
-        <button class="pc-icon" data-app="trash">${PC_ICONS.trash}<span>Corbeille</span></button>
         <button class="pc-icon" data-app="terminal">${PC_ICONS.terminal}<span>Invite de commandes</span></button>
         <button class="pc-icon" data-app="sandbox">${PC_ICONS.unlock}<span>Débloqué Bac à sable</span></button>
       </div>
+      <button class="pc-icon pc-trash" data-app="trash">${PC_ICONS.trash}<span>Corbeille</span></button>
       <div class="pc-windows" id="pc-windows"></div>
       <div class="pc-taskbar">
         <button class="pc-start" id="pc-start">${ico('top-hat')} Démarrer</button>
@@ -234,7 +233,6 @@ function pcDesktop() {
           <button data-app="snake"><span class="pc-sm-ico">🐍</span> Snake</button>
           <hr>
           <button data-app="projects">${PC_ICONS.folder} Mes projets maléfiques</button>
-          <button data-app="photos">${PC_ICONS.folder} Photos maléfiques</button>
           <button data-app="terminal">${PC_ICONS.terminal} Invite de commandes</button>
           <button data-app="sandbox">${PC_ICONS.unlock} Débloqué Bac à sable</button>
           <button data-app="trash">${PC_ICONS.trash} Corbeille</button>
@@ -326,8 +324,6 @@ function pcOpenApp(app) {
         </div>
       </div>`);
     pcDesktopKeys();
-  } else if (app === 'photos') {
-    pcPhotos();
   } else if (app === 'mines') {
     pcMines();
   } else if (app === 'snake') {
@@ -437,10 +433,16 @@ function pcTerminal() {
       : '<span class="pc-ok">✔ Déclenchement du PistoLaser Orbital annulé.</span>'], menu)));
   };
   const launch = () => {
-    print(['', 'Voulez-vous lancer le Convertisseur Convex Temporel ?', 'Tout reviendra au début de la boucle temporelle.'], () => ask(['Oui', 'Non'],
-      i => print([i === 0
-        ? '<span class="pc-warn">Le Convertisseur Convex Temporel est déjà en marche. La boucle temporelle est active.</span>'
-        : '<span class="pc-ok">✔ Opération annulée.</span>'], menu)));
+    print(['', 'Voulez-vous lancer le Convertisseur Convex Temporel ?', 'Tout reviendra au début de la boucle temporelle.'], () => ask(['Oui', 'Non'], i => {
+      if (i === 1) { print(['<span class="pc-ok">✔ Opération annulée.</span>'], menu); return; }
+      // Oui : la boucle repart, Tatoune se retrouve au début du couloir, comme après une victoire (lair.js : rewindLair)
+      print([
+        'Chargement du module temporel..........',
+        '<span class="pc-bar-txt">[██████████] 100%</span>',
+        '<span class="pc-warn">⚠ REMONTÉE DANS LE TEMPS EN COURS</span>',
+        '<span class="pc-hl">Retour au début de la boucle temporelle.</span>',
+      ], () => pcLater(() => { closeComputer(); rewindLair(); }, 1400), 420);
+    }));
   };
   const disable = () => {
     print(['', 'Voulez-vous désactiver le Convertisseur Convex Temporel ?', 'Aucune boucle temporelle ne se lancera plus automatiquement.'], () => ask(['Oui', 'Non'], i => {
@@ -495,8 +497,8 @@ function updateFinale(dt) {
       ['capucine', 'Tatoune… Tu as réussi. La machine est vraiment éteinte !'],
       ['therese', "Plus de boucle, plus de retour en arrière. Valentin ne pourra plus jamais remonter le temps."],
       ['jeje', "Tu l'as battu encore, et encore, et encore… sans jamais abandonner. Quel champion !"],
-      ['adelaide', "Et tu as résolu l'énigme. Je savais que tu y arriverais."],
-      ['loanne', "On est tellement fiers de toi, Tatoune. Merci de nous avoir ramenés."],
+      ['adelaide', "Et tu as reconstitué le code avec nos clés USB. Je savais que tu y arriverais."],
+      ['loane', "On est tellement fiers de toi, Tatoune. Merci de nous avoir ramenés."],
       ['tatoune', "C'est vous qui m'avez donné la force de continuer. On rentre à la maison ?"],
       ['capucine', "On rentre à la maison !"],
     ] }, () => {
@@ -662,52 +664,4 @@ function pcSnake() {
   });
   $('sn-new').onclick = e => { e.currentTarget.blur(); reset(); };
   reset();
-}
-
-/* ---------- Dossier « Photos maléfiques » et visionneuse ---------- */
-const PC_PHOTOS = ['assets/img1.jpg', 'assets/img2.jpg', 'assets/img3.jpg'];
-const photoName = src => src.split('/').pop();
-
-function pcPhotos() {
-  const win = pcWindow('Photos maléfiques', PC_ICONS.folder, `
-    <div class="pc-explorer">
-      <div class="pc-ex-side"><b>Ce PC</b><span>Bureau</span><span>Mes projets maléfiques</span><span class="on">Photos maléfiques</span><span>Téléchargements</span></div>
-      <div class="pc-ex-main">
-        <div class="pc-ex-path">C:\\Valentin\\Photos maléfiques</div>
-        <div class="pc-ex-files">${PC_PHOTOS.map((src, i) => `
-          <button class="pc-file pc-photo" data-i="${i}"><img src="${src}" alt="" draggable="false"><span>${photoName(src)}</span></button>`).join('')}</div>
-        <div class="pc-ex-status">${PC_PHOTOS.length} éléments · double-clic pour ouvrir</div>
-      </div>
-    </div>`, '', { w: 640, h: 400 });
-  for (const b of win.querySelectorAll('.pc-photo')) b.onclick = b.ondblclick = () => pcViewer(+b.dataset.i);
-  pcDesktopKeys();
-}
-
-// Visionneuse : photo en grand, flèches pour passer à la suivante, retour au dossier
-function pcViewer(i) {
-  const win = pcWindow(`${photoName(PC_PHOTOS[i])} – Visionneuse`, '<span class="pc-sm-ico">🖼️</span>', `
-    <div class="pc-viewer">
-      <div class="pc-vw-stage"><img id="pc-vw-img" src="${PC_PHOTOS[i]}" alt="" draggable="false"></div>
-      <div class="pc-vw-bar">
-        <button class="pc-btn small" id="pc-vw-back">⟵ Dossier</button>
-        <button class="pc-btn small" id="pc-vw-prev" title="Précédente (←)">◀</button>
-        <span id="pc-vw-count">${i + 1} / ${PC_PHOTOS.length}</span>
-        <button class="pc-btn small" id="pc-vw-next" title="Suivante (→)">▶</button>
-      </div>
-    </div>`, 'viewer', { w: 960, h: 600 });
-  const show = k => {
-    i = (k + PC_PHOTOS.length) % PC_PHOTOS.length;
-    $('pc-vw-img').src = PC_PHOTOS[i];
-    $('pc-vw-count').textContent = `${i + 1} / ${PC_PHOTOS.length}`;
-    win.querySelector('.pc-win-bar span:nth-child(2)').textContent = `${photoName(PC_PHOTOS[i])} – Visionneuse`;
-    $('pc-task').innerHTML = `<span class="pc-win-ico"><span class="pc-sm-ico">🖼️</span></span> ${photoName(PC_PHOTOS[i])}`;
-  };
-  $('pc-vw-prev').onclick = () => show(i - 1);
-  $('pc-vw-next').onclick = () => show(i + 1);
-  $('pc-vw-back').onclick = pcPhotos;
-  pcSetKeys(e => {
-    if (e.code === 'ArrowLeft') show(i - 1);
-    else if (e.code === 'ArrowRight') show(i + 1);
-    else if (e.code === 'Escape') closeComputer();
-  });
 }

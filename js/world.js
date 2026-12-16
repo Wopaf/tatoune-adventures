@@ -16,6 +16,9 @@
  *  Les boss cassent d'un coup les caisses et les murs qu'ils touchent (smashObstacles).
  *  - ravine : ravin, bloque les déplacements (on ne peut pas tomber)
  *             mais on peut tirer par-dessus
+ *  - coil   : bobine Tesla, bloque les déplacements et les balles, indestructible.
+ *             Toutes les COIL_EVERY s, elle lâche des éclairs autour d'elle pendant COIL_ON s :
+ *             ils blessent seulement le joueur, et seulement s'il est dans le cercle à ce moment-là.
  * ===================================================================== */
 const CHUNK = 640;          // taille d'une zone (pixels du monde)
 const SAFE_RADIUS = 320;    // aucun obstacle autour du point de départ
@@ -24,6 +27,16 @@ const CHUNK_KEEP = 3200;    // au-delà de cette distance au joueur, une zone es
 
 const CRATE_HP = 5;         // balles nécessaires pour casser une caisse
 const CRATE_R = 8, WALL_R = 8; // arrondi des coins (dessin seulement, les collisions restent rectangulaires)
+const RAVINE_R = 30;          // arrondi des coins des ravins (dessin et collisions)
+const RAVINE_DEEP_GRID = 40;  // grille du sol vue au fond des ravins (plus serrée que celle du sol : plus loin)
+
+const COIL_CHANCE = 0.16;   // part des zones qui ont une bobine Tesla
+const COIL_RANGE = 120;     // rayon de ses éclairs (cercle discret au sol)
+const COIL_EVERY = 1;       // une décharge par seconde
+const COIL_ON = 0.25;       // durée pendant laquelle les éclairs sont visibles (et blessent), en secondes
+const COIL_DMG = 14;        // dégâts d'une décharge (× la difficulté du moment, comme les ennemis)
+const COIL_BASE = 34;       // côté du socle (collisions)
+const COIL_H = 54;          // hauteur de la bobine (dessin)
 
 /* crates : état des caisses abîmées et des murs détruits (clé = position), gardé à part car les zones
    sont régénérées à l'identique quand on y revient : { hits, cracks } */
@@ -33,6 +46,7 @@ function resetWorld() {
   WORLD.seed = (Math.random() * 2147483647) | 0;
   WORLD.chunks.clear();
   WORLD.crates.clear();
+  resetFloorCache(); // images du sol (floor.js)
 }
 
 /* Générateur pseudo-aléatoire déterministe (mulberry32) */
@@ -110,17 +124,19 @@ function generateChunk(cx, cy) {
         // Ravin
         let w = R(160, 320), h = R(70, 140);
         if (rng() < 0.5) [w, h] = [h, w];
-        const rav = { kind: 'ravine', x: bx, y: by, w, h };
-        // Bord irrégulier (dessin seulement), toujours à l'intérieur du rectangle
-        rav.edge = [];
-        const nx = Math.max(3, Math.round(w / 40)), ny = Math.max(3, Math.round(h / 40));
-        for (let k = 0; k < nx; k++) rav.edge.push([bx + (k / nx) * w, by + R(0, 10)]);
-        for (let k = 0; k < ny; k++) rav.edge.push([bx + w - R(0, 10), by + (k / ny) * h]);
-        for (let k = 0; k < nx; k++) rav.edge.push([bx + w - (k / nx) * w, by + h - R(0, 10)]);
-        for (let k = 0; k < ny; k++) rav.edge.push([bx + R(0, 10), by + h - (k / ny) * h]);
+        // Bords droits, coins arrondis (cr = rayon des coins, aussi pris en compte par les collisions)
+        const rav = { kind: 'ravine', x: bx, y: by, w, h, cr: Math.round(Math.min(RAVINE_R, w / 3, h / 3)) };
         parts = [rav];
       }
       if (parts.every(fits)) { obstacles.push(...parts); break; }
+    }
+  }
+  // Bobine Tesla : pas dans le didacticiel ni dans le repère, et jamais à portée du point de départ
+  if (!(G && (G.tuto || G.lair)) && rng() < COIL_CHANCE) {
+    for (let tries = 0; tries < 6; tries++) {
+      const bx = R(ox + 90, ox + CHUNK - 90), by = R(oy + 90, oy + CHUNK - 90);
+      const coil = { kind: 'coil', x: bx - COIL_BASE / 2, y: by - COIL_BASE / 2, w: COIL_BASE, h: COIL_BASE, cx: bx, cy: by, phase: rng() };
+      if (Math.hypot(bx, by) > SAFE_RADIUS + COIL_RANGE + 60 && fits(coil)) { obstacles.push(coil); break; }
     }
   }
   for (const o of obstacles) o.solid = o.kind !== 'ravine'; // les balles passent au-dessus des ravins
@@ -136,40 +152,10 @@ function generateChunk(cx, cy) {
     else { o.hits = st.hits; o.cracks = st.cracks; }
   }
 
-  // Décor au sol : pistes de circuit imprimé (purement décoratives).
-  // Chaque piste part d'un point de la grille, avance par segments horizontaux / verticaux
-  // avec des coudes à 45°, et se termine par une pastille ou un via. Quelques puces aussi.
-  const decor = [];
-  const G8 = 20; // pas de la grille du circuit
-  const snap = v => Math.round(v / G8) * G8;
-  const nt = 4 + Math.floor(rng() * 4);
-  const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-  for (let i = 0; i < nt; i++) {
-    let x = snap(R(ox, ox + CHUNK)), y = snap(R(oy, oy + CHUNK));
-    let d = Math.floor(rng() * 4);
-    const pts = [[x, y]];
-    const segs = 2 + Math.floor(rng() * 3);
-    for (let k = 0; k < segs; k++) {
-      const len = G8 * (2 + Math.floor(rng() * 6));
-      x += DIRS[d][0] * len; y += DIRS[d][1] * len;
-      pts.push([x, y]);
-      if (k < segs - 1) { // coude à 45° puis nouvelle direction à 90°
-        const turn = rng() < 0.5 ? 1 : 3;
-        const nd = (d + turn) % 4;
-        const c = G8;
-        x += (DIRS[d][0] + DIRS[nd][0]) * c; y += (DIRS[d][1] + DIRS[nd][1]) * c;
-        pts.push([x, y]);
-        d = nd;
-      }
-    }
-    decor.push({ type: 'trace', pts, end: rng() < 0.5 ? 'pad' : 'via', pink: rng() < 0.25, w: rng() < 0.3 ? 4 : 2.5 });
-  }
-  if (rng() < 0.45) { // une puce électronique
-    const w = G8 * (2 + Math.floor(rng() * 2)), h = G8 * (1 + Math.floor(rng() * 2));
-    decor.push({ type: 'chip', x: snap(R(ox, ox + CHUNK - w)), y: snap(R(oy, oy + CHUNK - h)), w, h });
-  }
+  // Sol : pistes de circuit, marquages et objets (floor.js)
+  const { theme, decor } = generateFloorDecor(rng, ox, oy, cx, cy, obstacles);
 
-  return { cx, cy, obstacles, decor };
+  return { cx, cy, obstacles, decor, theme, floor: null };
 }
 
 /* Oublie les zones trop éloignées (appelé de temps en temps) */
@@ -196,14 +182,16 @@ function collideCircle(o, r) {
       const obs = getChunk(cx, cy).obstacles;
       for (let i = 0; i < obs.length; i++) {
         const b = obs[i];
-        const nx = clamp(o.x, b.x, b.x + b.w), ny = clamp(o.y, b.y, b.y + b.h);
+        // cr : coins arrondis (ravins) : rectangle rétréci de cr, puis distance augmentée de cr
+        const cr = b.cr || 0, R2 = r + cr;
+        const nx = clamp(o.x, b.x + cr, b.x + b.w - cr), ny = clamp(o.y, b.y + cr, b.y + b.h - cr);
         const dx = o.x - nx, dy = o.y - ny;
         const d2 = dx * dx + dy * dy;
-        if (d2 >= r * r) continue;
+        if (d2 >= R2 * R2) continue;
         if (d2 > 1e-6) {
           const d = Math.sqrt(d2);
-          o.x += (dx / d) * (r - d);
-          o.y += (dy / d) * (r - d);
+          o.x += (dx / d) * (R2 - d);
+          o.y += (dy / d) * (R2 - d);
           hit = { x: dx / d, y: dy / d };
         } else {
           // Centre à l'intérieur : on sort par le côté le plus proche
@@ -271,7 +259,7 @@ function smashObstacles(x, y, r) {
       const obs = getChunk(cx, cy).obstacles;
       for (let i = obs.length - 1; i >= 0; i--) {
         const b = obs[i];
-        if (!b.solid) continue; // les ravins restent
+        if (!b.solid || b.kind === 'coil') continue; // les ravins et les bobines Tesla restent
         const dx = x - clamp(x, b.x, b.x + b.w), dy = y - clamp(y, b.y, b.y + b.h);
         if (dx * dx + dy * dy >= r * r) continue;
         WORLD.crates.set(b.key, { hits: CRATE_HP, cracks: [] }); // ne revient pas si on repasse par ici
@@ -284,6 +272,85 @@ function smashObstacles(x, y, r) {
   return out;
 }
 
+/* ---------- Bobines Tesla ---------- */
+// Où en est la bobine : n = numéro de la décharge, k = avancement de la décharge (0 → 1), ou -1 hors décharge
+function coilState(o) {
+  const c = (G ? G.time : 0) / COIL_EVERY + o.phase, n = Math.floor(c), f = (c - n) * COIL_EVERY;
+  return { n, k: f < COIL_ON ? f / COIL_ON : -1 };
+}
+// Appelé à chaque image de jeu : une décharge blesse le joueur une seule fois s'il est dans le cercle
+function updateCoils() {
+  if (WORLD.empty) return;
+  const pcx = Math.floor(player.x / CHUNK), pcy = Math.floor(player.y / CHUNK);
+  for (let cx = pcx - 1; cx <= pcx + 1; cx++) {
+    for (let cy = pcy - 1; cy <= pcy + 1; cy++) {
+      for (const o of getChunk(cx, cy).obstacles) {
+        if (o.kind !== 'coil') continue;
+        const { n, k } = coilState(o);
+        if (k < 0 || o.hitN === n) continue;
+        const R = COIL_RANGE + player.r;
+        if (dist2(player.x, player.y, o.cx, o.cy) < R * R) { o.hitN = n; damagePlayer(COIL_DMG * dmgScale()); }
+      }
+    }
+  }
+}
+// Éclairs d'une décharge : tirés au hasard une fois par décharge (lignes brisées du sommet vers le sol)
+function coilBolts(o, n) {
+  if (o.boltN === n) return o.bolts;
+  o.boltN = n;
+  const top = [o.cx, o.cy - COIL_H], bolts = [];
+  for (let b = 0; b < 5; b++) {
+    const a = Math.random() * TAU, d = COIL_RANGE * (0.45 + Math.random() * 0.55);
+    const tx = o.cx + Math.cos(a) * d, ty = o.cy + Math.sin(a) * d;
+    const pts = [top];
+    const segs = 7, nx = -(ty - top[1]), ny = tx - top[0], nl = Math.hypot(nx, ny) || 1;
+    for (let s = 1; s < segs; s++) {
+      const t = s / segs, j = (Math.random() - 0.5) * 22 * (1 - t * 0.5);
+      pts.push([top[0] + (tx - top[0]) * t + (nx / nl) * j, top[1] + (ty - top[1]) * t + (ny / nl) * j]);
+    }
+    pts.push([tx, ty]);
+    bolts.push(pts);
+  }
+  return (o.bolts = bolts);
+}
+// Au sol : cercle discret de la portée (plus visible pendant une décharge)
+function drawCoilRange(o) {
+  const { k } = coilState(o), on = k >= 0 ? 1 - k : 0;
+  ctx.beginPath(); ctx.arc(o.cx, o.cy, COIL_RANGE, 0, TAU);
+  if (on) { ctx.fillStyle = `rgba(34,228,255,${0.08 * on})`; ctx.fill(); }
+  ctx.strokeStyle = `rgba(34,228,255,${0.13 + 0.35 * on})`; ctx.lineWidth = 1.5; ctx.stroke();
+}
+// La bobine : socle, colonne à spires de cuivre, anneau au sommet (lumineux pendant une décharge)
+function drawCoil(o) {
+  const { k } = coilState(o), on = k >= 0 ? 1 - k : 0;
+  const x = o.cx, y = o.cy, line = '#0b0f1e';
+  ctx.lineWidth = 2; ctx.strokeStyle = line;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x + 4, y + 8, 22, 9, 0, 0, TAU); ctx.fill(); // ombre
+  ctx.fillStyle = '#263238'; ctx.beginPath(); ctx.ellipse(x, y + 4, 19, 9, 0, 0, TAU); ctx.fill(); ctx.stroke(); // socle
+  ctx.fillStyle = '#37474f'; ctx.fillRect(x - 6, y - COIL_H + 6, 12, COIL_H - 4); ctx.strokeRect(x - 6, y - COIL_H + 6, 12, COIL_H - 4);
+  ctx.fillStyle = '#c47a3a';
+  for (let s = 0; s < 6; s++) { ctx.beginPath(); ctx.ellipse(x, y - 4 - s * 7, 11, 3.5, 0, 0, TAU); ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = '#90a4ae'; ctx.beginPath(); ctx.ellipse(x, y - COIL_H, 18, 8, 0, 0, TAU); ctx.fill(); ctx.stroke(); // anneau
+  ctx.fillStyle = on ? `rgba(200,250,255,${0.5 + 0.5 * on})` : 'rgba(34,228,255,0.55)';
+  ctx.beginPath(); ctx.ellipse(x, y - COIL_H, 9, 3.5, 0, 0, TAU); ctx.fill();
+}
+// Éclairs (par-dessus le décor) : un trait large et pâle, puis un cœur blanc, qui s'effacent pendant la décharge
+function drawCoilBolts(o) {
+  const { n, k } = coilState(o);
+  if (k < 0) return;
+  const a = 1 - k;
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const pts of coilBolts(o, n)) {
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0], pts[s][1]);
+    ctx.strokeStyle = `rgba(34,228,255,${0.4 * a})`; ctx.lineWidth = 6; ctx.stroke();
+    ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2; ctx.stroke();
+    const [tx, ty] = pts[pts.length - 1];
+    ctx.fillStyle = `rgba(200,250,255,${0.8 * a})`; ctx.beginPath(); ctx.arc(tx, ty, 4, 0, TAU); ctx.fill(); // impact au sol
+  }
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+}
+
 /* ---------- Dessin ---------- */
 function drawWorld(camX, camY) {
   const x0 = Math.floor((camX - WW / 2) / CHUNK), x1 = Math.floor((camX + WW / 2) / CHUNK);
@@ -291,73 +358,77 @@ function drawWorld(camX, camY) {
   const visible = [];
   for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) visible.push(getChunk(cx, cy));
 
-  // 1. Circuit imprimé au sol (pistes, pastilles, vias, puces)
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const c of visible) {
-    for (const d of c.decor) {
-      if (d.type === 'trace') {
-        const col = d.pink ? 'rgba(255,46,136,0.13)' : 'rgba(34,228,255,0.11)';
-        ctx.strokeStyle = col; ctx.lineWidth = d.w;
-        ctx.beginPath();
-        ctx.moveTo(d.pts[0][0], d.pts[0][1]);
-        for (let k = 1; k < d.pts.length; k++) ctx.lineTo(d.pts[k][0], d.pts[k][1]);
-        ctx.stroke();
-        // Départ : petite pastille ; arrivée : pastille pleine ou via (anneau)
-        const [sx, sy] = d.pts[0], [ex, ey] = d.pts[d.pts.length - 1];
-        ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(sx, sy, d.w + 1.5, 0, TAU); ctx.fill();
-        if (d.end === 'pad') { ctx.beginPath(); ctx.arc(ex, ey, d.w + 3.5, 0, TAU); ctx.fill(); }
-        else { ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ex, ey, d.w + 3, 0, TAU); ctx.stroke(); }
-      } else if (d.type === 'chip') {
-        ctx.fillStyle = 'rgba(10,14,30,0.45)';
-        ctx.fillRect(d.x, d.y, d.w, d.h);
-        ctx.strokeStyle = 'rgba(34,228,255,0.14)'; ctx.lineWidth = 1.5;
-        ctx.strokeRect(d.x + 0.5, d.y + 0.5, d.w - 1, d.h - 1);
-        // Pattes de la puce
-        ctx.beginPath();
-        for (let px = d.x + 6; px < d.x + d.w - 3; px += 8) {
-          ctx.moveTo(px, d.y); ctx.lineTo(px, d.y - 6);
-          ctx.moveTo(px, d.y + d.h); ctx.lineTo(px, d.y + d.h + 6);
-        }
-        ctx.stroke();
-      }
-    }
-  }
-  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  // 1. Sol : image en cache par zone (grille, pistes, marquages, objets, ravins) (floor.js)
+  drawFloors(visible);
 
-  // 2. Ravins (au ras du sol)
-  for (const c of visible) for (const o of c.obstacles) if (o.kind === 'ravine') drawRavine(o);
+  // 2. Portée des bobines Tesla (s'éclaire pendant une décharge)
+  for (const c of visible) for (const o of c.obstacles) if (o.kind === 'coil') drawCoilRange(o);
 
   // 3. Ombres puis caisses et murs
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  for (const c of visible) for (const o of c.obstacles) if (o.solid) { boxPath(o, o.x + 6, o.y + 8); ctx.fill(); }
+  for (const c of visible) for (const o of c.obstacles) if (o.solid && o.kind !== 'coil') { boxPath(o, o.x + 6, o.y + 8); ctx.fill(); }
   for (const c of visible) {
     for (const o of c.obstacles) {
       if (o.kind === 'crate') drawCrate(o);
       else if (o.kind === 'wall') drawWall(o);
+      else if (o.kind === 'coil') drawCoil(o);
     }
   }
+  // 4. Éclairs des bobines Tesla en décharge
+  for (const c of visible) for (const o of c.obstacles) if (o.kind === 'coil') drawCoilBolts(o);
 }
 
+/* Ravin : bords droits, coins arrondis. Fond noir, paroi du fond éclairée en haut,
+ * corniche intérieure, rebord en pierre (sans flou) */
 function drawRavine(o) {
-  // Bord rocheux
+  const { x, y, w, h, cr } = o;
+  const path = (i = 0) => { ctx.beginPath(); ctx.roundRect(x + i, y + i, w - i * 2, h - i * 2, Math.max(2, cr - i)); };
+  // Fond du gouffre
+  path(); ctx.fillStyle = '#05060a'; ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // Sol tout au fond : la même grille que le sol, plus serrée, plus sombre et décalée vers le bas
+  // (comme vue de loin) : on comprend que c'est un trou
+  const s = RAVINE_DEEP_GRID, dy = 22;
+  ctx.strokeStyle = 'rgba(120,150,210,0.07)'; ctx.lineWidth = 1;
   ctx.beginPath();
-  for (let i = 0; i < o.edge.length; i++) {
-    const [px, py] = o.edge[i];
-    if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-  }
-  ctx.closePath();
-  ctx.fillStyle = '#05060a';
-  ctx.fill();
-  ctx.strokeStyle = '#3d4352';
-  ctx.lineWidth = 5;
+  for (let gx = Math.ceil(x / s) * s; gx < x + w; gx += s) { ctx.moveTo(gx, y); ctx.lineTo(gx, y + h); }
+  for (let gy = Math.ceil((y + dy) / s) * s; gy < y + h; gy += s) { ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); }
   ctx.stroke();
-  // Profondeur : dégradé vers le centre
-  const g = ctx.createLinearGradient(o.x, o.y, o.x, o.y + o.h);
-  g.addColorStop(0, 'rgba(70,80,110,0.35)');
-  g.addColorStop(0.35, 'rgba(0,0,0,0)');
+  // Quelques pistes de circuit, plus fines et plus pâles que celles du sol
+  const r = seededRng(Math.round(x) * 7919 + Math.round(y) * 104729);
+  ctx.strokeStyle = 'rgba(34,228,255,0.07)'; ctx.fillStyle = 'rgba(34,228,255,0.07)'; ctx.lineWidth = 1.6;
+  for (let i = 0, n = 1 + Math.round((w * h) / 9000); i < Math.min(n, 4); i++) {
+    let px = x + 14 + r() * (w - 28), py = y + dy + 8 + r() * Math.max(1, h - dy - 22);
+    ctx.beginPath(); ctx.moveTo(px, py);
+    for (let k = 0; k < 3; k++) {
+      const horiz = (k + i) % 2 === 0, len = 14 + r() * 30, sg = r() < 0.5 ? -1 : 1;
+      px = clamp(px + (horiz ? sg * len : sg * 8), x + 8, x + w - 8);
+      py = clamp(py + (horiz ? sg * 8 : sg * len), y + dy + 4, y + h - 8);
+      ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(px, py, 2.6, 0, TAU); ctx.fill();
+  }
+  // Paroi du fond : bande éclairée en haut qui se perd dans le noir (cache le haut de la grille du fond)
+  ctx.fillStyle = '#05060a'; ctx.fillRect(x, y, w, dy);
+  const wallH = Math.min(h * 0.45, 46);
+  const g = ctx.createLinearGradient(0, y, 0, y + wallH);
+  g.addColorStop(0, 'rgba(84,94,124,0.55)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g;
-  ctx.fill();
+  ctx.fillRect(x, y, w, wallH);
+  // Strates de roche sur la paroi
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const k of [0.35, 0.65]) { ctx.moveTo(x, y + wallH * k); ctx.lineTo(x + w, y + wallH * k); }
+  ctx.stroke();
+  ctx.restore();
+  // Corniche intérieure (un palier plus bas)
+  path(9); ctx.strokeStyle = 'rgba(120,132,165,0.12)'; ctx.lineWidth = 2; ctx.stroke();
+  // Rebord en pierre : épais et sombre, liseré clair à l'intérieur
+  path(); ctx.strokeStyle = '#2b303c'; ctx.lineWidth = 8; ctx.stroke();
+  path(2); ctx.strokeStyle = '#4c5468'; ctx.lineWidth = 2.5; ctx.stroke();
 }
 
 // Contour arrondi d'une caisse ou d'un mur, dessiné en (x, y) ; inset : retrait vers l'intérieur
@@ -374,13 +445,13 @@ function drawCrate(o) {
   // Petit tremblement juste après un impact
   const since = performance.now() - (o.hitAt || -1e9);
   if (since < 130) { x += (Math.random() - 0.5) * 4; y += (Math.random() - 0.5) * 4; }
-  ctx.fillStyle = '#8d6e63';
+  ctx.fillStyle = '#5b6773'; // gris-bleu, presque comme les murs (#4f5b66)
   boxPath(o, x, y); ctx.fill();
-  ctx.strokeStyle = '#3e2723';
+  ctx.strokeStyle = '#1f252d';
   ctx.lineWidth = 3;
   boxPath(o, x, y, 1.5); ctx.stroke();
   // Planches en croix
-  ctx.strokeStyle = '#5d4037';
+  ctx.strokeStyle = '#3d4651';
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(x + 6, y + 6); ctx.lineTo(x + w - 6, y + h - 6);
@@ -399,10 +470,10 @@ function drawCrateDamage(o, dx, dy) {
   ctx.save();
   ctx.translate(dx, dy);
   boxPath(o, x, y); ctx.clip(); // les dégâts ne dépassent pas des coins arrondis
-  ctx.fillStyle = `rgba(30, 15, 5, ${0.1 + k * 0.25})`;
+  ctx.fillStyle = `rgba(8, 10, 16, ${0.1 + k * 0.25})`;
   ctx.fillRect(x, y, w, h);
   if (o.hits >= 3) { // coin arraché
-    ctx.fillStyle = '#2b1a12';
+    ctx.fillStyle = '#161b22';
     ctx.beginPath(); ctx.moveTo(x + w, y); ctx.lineTo(x + w - w * 0.3, y); ctx.lineTo(x + w - w * 0.12, y + h * 0.14); ctx.lineTo(x + w, y + h * 0.3); ctx.closePath(); ctx.fill();
   }
   if (o.hits >= 4) {
@@ -412,8 +483,8 @@ function drawCrateDamage(o, dx, dy) {
   for (const pts of o.cracks || []) {
     ctx.beginPath();
     pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
-    ctx.strokeStyle = 'rgba(255, 220, 180, .22)'; ctx.lineWidth = 3.4; ctx.stroke(); // bord clair du bois fendu
-    ctx.strokeStyle = '#21130b'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.strokeStyle = 'rgba(200, 215, 235, .2)'; ctx.lineWidth = 3.4; ctx.stroke(); // bord clair de la fente
+    ctx.strokeStyle = '#11151b'; ctx.lineWidth = 1.8; ctx.stroke();
   }
   ctx.restore();
 }

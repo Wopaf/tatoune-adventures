@@ -8,7 +8,7 @@
  *  2. Salle d'entraînement : une salle ronde, le vrai moteur de tir (game.js), sans
  *     carte ni ennemis. Au centre : l'ascenseur (retour à la salle de jeux) et le
  *     râtelier (armes possédées). Des cibles tournent autour, sur trois anneaux,
- *     et un compteur affiche le DPS. Loanne regarde, sans arme.
+ *     et un compteur affiche le DPS. Loane regarde, sans arme.
  *  La salle de jeux tient à l'écran (caméra fixe en 0, 0) ; dans la salle
  *  d'entraînement, la caméra suit le joueur comme en partie.
  * ===================================================================== */
@@ -210,12 +210,11 @@ function updateTraining(dt) {
     const dx = player.x - e.x, dy = player.y - e.y, dd = Math.hypot(dx, dy) || 1, m = e.r * 0.8 + r;
     if (dd < m) { player.x = e.x + (dx / dd) * m; player.y = e.y + (dy / dd) * m; }
   }
-  // Les balles s'arrêtent contre le mur et l'ascenseur (le disque rebondit et revient)
+  // Les balles s'arrêtent contre le mur et l'ascenseur (la sphère du Canon à Singularité y ouvre son trou noir)
   for (const b of G.bullets) {
     const bd = Math.hypot(b.x, b.y);
     if (bd < R && bd > L) continue;
-    if (b.boomerang) { if (!b.back) boomerangTurn(b); }
-    else if (b.life > 0) {
+    if (b.life > 0) {
       b.life = 0;
       const m = (bd >= R ? R : L) / (bd || 1);
       burst(b.x * m, b.y * m, '#bcaaa4', 2, 110, 2.5, 0.25);
@@ -536,7 +535,7 @@ function sbDrawPlayer() {
   const walk = walkPhase(player);
   const hop = player.moving ? Math.abs(Math.sin(walk)) * r * HOP_HEIGHT : 0;
   drawCharacter(player.x, player.y - hop, r, {
-    body: '#4dd0e1', look: LOOKS.player, hat: equippedHat(), outfit: equippedOutfit(), glasses: equippedGlasses(),
+    body: TATOUNE_BODY, look: LOOKS.player, hat: equippedHat(), outfit: equippedOutfit(), glasses: equippedGlasses(),
     feet: equippedOutfit().feet, lineW: 2.5, headShadow: true,
     lookX: ax, lookY: ay, walk, groundY: player.y, back: ay < 0, moving: player.moving,
   });

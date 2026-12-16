@@ -8,14 +8,17 @@
  * outline : couleur claire de repli pour un corps très sombre (optionnel) : sert seulement au contour de sa card dans l'encyclopédie
  * accent : couleur d'accent (encyclopédie, particules) si différente de color
  */
-const CLONE_RED = '#d81b1b'; // corps des trois clones de base (Mini Valentin, Cyber Capucine, Adélaïde Boostée)
+// Corps des trois clones de base : même famille de couleurs, la teinte glisse du rouge vers le violet
+const CLONE_RED = '#d81b1b';    // Adélaïde Boostée
+const CLONE_PINK = '#dc1f4c';   // Cyber Capucine : rose rouge (framboise)
+const CLONE_VIOLET = '#ae1c5c'; // Mini Valentin : violet rouge (bordeaux framboise), plus sombre que le rose
 const ENEMY_TYPES = {
-  minival:  { name: 'Mini Valentin', r: 15, hp: 30, speed: 80, dmg: 10, xp: 1, color: CLONE_RED,
+  minival:  { name: 'Mini Valentin', r: 15, hp: 30, speed: 80, dmg: 10, xp: 1, color: CLONE_VIOLET,
               desc: 'Petite copie de Valentin le Techno-Sorcier, avec son haut-de-forme et ses lunettes. Il en imprime des centaines chaque nuit : elles foncent droit sur toi sans réfléchir.' },
-  // Loanne n'est plus une ennemie : c'est ton équipière (voir companion.js). L'entrée reste pour son apparence (repère de Valentin).
-  walker:   { name: 'Loanne',   r: 18, hp: 22,  speed: 75,  dmg: 10, xp: 1, color: '#e53935', ally: true,
-              desc: 'Loanne, ton équipière.' },
-  runner:   { name: 'Cyber Capucine', r: 13, hp: 12,  speed: 150, dmg: 7,  xp: 1, color: CLONE_RED,
+  // Loane n'est plus une ennemie : c'est ton équipière (voir companion.js). L'entrée reste pour son apparence (repère de Valentin).
+  walker:   { name: 'Loane',   r: 18, hp: 22,  speed: 75,  dmg: 10, xp: 1, color: '#e53935', ally: true,
+              desc: 'Loane, ton équipière.' },
+  runner:   { name: 'Cyber Capucine', r: 13, hp: 12,  speed: 150, dmg: 7,  xp: 1, color: CLONE_PINK,
               desc: 'Copie de Capucine. Fragile mais agile, elle se déplace à toute vitesse et arrive toujours la première.' },
   shooter:  { name: 'Adélaïde Boostée', r: 17, hp: 28,  speed: 70,  dmg: 8,  xp: 1, color: CLONE_RED,
               ranged: true, range: 300, shootEvery: 2.2, bulletSpeed: 260, bulletDmg: 9,
@@ -39,7 +42,7 @@ const ENEMY_TYPES = {
   valentin: { name: 'Valentin le Techno-Sorcier', r: 74, hp: 2600, speed: 62, dmg: 40, xp: 200, color: '#4a148c',
               boss: true, final: true, kbRes: 0, pattern: 'final',
               bulletSpeed: 250, bulletDmg: 13,
-              spiralTime: 2.6, spiralEvery: 0.09, fanCount: 9,
+              spiralTime: 2.6, spiralEvery: 0.15, fanCount: 7, // spirale moins dense, éventail plus étroit
               teleportEvery: 7, summonEvery: 8,
               defeat: 'Valentin le Techno-Sorcier est vaincu !',
               desc: 'Le grand méchant en personne, entouré d\'une aura néon. Il enchaîne spirales de projectiles, salves en éventail, téléportations près de toi et renforts de clones. Sous la moitié de ses PV, il passe en surcharge : tout va plus vite et il ajoute des cercles de projectiles. Le battre gagne la partie (+' + VICTORY_BONUS + ' pièces) et le fait revenir une manche plus tard la fois suivante.' },

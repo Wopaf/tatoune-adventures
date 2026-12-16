@@ -21,7 +21,8 @@
  * homing    : tête chercheuse, vitesse de virage (radians/s)
  * arc       : pas de projectile, un arc électrique frappe tout de suite l'ennemi visé
  *             jumps : sauts vers d'autres ennemis · chainRange : distance max d'un saut
- * boomerang : le projectile part jusqu'à sa portée puis revient vers le joueur (touche à nouveau au retour)
+ * singularity : sphère qui s'arrête sur le premier ennemi touché (ou en fin de portée) et devient un trou noir
+ *             qui aspire les ennemis et les blesse pendant 2 s, puis implose (game.js : updateWells)
  *
  * starter   : true = disponible dès le départ
  * price     : prix en pièces dans la boutique (armes non starter)
@@ -78,12 +79,13 @@ const WEAPONS = [
     mag: 14, reload: 1.5,
   },
   {
-    id: 'disc', name: 'Disque Boomerang', icon: 'orbit', price: 1500,
-    desc: 'Lance un disque tranchant qui traverse tous les ennemis, puis revient vers toi en les touchant une seconde fois.',
-    special: 'Traverse tout · Revient vers toi',
-    damage: 13, fireRate: 1.4, speed: 750, spread: 0, pellets: 1, pierce: 99, boomerang: true,
-    range: 400, size: 20, crit: 0, knock: 40, explosion: 0, color: '#ff5fd2',
-    mag: 4, reload: 1.7,
+    // id 'disc' gardé : c'était le Disque Boomerang, les sauvegardes qui l'ont achetée récupèrent ce canon
+    id: 'disc', name: 'Canon à Singularité', icon: 'orbit', price: 1500,
+    desc: 'Tire une sphère lente qui s\'arrête sur le premier ennemi touché et devient un mini trou noir : pendant 2 s, il aspire les ennemis proches et les blesse, puis il implose.',
+    special: 'Trou noir · Aspire les ennemis',
+    damage: 12, fireRate: 0.9, speed: 430, spread: 0, pellets: 1, pierce: 0, singularity: true,
+    range: 420, size: 13, crit: 0, knock: 0, explosion: 0, color: '#9d6bff',
+    mag: 3, reload: 1.8,
   },
   {
     id: 'seeker', name: 'Lance Missile Téléguidé', icon: 'rocket', price: 1800,

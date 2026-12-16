@@ -7,7 +7,7 @@
  *   - chaque étape commence par une grande fiche d'explication ; le jeu attend
  *     que le joueur clique « J'ai compris » (ou Entrée / Espace / A) ;
  *   - une étape n'est validée que quand le joueur a vraiment fait l'action ;
- *   - Loanne ne tire pas avant la dernière vague (sinon elle ferait le travail à sa place) ;
+ *   - Loane ne tire pas avant la dernière vague (sinon elle ferait le travail à sa place) ;
  *   - on vise d'abord des cibles immobiles, puis des clones qui avancent lentement.
  *  Pas de vagues automatiques, Tatoune ne peut pas mourir, rien n'est compté
  *  dans les statistiques ni dans les scores.
@@ -172,10 +172,10 @@ const TUTO_STEPS = [
   {
     title: 'La vraie bataille',
     intro: `Dernière épreuve : des clones arrivent <b>de tous les côtés</b> ! Cette fois,
-      Loanne, ton équipière, tire avec toi.<br>Si un clone te touche, tu perds des <b>PV</b>
+      Loane, ton équipière, tire avec toi.<br>Si un clone te touche, tu perds des <b>PV</b>
       (la barre en bas de l'écran). Les <b>cœurs</b> te soignent : il y en a un à côté de toi.<br>
       Détruis tous les clones !`,
-    text: "Détruis tous les clones avec l'aide de Loanne. Ramasse le cœur si tu perds des PV.",
+    text: "Détruis tous les clones avec l'aide de Loane. Ramasse le cœur si tu perds des PV.",
     say: 'On les repousse ensemble !',
     allyFire: true,
     start(t) {
@@ -270,7 +270,7 @@ function updateTutorial(dt) {
   }
 }
 
-// Loanne ne tire qu'à la dernière vague (companion.js)
+// Loane ne tire qu'à la dernière vague (companion.js)
 const tutoAllyHolds = () => !!(G && G.tuto && !G.tuto.allyFire);
 
 // Appelé par update() (game.js) juste avant l'écran de montée de niveau :

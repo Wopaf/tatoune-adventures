@@ -27,8 +27,15 @@ function defaultSave() {
     reticle: null,        // id du réticule équipé (null = Croix)
     glasses: [],          // ids des lunettes achetées
     glass: null,          // id des lunettes portées (null = aucunes) ; aucunes au départ
-    loanne: { hat: 'cyberhelm', outfit: null, glass: null }, // équipement de Loanne (outfit null = Smoking, glass null = sans lunettes)
-    starterKit: true,     // Smoking appliqué par défaut
+    loane: { hat: null, outfit: null, glass: null }, // équipement de Loane (null = sans chapeau, tenue bleue simple, sans lunettes)
+    avatar: null,         // image de profil (avatars.js) ; null = pas encore choisie
+    // Mode Survivor : personnage (tête) et équipement propres à ce mode, pour Tatoune et pour Loane (page Personnages, onglet Survivor)
+    survivorGear: {
+      tatoune: { hero: 'tatoune', hat: null, outfit: null, glass: null },
+      loane: { hero: 'loane', hat: null, outfit: null, glass: null },
+    },
+    starterKit: true,     // Smoking appliqué par défaut (ancien départ, voir xmasSwap)
+    xmasSwap: true,       // sauvegarde à jour : Casquette → Chapeau de Noël, départ en tenue bleue simple (voir normalizeSave)
     noSunDefault: true,   // les lunettes de soleil ne sont plus portées par défaut (voir normalizeSave)
     boxes: 0,            // coffres de boss pas encore ouverts
     newItems: { weapons: [], hats: [], outfits: [], glasses: [], riddle: [] }, // débloqués mais pas encore vus dans l'encyclopédie
@@ -62,7 +69,7 @@ function defaultSave() {
   };
 }
 
-// Armes remplacées : l'ancienne arme achetée devient la nouvelle (Cryo-Fusil → Disque Boomerang)
+// Armes remplacées : l'ancienne arme achetée devient la nouvelle (Cryo-Fusil → Disque Boomerang → Canon à Singularité, même id 'disc')
 const WEAPON_RENAMES = { cryo: 'disc' };
 const renameWeapon = id => WEAPON_RENAMES[id] || id;
 const renameWeapons = list => [...new Set(list.map(renameWeapon))];
@@ -76,7 +83,10 @@ function renameWeaponRuns(runs) {
 function normalizeSave(raw) {
   const def = defaultSave();
   if (!raw || typeof raw !== 'object') return def;
-  return {
+  // Ancien nom « Loanne » : on reprend son équipement sous la nouvelle clé
+  const { loanne: oldLoane, ...rest } = raw;
+  raw = { ...rest, loane: raw.loane || oldLoane };
+  const out = {
     ...def, ...raw,
     weapons: Array.isArray(raw.weapons) ? renameWeapons(raw.weapons) : [],
     passives: { ...(raw.passives || {}) },
@@ -88,15 +98,16 @@ function normalizeSave(raw) {
     // Ancienne sauvegarde (sans cette information) : on se fie aux boss déjà vaincus, tous modes confondus
     storyBosses: Object.fromEntries(Object.keys(def.storyBosses).map(k => [k,
       !!(raw.storyBosses ? raw.storyBosses[k] : raw.stats?.killsByType?.[k] || (k === 'valentin' && raw.stats?.wins))])),
+    avatar: typeof raw.avatar === 'string' ? raw.avatar : null,
     reticles: Array.isArray(raw.reticles) ? raw.reticles : [],
     reticle: typeof raw.reticle === 'string' ? raw.reticle : null,
     glasses: Array.isArray(raw.glasses) ? raw.glasses : [],
     // Lunettes : plus de lunettes de soleil par défaut. Une seule fois, on retire celles que l'ancien défaut avait mises
     glass: typeof raw.glass === 'string' && !(raw.glass === 'sun' && !raw.noSunDefault) ? raw.glass : null,
-    loanne: {
-      hat: raw.loanne && 'hat' in raw.loanne ? (typeof raw.loanne.hat === 'string' ? raw.loanne.hat : null) : 'cyberhelm',
-      outfit: raw.loanne && typeof raw.loanne.outfit === 'string' ? raw.loanne.outfit : null,
-      glass: raw.loanne && typeof raw.loanne.glass === 'string' && !(raw.loanne.glass === 'sun' && !raw.noSunDefault) ? raw.loanne.glass : null,
+    loane: {
+      hat: raw.loane && typeof raw.loane.hat === 'string' ? raw.loane.hat : null,
+      outfit: raw.loane && typeof raw.loane.outfit === 'string' ? raw.loane.outfit : null,
+      glass: raw.loane && typeof raw.loane.glass === 'string' && !(raw.loane.glass === 'sun' && !raw.noSunDefault) ? raw.loane.glass : null,
     },
     starterKit: true, // une seule fois : une ancienne sauvegarde reçoit le Smoking
     noSunDefault: true,
@@ -129,7 +140,47 @@ function normalizeSave(raw) {
     finalWave: Math.max(Number(raw.finalWave) || 0, FINAL_WAVE_START + (Number(raw.stats?.wins) || 0)),
     updated: Number(raw.updated) || 0,
   };
+  // Chapeau de Noël à la place de la Casquette, Tenue de Père Noël à la place du T-shirt cyan (devenu la tenue bleue
+  // de départ, offerte). Ancienne sauvegarde : le Smoking, l'ancienne tenue de départ, reste à elle et reste porté.
+  const oldSave = !raw.xmasSwap;
+  const hatId = id => (id === 'cap' ? 'xmas-hat' : id);
+  const outfitId = id => (id === 'basic' ? null : oldSave && !id ? 'tuxedo' : id);
+  out.hats = [...new Set(out.hats.map(hatId))];
+  out.outfits = out.outfits.filter(id => id !== 'basic');
+  if (oldSave && !out.outfits.includes('tuxedo')) out.outfits.push('tuxedo');
+  out.hat = hatId(out.hat);
+  out.outfit = outfitId(out.outfit);
+  out.loane.hat = hatId(out.loane.hat);
+  if (oldSave && !(raw.loane && 'hat' in raw.loane)) out.loane.hat = 'cyberhelm'; // son casque de départ d'avant
+  out.loane.outfit = outfitId(out.loane.outfit);
+  out.newItems.hats = out.newItems.hats.map(hatId);
+  out.newItems.outfits = out.newItems.outfits.filter(id => id !== 'basic');
+  out.xmasSwap = true;
+  // Équipement du mode Survivor. Première fois : copie de l'équipement actuel (et du personnage choisi avant, s'il y en avait un)
+  const gear = (g, slot, story) => {
+    const str = v => (typeof v === 'string' ? v : null);
+    if (g && typeof g === 'object') return { hero: str(g.hero) || slot, hat: hatId(str(g.hat)), outfit: outfitId(str(g.outfit)), glass: str(g.glass) };
+    return { hero: str(raw.survivorHeroes?.[slot]) || slot, hat: story.hat, outfit: story.outfit, glass: story.glass };
+  };
+  out.survivorGear = {
+    tatoune: gear(raw.survivorGear?.tatoune, 'tatoune', out),
+    loane: gear(raw.survivorGear?.loane, 'loane', out.loane),
+  };
+  delete out.survivorHeroes;
+  return out;
 }
+
+/* Équipement en cours : celui du mode Histoire (SAVE, SAVE.loane) ou celui du mode Survivor (SAVE.survivorGear).
+ * - en partie : celui du mode joué ;
+ * - dans les menus : celui de l'onglet choisi dans la page Personnages (charMode), sinon celui du mode Histoire
+ *   (boutique, coffres, repère…). Les getters equippedHat(), loaneHat()… passent tous par gearOf(). */
+let charMode = 'story'; // onglet de la page Personnages : 'story' ou 'survivor'
+const GEAR_MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'help', 'achievements', 'login', 'start']);
+function gearCtx() {
+  if (GEAR_MENU_STATES.has(state)) return state === 'character' && charMode === 'survivor' ? 'survivor' : 'story';
+  return G?.mode === 'survivor' ? 'survivor' : 'story';
+}
+const gearOf = who => (gearCtx() === 'survivor' ? SAVE.survivorGear[who] : who === 'loane' ? SAVE.loane : SAVE);
 
 function loadSave() {
   try {

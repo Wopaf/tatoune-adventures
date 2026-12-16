@@ -22,20 +22,36 @@ function hatStroke(u) {
 
 const HATS = [
   {
-    id: 'cap', name: 'Casquette', price: 150,
-    desc: 'La casquette rouge du dimanche, visière sur le côté. Indispensable pour avoir l\'air cool en pleine bataille.',
+    id: 'xmas-hat', name: 'Chapeau de Noël', price: 150,
+    desc: 'Le grand chapeau du Père Noël : sa pointe retombe sur le côté avec un grelot doré, et un brin de houx décore la fourrure. Ho ho ho !',
     draw(u, white) {
       hatStroke(u);
-      // Visière (sur le côté)
-      ctx.fillStyle = white || '#b71c1c';
-      ctx.beginPath(); ctx.ellipse(u * 0.62, -u * 0.52, u * 0.55, u * 0.13, -0.08, 0, TAU); ctx.fill(); ctx.stroke();
-      // Calotte
-      ctx.fillStyle = white || '#e53935';
-      ctx.beginPath(); ctx.ellipse(0, -u * 0.5, u * 0.8, u * 0.55, 0, Math.PI, TAU); ctx.closePath(); ctx.fill(); ctx.stroke();
-      // Bande blanche et bouton
+      // Grande pointe rouge qui retombe sur le côté
+      ctx.fillStyle = white || '#c62828';
+      ctx.beginPath();
+      ctx.moveTo(-u * 0.72, -u * 0.66);
+      ctx.quadraticCurveTo(-u * 0.35, -u * 1.7, u * 0.35, -u * 1.75);
+      ctx.quadraticCurveTo(u * 0.85, -u * 1.75, u * 1.05, -u * 1.25);
+      ctx.quadraticCurveTo(u * 0.7, -u * 1.45, u * 0.72, -u * 0.66);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Bande de fourrure blanche
       ctx.fillStyle = white || '#ffffff';
-      ctx.fillRect(-u * 0.12, -u * 1.02, u * 0.24, u * 0.5);
-      ctx.beginPath(); ctx.arc(0, -u * 1.05, u * 0.09, 0, TAU); ctx.fill(); ctx.stroke();
+      roundRectPath(-u * 0.88, -u * 0.8, u * 1.76, u * 0.32, u * 0.15); ctx.fill(); ctx.stroke();
+      // Grelot doré au bout de la pointe
+      ctx.fillStyle = white || '#ffca28';
+      ctx.beginPath(); ctx.arc(u * 1.05, -u * 1.15, u * 0.15, 0, TAU); ctx.fill(); ctx.stroke();
+      if (!white) {
+        ctx.fillStyle = '#5d4037';
+        ctx.beginPath(); ctx.arc(u * 1.05, -u * 1.1, u * 0.04, 0, TAU); ctx.fill();
+      }
+      // Brin de houx sur la fourrure : deux feuilles et trois baies
+      ctx.fillStyle = white || '#2e7d32';
+      ctx.beginPath(); ctx.ellipse(-u * 0.6, -u * 0.66, u * 0.17, u * 0.08, -0.5, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(-u * 0.3, -u * 0.66, u * 0.17, u * 0.08, 0.5, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = white || '#e53935';
+      for (const [bx, by] of [[-0.45, -0.72], [-0.38, -0.6], [-0.52, -0.58]]) {
+        ctx.beginPath(); ctx.arc(u * bx, u * by, u * 0.06, 0, TAU); ctx.fill();
+      }
     },
   },
   {
@@ -612,14 +628,14 @@ HATS.sort((a, b) => a.price - b.price); // boutique et page Personnages : du moi
 
 /* Les chapeaux vendus en boutique. Tous les autres sont « secrets » :
    on ne peut les obtenir que dans les coffres de boss. */
-const SHOP_HAT_IDS = ['cap', 'beanie', 'straw', 'chef', 'cowboy', 'cyberhelm',
+const SHOP_HAT_IDS = ['xmas-hat', 'beanie', 'straw', 'chef', 'cowboy', 'cyberhelm',
   'pop-creatureears', 'pop-pixelcap', 'pop-feather', 'pop-mohawk', 'pop-wings', 'pop-hood']; // 12 ; les « pop- » : popculture.js
 for (const h of HATS) h.shop = SHOP_HAT_IDS.includes(h.id);
 
 const hatById = id => HATS.find(h => h.id === id) || null;
 const isHatOwned = h => SAVE.hats.includes(h.id);
 const isHatKnown = h => h.shop || isHatOwned(h); // connu : vendu en boutique ou déjà obtenu
-const equippedHat = () => (SAVE.hat && SAVE.hats.includes(SAVE.hat) ? hatById(SAVE.hat) : null);
+const equippedHat = () => { const id = gearOf('tatoune').hat; return id && SAVE.hats.includes(id) ? hatById(id) : null; }; // Histoire ou Survivor (gearOf, save.js)
 
 function buyHat(h) {
   if (isHatOwned(h) || SAVE.coins < h.price) return false;
@@ -631,7 +647,7 @@ function buyHat(h) {
 }
 
 function equipHat(id) {
-  SAVE.hat = id;
+  gearOf('tatoune').hat = id;
   persist();
 }
 

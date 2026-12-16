@@ -42,6 +42,7 @@ function applyGiftLink() {
 
 function openScreen(name) {
   if (name !== 'menu' || state !== 'menu') $('test-tools').classList.add('hidden'); // outils de test : cachés en quittant le menu
+  if (state === 'character' && name !== 'character') charMode = 'story'; // en quittant la page Personnages : retour à l'onglet Mode Histoire
   state = name;
   playMusic('menu'); // tous les écrans ouverts ici font partie du menu
   if (name === 'menu') { fullscreenHintOnce(); applyGiftLink(); refreshCoins(); refreshMenuChest(); refreshNewDots(); renderScoreboard(); if (typeof refreshAchDot === 'function') refreshAchDot(); }
@@ -50,7 +51,7 @@ function openScreen(name) {
   if (name === 'weaponselect') { buildWeaponMenu(); $('weapons').scrollLeft = 0; requestAnimationFrame(refreshWeaponNav); } // après l'affichage de l'écran
   if (name === 'shop') renderShop(true);
   closeModals();
-  if (name === 'character') { renderUpgrades(true); renderCharacter(true); renderGadgetButton(); renderReticleButton(); startCharacterPreview(); }
+  if (name === 'character') { renderCharMode(); renderUpgrades(true); renderCharacter(true); renderGadgetButton(); renderReticleButton(); startCharacterPreview(); }
   if (name === 'codex') renderCodex();
   if (name === 'help') renderHelp();
   if (name === 'achievements') renderAchievements(true);
@@ -88,6 +89,7 @@ const TROPHY = ' <svg class="ico i-trophy"><use href="#i-trophy"/></svg>';
 
 function renderScoreboard() {
   $('sb-account').textContent = playerName();
+  $('sb-avatar').innerHTML = avatarHTML(SAVE.avatar, 'av-sm'); // image de profil (avatars.js)
   syncAllScores(); // renvoie un score resté en attente (hors ligne)
   renderMyScores();
   renderGlobalScores();
@@ -138,9 +140,11 @@ function renderGlobalScores() {
     .then(() => fetchGlobalScores(mode))
     .then(({ rows, key, me }) => {
       if (req !== sbReq) return;
-      let html = rows.map((r, i) => sbRowHtml(i + 1, escHtml(r.name || 'Anonyme') + (r.won ? TROPHY : ''),
-        surv ? r.kills : r.wave, r.time, r.score, r.key === key ? 'me' : '')).join('') + sbEmptyRows(rows.length + 1, SCORE_KEEP);
-      if (me) html += sbRowHtml(me.rank, escHtml(me.name) + '<small>toi</small>', null, null, me.score, 'me sep');
+      // Survivor : image de profil à gauche du pseudo (avatars.js) ; ma ligne montre toujours mon image actuelle
+      const who = (r, txt) => surv ? `${avatarHTML(r.key === key || r === me ? SAVE.avatar : r.avatar, 'av-sm')}<span class="sb-nm">${txt}</span>` : txt;
+      let html = rows.map((r, i) => sbRowHtml(i + 1, who(r, escHtml(r.name || 'Anonyme') + (r.won ? TROPHY : '')),
+        surv ? r.kills : r.wave, r.time, r.score, (r.key === key ? 'me' : '') + (surv ? ' has-av' : ''))).join('') + sbEmptyRows(rows.length + 1, SCORE_KEEP);
+      if (me) html += sbRowHtml(me.rank, who(me, escHtml(me.name) + '<small>toi</small>'), null, null, me.score, 'me sep' + (surv ? ' has-av' : ''));
       list.innerHTML = html;
       foot.textContent = !rows.length ? 'Personne n\'a encore de score. Sois le premier !'
         : SAVE[BOARDS[mode].sent]
@@ -168,14 +172,42 @@ $('sb-switch').onclick = () => openScreen('login');
 
 /* ---------- Compte : choix du pseudo (première connexion ou changement) ---------- */
 let loginConfirm = null; // clé d'un compte existant, en attente de confirmation
+let loginAvatar = null;  // image de profil choisie sous le pseudo (avatars.js)
+
+// Images de profil proposées sous le pseudo : un clic en choisit une
+function renderLoginAvatars() {
+  const box = $('login-avatars');
+  box.innerHTML = '';
+  for (const A of AVATARS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'av-pick' + (A.id === loginAvatar ? ' on' : '');
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', A.id === loginAvatar);
+    b.setAttribute('aria-label', A.name);
+    b.innerHTML = avatarHTML(A.id);
+    b.onclick = () => {
+      loginAvatar = A.id;
+      for (const o of box.children) { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-checked', on); }
+      $('login-av').classList.remove('err');
+      if ($('login-msg').classList.contains('err')) loginMsg('');
+    };
+    box.appendChild(b);
+  }
+}
 
 function openLogin() {
   const input = $('login-name');
   // Ancienne sauvegarde : on propose le pseudo déjà utilisé (sauf le pseudo automatique « JoueurXXXX »)
   input.value = SAVE.name && !/^Joueur\d{4}$/.test(SAVE.name) ? SAVE.name : '';
   $('login-cancel').classList.toggle('hidden', !hasAccount());
+  // Déjà un compte : on modifie (pseudo, image de profil) ; sinon, première inscription
+  $('login-go').innerHTML = hasAccount() ? `${ico('check')} Modifier` : `${ico('play')} C'est parti`;
   loginMsg('');
   loginConfirm = null;
+  loginAvatar = AVATARS.some(a => a.id === SAVE.avatar) ? SAVE.avatar : null; // première fois : rien de choisi
+  $('login-av').classList.remove('err');
+  renderLoginAvatars();
   setTimeout(() => input.focus(), 50);
 }
 
@@ -188,7 +220,8 @@ function loginMsg(text, err = false) {
 $('login-form').onsubmit = async e => {
   e.preventDefault();
   const name = cleanName($('login-name').value);
-  if (name.length < NAME_MIN) return loginMsg(`Ton pseudo doit faire au moins ${NAME_MIN} caractères.`, true);
+  if (name.length < NAME_MIN) { $('login-name').focus(); return loginMsg(`Ton pseudo doit faire au moins ${NAME_MIN} caractères.`, true); }
+  if (!loginAvatar) { $('login-av').classList.add('err'); return loginMsg('Choisis ton image de profil sous ton pseudo.', true); }
   const key = accountKey(name);
   const go = $('login-go');
   let existing = loginConfirm === key ? true : null;
@@ -200,7 +233,7 @@ $('login-form').onsubmit = async e => {
     if (found && found.exists) {
       // Pas de mot de passe : un pseudo déjà pris = « c'est moi » après confirmation
       loginConfirm = key;
-      return loginMsg(`Le compte « ${found.name} » existe déjà. Si c'est le tien, clique encore sur « C'est parti » pour retrouver sa progression. Sinon, choisis un autre pseudo.`);
+      return loginMsg(`Le compte « ${found.name} » existe déjà. Si c'est le tien, clique encore sur « ${hasAccount() ? 'Modifier' : "C'est parti"} » pour retrouver sa progression. Sinon, choisis un autre pseudo.`);
     }
     existing = found ? false : null; // null : base injoignable
   }
@@ -209,6 +242,8 @@ $('login-form').onsubmit = async e => {
   // Changement de compte : on termine d'abord d'envoyer la progression de l'ancien
   if (hasAccount() && key !== SAVE.account) await cloudPush().catch(() => {});
   await login(name, existing);
+  SAVE.avatar = loginAvatar; // aussi pour un compte retrouvé : l'image choisie ici remplace l'ancienne
+  persist();
   go.disabled = false;
   openScreen('menu');
 };
@@ -243,7 +278,8 @@ function toast(html, kind = '') {
 // Petit rebond du porte-monnaie de la page ouverte
 function bumpWallet(which) {
   // Compteur de la page, et celui de la fenêtre ouverte s'il y en a un
-  for (const el of document.querySelectorAll(`#${state} .wallet-chip.${which}, .modal:not(.hidden) .wallet-chip.${which}`)) {
+  // (:not(.si-price) : les prix de la boutique ont le même badge, mais ne rebondissent pas)
+  for (const el of document.querySelectorAll(`#${state} .wallet-chip.${which}:not(.si-price), .modal:not(.hidden) .wallet-chip.${which}:not(.si-price)`)) {
     el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
   }
 }
@@ -326,7 +362,7 @@ function renderShop(opening = false, pose = opening) { // opening : ouverture ou
     row.style.setProperty('--ic', shopAccent(it));
     let price;
     if (it.owned) price = `<span class="si-price done"><svg class="ico i-check"><use href="#i-check"/></svg> ${it.max ? 'Max' : 'Obtenu'}</span>`;
-    else price = `<span class="si-price ${SAVE.coins < it.price ? 'poor' : ''}"><svg class="ico i-coins"><use href="#i-coins"/></svg> ${it.price}</span>`;
+    else price = `<span class="si-price wallet-chip coins${SAVE.coins < it.price ? ' poor' : ''}"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b>${it.price}</b></span>`; // même badge que les pièces
     row.innerHTML = `
       <div class="si-icon">${it.iconHtml || (it.icon ? ico(it.icon) : '')}</div>
       <div>
@@ -439,7 +475,7 @@ function renderShopDetail(it, pose = false) {
       : '<button class="sd-buy equip"><svg class="ico i-top-hat"><use href="#i-top-hat"/></svg> Équiper</button>';
   } else if (shopTab === 'outfits' && it.owned) {
     action = equippedOutfit() === it.data
-      ? '<button class="sd-buy equip secondary">Remettre le t-shirt</button>'
+      ? '<button class="sd-buy equip secondary">Retirer la tenue</button>'
       : `<button class="sd-buy equip">${ico('shirt')} Porter</button>`;
   } else if (shopTab === 'glasses' && it.owned) {
     action = SAVE.glass === it.id
@@ -453,8 +489,10 @@ function renderShopDetail(it, pose = false) {
     action = `<button class="sd-buy done" disabled>${it.max ? '<svg class="ico i-check"><use href="#i-check"/></svg> Niveau max' : '<svg class="ico i-check"><use href="#i-check"/></svg> Déjà débloquée'}</button>`;
   } else {
     const missing = it.price - SAVE.coins;
-    action = `<button class="sd-buy" ${missing > 0 ? 'disabled' : ''}>Acheter · <svg class="ico i-coins"><use href="#i-coins"/></svg> ${it.price}</button>
-      ${missing > 0 ? `<div class="sd-missing">Il te manque ${missing} pièces</div>` : ''}`;
+    // Pas assez de pièces : un message à la place du bouton « Acheter »
+    action = missing > 0
+      ? `<div class="sd-poor">${ico('coins')} Pas assez de pièces</div><div class="sd-missing">Il te manque ${missing} pièce${missing > 1 ? 's' : ''}</div>`
+      : `<button class="sd-buy">Acheter · <svg class="ico i-coins"><use href="#i-coins"/></svg> ${it.price}</button>`;
   }
 
   const tag = shopTab === 'weapons' ? 'Arme' : shopTab === 'hats' ? (SAVE.hat === it.id ? 'Chapeau · équipé' : 'Chapeau')
@@ -543,25 +581,26 @@ for (const t of document.querySelectorAll('[data-shoptab]')) {
   t.onclick = () => { shopTab = t.dataset.shoptab; renderShop(true); };
 }
 
-/* ---------- Personnages (Tatoune ou Loanne) ---------- */
+/* ---------- Personnages (Tatoune ou Loane) ---------- */
 let charWho = 'tatoune'; // personnage dont on édite le style
-const isLoanne = () => charWho === 'loanne';
-const curHat = () => (isLoanne() ? loanneHat() : equippedHat());
-const curOutfit = () => (isLoanne() ? loanneOutfit() : equippedOutfit());
-const curGlasses = () => (isLoanne() ? loanneGlasses() : equippedGlasses());
+const isLoane = () => charWho === 'loane';
+const curHat = () => (isLoane() ? loaneHat() : equippedHat());
+const curOutfit = () => (isLoane() ? loaneOutfit() : equippedOutfit());
+const curGlasses = () => (isLoane() ? loaneGlasses() : equippedGlasses());
 function setCharWho(who) {
   charWho = who;
-  $('equip-modal').classList.toggle('who-loanne', isLoanne());
+  $('equip-modal').classList.toggle('who-loane', isLoane());
   renderEquipList(true);
 }
 // Bouton « Personnaliser » de chaque vitrine : ouvre la fenêtre d'équipement du personnage
 function openEquipModal(who) {
   setCharWho(who);
-  $('equip-modal-title').innerHTML = `${ico('shirt')} Équipement de ${isLoanne() ? 'Loanne' : 'Tatoune'}`;
-  $('equip-modal').querySelector('.modal-box').style.setProperty('--eqc', isLoanne() ? ALLY_BODY : 'var(--accent)');
+  $('equip-modal-title').innerHTML = `${ico('shirt')} Équipement de ${isLoane() ? 'Loane' : 'Tatoune'}`
+    + (charMode === 'survivor' ? ` <span class="eq-mode">${ico('hourglass')} Survivor</span>` : ''); // onglet Survivor : son équipement à part
+  $('equip-modal').querySelector('.modal-box').style.setProperty('--eqc', isLoane() ? ALLY_BODY : 'var(--accent)');
   showModal('equip-modal');
 }
-for (const b of document.querySelectorAll('.char-custom')) b.onclick = () => { playSfx('click'); openEquipModal(b.dataset.who); };
+for (const b of document.querySelectorAll('.char-custom:not(.char-hero)')) b.onclick = () => { playSfx('click'); openEquipModal(b.dataset.who); };
 
 // Gadget équipé (bouton de la page Personnages)
 const gadgetIcon = g => ico(g.icon, 'gadget-ico').replace('<svg ', `<svg style="color:${g.color}" `);
@@ -590,15 +629,16 @@ function renderReticleButton() {
  * (+ « aucun » pour les chapeaux ; la tenue de base fait office de « aucune ») */
 const PICKERS = {
   hat: {
-    title: `${ico('top-hat')} Choisis ton chapeau`, all: () => HATS, owned: h => isHatOwned(h) || (isLoanne() && h.id === LOANNE_HAT),
+    title: `${ico('top-hat')} Choisis ton chapeau`, all: () => HATS, owned: h => isHatOwned(h) || (isLoane() && h.id === LOANE_HAT),
     current: () => curHat(), none: 'Aucun', draw: drawHatIcon,
-    equip: h => (isLoanne() ? equipLoanne('hat', h ? h.id : null) : equipHat(h ? h.id : null)), refresh: () => renderEquipList(),
+    equip: h => (isLoane() ? equipLoane('hat', h ? h.id : null) : equipHat(h ? h.id : null)), refresh: () => renderEquipList(),
     word: ['chapeau', 'chapeaux', 'débloqués'], color: '#ff5fd2',
   },
   outfit: {
-    title: `${ico('shirt')} Choisis ta tenue`, all: () => OUTFITS, owned: isOutfitOwned,
-    current: () => curOutfit(), none: null, draw: drawOutfitIcon,
-    equip: o => (isLoanne() ? equipLoanne('outfit', o ? o.id : null) : equipOutfit(o.id)), refresh: () => renderEquipList(),
+    // « Pas de tenue » : la tenue bleue simple de départ (DEFAULT_OUTFIT), qui n'apparaît donc pas une 2e fois dans la liste
+    title: `${ico('shirt')} Choisis ta tenue`, all: () => OUTFITS.filter(o => o.id !== DEFAULT_OUTFIT), owned: isOutfitOwned,
+    current: () => { const o = curOutfit(); return o.id === DEFAULT_OUTFIT ? null : o; }, none: 'Pas de tenue', draw: drawOutfitIcon,
+    equip: o => (isLoane() ? equipLoane('outfit', o ? o.id : null) : equipOutfit(o ? o.id : null)), refresh: () => renderEquipList(),
     word: ['tenue', 'tenues', 'débloquées'], color: '#3d8bff',
   },
   gadget: {
@@ -621,7 +661,7 @@ const PICKERS = {
   glasses: {
     title: `${ico('glasses')} Choisis tes lunettes`, all: () => GLASSES, owned: isGlassesOwned,
     current: () => curGlasses(), none: 'Aucunes', draw: drawGlassesIcon,
-    equip: g => (isLoanne() ? equipLoanne('glass', g ? g.id : null) : equipGlasses(g ? g.id : null)), refresh: () => renderEquipList(),
+    equip: g => (isLoane() ? equipLoane('glass', g ? g.id : null) : equipGlasses(g ? g.id : null)), refresh: () => renderEquipList(),
     word: ['paire de lunettes', 'lunettes', 'débloquées'], color: '#9b5cff',
     empty: "Aucune paire de lunettes pour l'instant : achètes-en à la boutique.",
   },
@@ -846,7 +886,7 @@ $('btn-resetriddle').onclick = () => {
   persist();
   refreshNewDots();
   playSfx('levelup');
-  toast(`${ico('undo-2')} Énigme réinitialisée : indices, fin du jeu et Bac à sable effacés.`, 'ok');
+  toast(`${ico('undo-2')} Clés USB réinitialisées : clés, fin du jeu et Bac à sable effacés.`, 'ok');
 };
 
 // Bouton de test : retire les objets débloqués (armes, chapeaux, tenues, lunettes, réticules, gadgets) et remet les succès à zéro.
@@ -865,7 +905,7 @@ function confirmButton(id, text, action) {
 
 confirmButton('btn-resetitems', 'Réinitialiser objets et succès', () => {
   const def = defaultSave();
-  for (const k of ['weapons', 'hats', 'hat', 'outfits', 'outfit', 'glasses', 'glass', 'reticles', 'reticle', 'loanne', 'achievements', 'gadget', 'storyBosses']) SAVE[k] = def[k];
+  for (const k of ['weapons', 'hats', 'hat', 'outfits', 'outfit', 'glasses', 'glass', 'reticles', 'reticle', 'loane', 'survivorGear', 'achievements', 'gadget', 'storyBosses']) SAVE[k] = def[k];
   Object.assign(SAVE.newItems, { weapons: [], hats: [], outfits: [], glasses: [] });
   checkAchievements(true); // succès déjà remplis : sans messages
   persist();
@@ -887,7 +927,7 @@ confirmButton('btn-resetmoney', 'Réinitialiser pièces et améliorations', () =
 
 // Bouton de test : toute la progression repart de zéro, comme une première partie (aussi dans la sauvegarde en ligne).
 // On garde le compte, les scores déjà publiés dans le classement mondial et les cadeaux déjà reçus (sinon ils seraient redonnés).
-const RESET_KEEP = ['name', 'account', 'accountOnline', 'globalSent', 'globalSentName', 'survivorSent', 'survivorSentName', 'gifts'];
+const RESET_KEEP = ['name', 'avatar', 'account', 'accountOnline', 'globalSent', 'globalSentName', 'survivorSent', 'survivorSentName', 'gifts'];
 confirmButton('btn-resetall', 'Réinitialiser toute la progression', () => {
   replaceSave(Object.fromEntries(RESET_KEEP.filter(k => k in SAVE).map(k => [k, SAVE[k]])));
   persist();
@@ -945,7 +985,7 @@ function startCharacterPreview() {
   // Fenêtre « Personnaliser » : le dessin suit aussi la taille de sa vitrine
   const eStage = $('equip-canvas').parentElement;
   let EW = 0, EH = 0, gE;
-  // Vitrines de Tatoune et Loanne : le dessin suit la taille de la vitrine (donc celle de la fenêtre)
+  // Vitrines de Tatoune et Loane : le dessin suit la taille de la vitrine (donc celle de la fenêtre)
   const stage = $('char-canvas').parentElement;
   let CW = 0, CH = 0, gT, gL;
   const fitStages = () => {
@@ -970,7 +1010,7 @@ function startCharacterPreview() {
       gT.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawPlayerPreview(gT, CW, CH, t, equippedHat(), equippedOutfit(), equippedGlasses());
       gL.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawPlayerPreview(gL, CW, CH, t + 0.37, loanneHat(), loanneOutfit(), loanneGlasses(), 'loanne');
+      drawPlayerPreview(gL, CW, CH, t + 0.37, loaneHat(), loaneOutfit(), loaneGlasses(), 'loane');
     }
     // Fenêtre « Personnaliser » ouverte : le personnage habillé, à gauche de la liste
     if (dressing) {
@@ -1147,9 +1187,60 @@ const headObs = new ResizeObserver(entries => {
 for (const h of document.querySelectorAll('.page .page-head')) headObs.observe(h);
 
 // Démarrage : écran avec juste JOUER, puis le menu (ou le choix du pseudo à la première connexion)
-$('btn-start').onclick = () => openScreen(hasAccount() ? 'menu' : 'login');
+/* Écran de démarrage : les boutons son et plein écran (déplié) sont juste sous « Jouer ».
+ * Ils retournent à leur place habituelle (en bas à droite, ou dans l'en-tête des pages) en quittant l'écran. */
+const cornerTools = [$('mutebtn'), $('fullscreen')];
+const cornerHome = $('fullscreen').parentNode, cornerNext = $('mutebtn').nextSibling;
+for (const b of cornerTools) $('start-tools').appendChild(b);
+function restoreCornerTools() {
+  for (const b of cornerTools) if (b.parentNode !== cornerHome) cornerHome.insertBefore(b, cornerNext);
+}
+$('btn-start').onclick = () => { restoreCornerTools(); armMusic(); openScreen(hasAccount() ? 'menu' : 'login'); }; // la musique du menu démarre ici, jamais avant
 openScreen('start');
-$('btn-start').focus(); // Entrée ou Espace lance aussi
+
+// Ouverture du jeu : écran noir (déjà affiché par la page) pendant SPLASH_MS, à compter du début du chargement de la page,
+// puis l'écran « Jouer » derrière lui apparaît
+const SPLASH_MS = 5000;
+$('start').inert = true; // ni clic, ni clavier, ni manette sur « Jouer » tant qu'il est caché
+$('start').classList.add('wait'); // ses animations d'entrée attendent la fin du chargement (style.css)
+
+// Fausse barre de chargement : 12 à 18 bonds de tailles et de moments aléatoires (avec des pauses entre eux),
+// toujours en avant, et pleine juste avant la fin
+(function splashBar() {
+  const bar = $('splash').querySelector('.splash-bar i');
+  const pct = $('splash').querySelector('.splash-pct');
+  // Pourcentage à droite de la barre : compte jusqu'à la nouvelle valeur pendant que la barre glisse (0,28 s, style.css)
+  let shown = 0, raf = 0;
+  const go = to => {
+    bar.style.transform = `scaleX(${to})`;
+    cancelAnimationFrame(raf);
+    const from = shown, t0 = performance.now();
+    const tick = now => {
+      const k = Math.min(1, (now - t0) / 280);
+      shown = from + (to - from) * (1 - (1 - k) ** 3); // même freinage que la barre
+      pct.textContent = Math.round(shown * 100) + ' %';
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  };
+  const left = Math.max(0, SPLASH_MS - performance.now()); // temps restant (la page a déjà pu mettre un moment à charger)
+  const end = Math.max(0, left - 300); // pleine 0,3 s avant la fin, le temps qu'on la voie remplie
+  const n = 12 + Math.floor(Math.random() * 7); // 12 à 18 étapes
+  const times = Array.from({ length: n }, () => Math.random() * end * 0.92).sort((a, b) => a - b);
+  const steps = Array.from({ length: n }, () => Math.random() * 0.95).sort((a, b) => a - b);
+  times.forEach((t, i) => setTimeout(() => go(steps[i]), t));
+  setTimeout(() => go(1), end);
+})();
+
+const SPLASH_FADE = 300; // fondu de sortie de l'écran de chargement (ms)
+setTimeout(() => {
+  const sp = $('splash');
+  sp.classList.add('out'); // fondu rapide vers l'écran « Jouer »
+  $('start').classList.remove('wait'); // le logo et le bouton font leur entrée pendant le fondu
+  $('start').inert = false;
+  $('btn-start').focus(); // Entrée ou Espace lance aussi
+  setTimeout(() => sp.classList.add('hidden'), SPLASH_FADE);
+}, Math.max(0, SPLASH_MS - performance.now()));
 
 // Récupère la progression du compte si elle est plus récente en ligne (autre appareil)
 cloudSync().then(changed => {
@@ -1198,4 +1289,74 @@ $('po-url').textContent = location.href; // adresse à recopier sur l'ordinateur
 pcOnly.addEventListener('pointerdown', e => e.stopPropagation()); // toucher le panneau ne lance pas la musique
 window.addEventListener('resize', () => { // fenêtre rétrécie en pleine partie : pause
   if (state === 'playing' && getComputedStyle(pcOnly).display !== 'none') setPause(true);
+});
+
+/* ---------- Infobulle des badges Pièces / Points d'amélioration ----------
+ * Une seule bulle (#wallet-tip), placée sous le badge survolé et gardée dans l'écran.
+ * Les badges de prix de la boutique (.si-price) n'en ont pas. */
+const WALLET_TIPS = {
+  coins: {
+    title: 'Pièces', count: () => SAVE.coins,
+    earn: 'En fin de partie selon tes <b>ennemis vaincus</b>, tes <b>vagues</b>, tes <b>boss</b> et ton temps de survie (gros bonus en cas de victoire), et avec les <b>succès</b>.',
+    use: 'À la <b>Boutique</b> : armes, chapeaux, tenues, lunettes et réticules.',
+  },
+  gems: {
+    title: "Points d'amélioration", count: () => SAVE.gems,
+    earn: 'En fin de partie : <b>1 point toutes les 3 vagues</b>, <b>2 par boss</b> vaincu et <b>10</b> en cas de victoire, plus certains <b>succès</b>.',
+    use: '<b>Améliorations permanentes</b> de tes personnages (vie, dégâts, vitesse…).',
+  },
+};
+const walletTip = document.createElement('div');
+walletTip.id = 'wallet-tip';
+document.body.appendChild(walletTip);
+let walletTipFor = null;
+
+function showWalletTip(chip) {
+  const kind = chip.classList.contains('gems') ? 'gems' : 'coins';
+  const T = WALLET_TIPS[kind];
+  walletTip.className = kind;
+  walletTip.innerHTML =
+    `<div class="wt-head"><span class="wt-title">${T.title}</span><span class="wt-amount">${T.count().toLocaleString('fr-FR')}</span></div>` +
+    `<span class="wt-label">Comment en gagner</span><p>${T.earn}</p>` +
+    `<span class="wt-label">À quoi ça sert</span><p>${T.use}</p>`;
+  const r = chip.getBoundingClientRect(), w = walletTip.offsetWidth, h = walletTip.offsetHeight, m = 8;
+  let x = r.right - w;                                   // aligné à droite du badge (badges en haut à droite)
+  x = Math.max(m, Math.min(x, innerWidth - w - m));
+  let y = r.bottom + 10;
+  if (y + h > innerHeight - m) y = r.top - h - 10;        // pas la place dessous : au-dessus
+  walletTip.style.left = `${Math.round(x)}px`;
+  walletTip.style.top = `${Math.round(y)}px`;
+  walletTip.classList.add('on');
+  walletTipFor = chip;
+}
+function hideWalletTip() { walletTip.classList.remove('on'); walletTipFor = null; }
+
+document.addEventListener('mouseover', e => {
+  const chip = e.target.closest?.('.wallet-chip:not(.si-price)');
+  if (chip) { if (chip !== walletTipFor) showWalletTip(chip); }
+  else if (walletTipFor) hideWalletTip();
+});
+addEventListener('blur', hideWalletTip);
+document.addEventListener('mousedown', hideWalletTip);
+
+/* ---------- Animation au clic des cartes (boutique, fenêtres de choix : objets, gadgets, réticules, personnages) ----------
+ * Le clic re-dessine souvent la liste (renderShop, P.refresh…) : on retient la place de la carte cliquée
+ * (sa liste et son rang), puis on anime la carte qui occupe cette place une fois la liste refaite. */
+const TAP_CARDS = '.shop-item, .hat-tile, .gadget-card, .rack-item';
+let tapAt = null;
+document.addEventListener('pointerdown', e => {
+  const card = e.target.closest?.(TAP_CARDS);
+  tapAt = card && card.parentElement ? { list: card.parentElement, i: [...card.parentElement.children].indexOf(card) } : null;
+}, true);
+document.addEventListener('click', e => {
+  const card = e.target.closest?.(TAP_CARDS);
+  if (!card) return;
+  const at = tapAt && tapAt.list.contains(card) ? tapAt : { list: card.parentElement, i: [...card.parentElement.children].indexOf(card) };
+  tapAt = null;
+  requestAnimationFrame(() => { // après les gestionnaires de clic (et le nouveau rendu de la liste)
+    const el = at.list.isConnected ? at.list.children[at.i] : null;
+    if (!el) return;
+    el.classList.remove('tap'); void el.offsetWidth; el.classList.add('tap');
+    el.addEventListener('animationend', () => el.classList.remove('tap'), { once: true });
+  });
 });

@@ -38,8 +38,21 @@ function ofStar(x, y, s, fill) {
 
 const OUTFITS = [
   {
-    id: 'basic', name: 'T-shirt cyan', price: 150, color: '#4dd0e1',
-    desc: 'Le t-shirt préféré de Tatoune. Simple, confortable, prêt pour l\'aventure.',
+    id: 'cyan', name: 'Tenue simple', price: 0, color: '#2f7bff', // en jeu : couleur du personnage (game.js, drawCharacter)
+    desc: 'La tenue de départ (« Pas de tenue ») : bleue pour Tatoune, turquoise pour Loane. Simple, confortable, prête pour l\'aventure.',
+  },
+  {
+    id: 'santa-suit', name: 'Tenue de Père Noël', price: 150, color: '#d32f2f', feet: '#1a1a1a',
+    desc: 'Manteau rouge bordé de fourrure blanche, grosse ceinture à boucle dorée et bottes noires. Les clones vont recevoir leurs cadeaux.',
+    draw(b) {
+      const { x, t, h, w } = b;
+      ofRect(x - w, t, w * 2, h * 0.12, '#ffffff');                     // col en fourrure
+      ofRect(x - w * 0.12, t, w * 0.24, h, '#ffffff');                  // fourrure au milieu du manteau
+      ofRect(x - w, t + h * 0.55, w * 2, h * 0.12, '#1a1a1a');          // ceinture
+      ofRect(x - w * 0.22, t + h * 0.52, w * 0.44, h * 0.18, '#ffca28'); // boucle dorée
+      ofRect(x - w * 0.11, t + h * 0.57, w * 0.22, h * 0.08, '#1a1a1a');
+      ofRect(x - w, t + h * 0.88, w * 2, h * 0.12, '#ffffff');          // bas du manteau en fourrure
+    },
   },
   {
     id: 'pyjama', name: 'Pyjama étoilé', price: 150, color: '#9fc5f8',
@@ -325,16 +338,16 @@ const OUTFITS = [
 
 /* Les tenues vendues en boutique. Les autres sont « secrètes » : uniquement dans les coffres de boss.
    La tenue de base est offerte et ne se vend pas. */
-const SHOP_OUTFIT_IDS = ['basic', 'pyjama', 'hoodie', 'football', 'overalls', 'hawaii', 'karate',
+const SHOP_OUTFIT_IDS = ['santa-suit', 'pyjama', 'hoodie', 'football', 'overalls', 'hawaii', 'karate',
   'pop-retro', 'pop-sylvan', 'pop-academy', 'pop-dragon', 'pop-midnight']; // 12 ; les « pop- » : popculture.js
-const DEFAULT_OUTFIT = 'tuxedo'; // tenue de départ de Tatoune et de Loanne (la seule débloquée au début)
+const DEFAULT_OUTFIT = 'cyan'; // tenue de départ de Tatoune et de Loane (offerte, ne se vend pas)
 for (const o of OUTFITS) o.shop = SHOP_OUTFIT_IDS.includes(o.id);
 
 const outfitById = id => OUTFITS.find(o => o.id === id) || null;
 const isOutfitOwned = o => o.id === DEFAULT_OUTFIT || SAVE.outfits.includes(o.id);
 const isOutfitKnown = o => o.shop || o.id === DEFAULT_OUTFIT || isOutfitOwned(o); // connue : vendue, de base, ou obtenue
 const equippedOutfit = () => {
-  const o = outfitById(SAVE.outfit);
+  const o = outfitById(gearOf('tatoune').outfit); // Histoire ou Survivor (gearOf, save.js)
   return o && isOutfitOwned(o) ? o : outfitById(DEFAULT_OUTFIT);
 };
 
@@ -348,7 +361,7 @@ function buyOutfit(o) {
 }
 
 function equipOutfit(id) {
-  SAVE.outfit = id || DEFAULT_OUTFIT;
+  gearOf('tatoune').outfit = id || DEFAULT_OUTFIT;
   persist();
 }
 

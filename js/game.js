@@ -65,6 +65,7 @@ const RELOAD_IDLE_DELAY = 1; // secondes sans tirer avant le rechargement automa
 /* ---------- Réglages de rythme ---------- */
 const PLAYER_SPEED = 300;        // vitesse de base de Tatoune (avant : 270)
 const ENEMY_SPEED_MULT = 1.32;   // vitesse de tous les ennemis (avant : ×1,2)
+const CLONE_SPEED_MULT = 0.94;  // clones (pas les boss) : très légèrement plus lents (-6 %)
 const HURT_VIGNETTE_DUR = 0.55;  // durée (s) de la vignette rouge après un coup
 const HP_TRAIL_HOLD = 0.45;      // temps (s) pendant lequel la partie perdue de la barre de PV reste blanche
 const BULLET_SPEED_MULT = 1.35;  // vitesse des balles de Tatoune (×1,35, la portée ne change pas)
@@ -239,7 +240,7 @@ function buildWeaponMenu() {
       <div class="stats">${weaponBarsHtml(w, true)}</div>
       <div class="special">${w.special}</div>
       <div class="mode-go">Choisir ${ico('chevron-right')}</div>`;
-    card.onclick = () => startGame(w);
+    card.onclick = () => launchRun(w, card); // transition, puis la partie (startGame)
     ui.weapons.appendChild(card);
   }
 }
@@ -292,9 +293,9 @@ function powerBreakdown() {
   let weaponEff = dps.sustained;
   const backDirs = S.back >= 2 ? 3 : S.back >= 1 ? 1 : 0;
   weaponEff *= 1 + (0.5 * backDirs) / (1 + S.extraProj);      // tirs arrière : moitié de valeur (cibles moins sûres)
-  // perforation : plafonnée à 4 ennemis traversés (il y en a rarement plus alignés ; le disque a 99)
-  weaponEff *= 1 + 0.25 * Math.min(4, weapon.pierce + S.pierce);
-  if (weapon.boomerang) weaponEff *= 1.6;                      // repasse sur les ennemis au retour
+  // perforation : plafonnée à 4 ennemis traversés (il y en a rarement plus alignés)
+  if (!weapon.singularity) weaponEff *= 1 + 0.25 * Math.min(4, weapon.pierce + S.pierce);
+  if (weapon.singularity) weaponEff *= WELL_SHOT_MULT * (1 + 0.5 * POWER_CROWD); // trou noir : plusieurs fois les dégâts, sur un groupe
   if (weapon.arc) weaponEff *= 1 + 0.5 * (weapon.jumps || 0);  // l'arc Tesla saute d'ennemi en ennemi
   weaponEff *= 1 + 0.25 * (S.bounce + (weapon.bounce || 0));   // rebonds
   if (weapon.explosion) weaponEff *= 1 + (0.8 + 0.1 * S.explosive) * POWER_CROWD;
@@ -311,7 +312,7 @@ function powerBreakdown() {
   if (S.drone) auxDps += (S.drone * DRONE_DAMAGE * aux * (S.swarm ? 1 + S.extraProj : 1)) / (S.swarm ? 0.3 : 0.6);
   if (S.tacDrone) auxDps += (S.tacDrone * TAC_DAMAGE * aux) / 0.6;
   if (S.drone || S.tacDrone) auxDps += (droneBurnDps() + S.droneElec * 2 * aux) * POWER_CROWD;
-  if (S.clone) auxDps += dps.sustained * ALLY_RATE * S.clone; // clones de Loanne
+  if (S.clone) auxDps += dps.sustained * ALLY_RATE * S.clone; // clones de Loane
   if (S.pulse) auxDps += ((12 + 10 * S.pulse) * aux / 5) * POWER_CROWD * 1.5;
   if (S.storm) auxDps += (20 + 12 * S.storm) * aux / (3 - 0.4 * S.storm);
 
@@ -397,7 +398,7 @@ function newRun(w) {
   G = {
     time: 0, wave: 1, waveTime: 0, waveDuration: 30, spawnTimer: 1, kills: 0, bossKills: 0,
     enemies: [], bullets: [], ebullets: [], orbs: [], pickups: [],
-    particles: [], texts: [], rings: [], bolts: [], drones: [], tacs: [], guards: [], collects: [], flames: [],
+    particles: [], texts: [], rings: [], bolts: [], wells: [], drones: [], tacs: [], guards: [], collects: [], flames: [],
     upgrades: {}, rerolls: BASE_REROLLS + passiveLvl('reroll'), pendingLevels: 0, boxes: 0,
     orbitAng: 0, auraTimer: 0, shake: 0, boss: null, pulseT: 5, stormT: 3, plunder: 0,
     fleeT: 0, rageT: 0, freezeT: 0, plasmaT: 0, skateT: 0, // effets de gadget en cours (secondes restantes)
@@ -416,6 +417,24 @@ function newRun(w) {
   ui.gadgetGem.style.setProperty('--gc', gadget.color);
   ui.hud.classList.remove('hidden', 'lair', 'survivor', 'sandbox', 'sb-train', 'tutorial', 'dying');
   ui.hud.classList.add(gameMode);
+}
+
+/* Transition au choix de l'arme : un volet noir glisse sur l'écran, la partie démarre dessous,
+ * puis le noir s'efface en fondu vers le jeu. */
+const RUN_WIPE_IN = 420, RUN_WIPE_OUT = 500; // durées (ms) : volet qui couvre l'écran, puis fondu vers le jeu
+let runWipeBusy = false;
+function launchRun(w, card) {
+  if (runWipeBusy) return; // double clic, Entrée maintenue…
+  runWipeBusy = true;
+  playSfx('levelup');
+  card?.classList.add('picked');
+  const el = $('run-wipe');
+  el.className = 'run-wipe on in';
+  setTimeout(() => {
+    startGame(w);
+    el.className = 'run-wipe on out';
+    setTimeout(() => { el.className = 'run-wipe'; card?.classList.remove('picked'); runWipeBusy = false; }, RUN_WIPE_OUT);
+  }, RUN_WIPE_IN);
 }
 
 function startGame(w) {
@@ -637,7 +656,14 @@ function renderCategories(types) {
       <div class="cat-count">${n} atout${n > 1 ? 's' : ''} disponible${n > 1 ? 's' : ''}</div>
       <div class="mode-go">Choisir ${ico('chevron-right')}</div>`;
     card.onclick = () => pickChoice(c);
-    ui.choices.appendChild(card);
+    // Pile de 3 cartes : deux cartes derrière, qui s'ouvrent en éventail au survol
+    const deck = document.createElement('div');
+    deck.className = 'cat-deck';
+    deck.style.setProperty('--rc', T.color);
+    deck.style.animationDelay = `${0.05 + i * 0.07}s`;
+    deck.innerHTML = '<span class="cat-sheet s2"></span><span class="cat-sheet s1"></span>';
+    deck.appendChild(card);
+    ui.choices.appendChild(deck);
   });
 }
 
@@ -795,7 +821,7 @@ function useGadget() {
   player.gadgetMax = gadget.cd * S.gadgetCd;
   player.gadgetCd = player.gadgetMax;
   G.gadgetPopT = GADGET_POP;
-  allyGadgetLine(gadget); // Loanne annonce le gadget dans une bulle
+  allyGadgetLine(gadget); // Loane annonce le gadget dans une bulle
   const c = gadget.color, pw = S.gadgetPower; // Surcharge de gadget : effets plus longs / plus forts
   G.gadgetDur = gadget.dur * pw;
   switch (gadget.id) {
@@ -993,8 +1019,8 @@ function fire(isLast) {
         pierce: weapon.pierce + S.pierce,
         bounce: S.bounce + (weapon.bounce || 0),
         slow: weapon.slow || 0, homing: weapon.homing || 0, arc: !!weapon.bounce,
-        life: (weapon.range * S.range) / sp * (weapon.boomerang ? 2 : 1), // boomerang : aller + retour
-        boomerang: !!weapon.boomerang,
+        life: (weapon.range * S.range) / sp,
+        sing: !!weapon.singularity,
         knock: weapon.knock, critBonus: weapon.crit,
         expl, explodeOnEnd: !!weapon.explosion,
         proc: true, color: lastBoost ? '#ff6e40' : weapon.color,
@@ -1012,7 +1038,7 @@ const ARC_CONE = 0.6; // demi-angle du cône de visée (radians)
 function fireArc(dirs, gx, gy, dmg, expl, bigBoom, ally = false) {
   const range = weapon.range * S.range;
   const jumps = weapon.jumps + S.bounce + S.pierce;
-  const alpha = ally ? ALLY_SHOT_ALPHA : 1; // arcs de Loanne plus discrets
+  const alpha = ally ? ALLY_SHOT_ALPHA : 1; // arcs de Loane plus discrets
   const firstHits = new Set(); // deux directions ne visent pas le même premier ennemi
   for (const d of dirs) {
     let target = null, best = Infinity;
@@ -1059,7 +1085,7 @@ function spawnBullet(o) {
     expl: o.expl || null, explodeOnEnd: !!o.explodeOnEnd,
     proc: !!o.proc, drone: !!o.drone, color: o.color || '#fff', bigBoom: !!o.bigBoom,
     slow: o.slow || 0, homing: o.homing || 0, arc: !!o.arc,
-    boomerang: !!o.boomerang, back: false, half: o.life / 2,
+    sing: !!o.sing, // Canon à Singularité : devient un trou noir (spawnWell)
     hit: o.hit || new Set(), dead: false, own: !!o.own, alpha: o.alpha || 1,
   });
 }
@@ -1085,7 +1111,7 @@ function spawnEnemy(key, x, y) {
   const e = {
     id: nextId++, type: T, key, x, y, r: T.r * CHAR_SCALE,
     hp, maxHp: hp,
-    speed: T.speed * ENEMY_SPEED_MULT * rand(0.9, 1.1) * speedScale(),
+    speed: T.speed * ENEMY_SPEED_MULT * (T.boss ? 1 : CLONE_SPEED_MULT) * rand(0.9, 1.1) * speedScale(),
     dmg: T.dmg * dmgScale(),
     xp: T.xp, kx: 0, ky: 0, flash: 0,
     burnT: 0, burnDps: 0, burnTick: 0, slowT: 0, slowF: 0, iceT: 0, iceCd: 0, frostTick: 0, orbCd: 0,
@@ -1238,7 +1264,7 @@ function updateFinalBoss(e, dt, nx, ny, d, dmgScale) {
       }
       e.spiralAng += 0.23;
     }
-    if (e.atkT <= 0) { e.atk = null; e.atkT = 1.6 * fast; }
+    if (e.atkT <= 0) { e.atk = null; e.atkT = 2.2 * fast; }
     return;
   }
   e.atkT -= dt;
@@ -1253,15 +1279,15 @@ function updateFinalBoss(e, dt, nx, ny, d, dmgScale) {
   }
   // Éventail visé (+ cercle en surcharge)
   const base = Math.atan2(ny, nx);
-  const n = T.fanCount + (e.overload ? 4 : 0);
+  const n = T.fanCount + (e.overload ? 2 : 0);
   for (let k = 0; k < n; k++) {
     shootEnemyBullet(e.x, e.y, base + (k - (n - 1) / 2) * 0.13, T.bulletSpeed * 1.25, dmg);
   }
   if (e.overload) {
-    const m = 18, off = rand(0, TAU);
+    const m = 12, off = rand(0, TAU);
     for (let k = 0; k < m; k++) shootEnemyBullet(e.x, e.y, off + (k / m) * TAU, T.bulletSpeed * 0.8, dmg);
   }
-  e.atkT = 1.3 * fast;
+  e.atkT = 1.8 * fast;
 }
 
 function updateEnemies(dt) {
@@ -1415,7 +1441,7 @@ function updateEnemies(dt) {
 /* Un boss détruit les caisses et les murs qu'il touche (les ravins l'arrêtent toujours) */
 function bossSmash(e) {
   for (const o of smashObstacles(e.x, e.y, e.r + 2)) {
-    const colors = o.kind === 'crate' ? ['#8d6e63', '#5d4037', '#d7ccc8'] : ['#4f5b66', '#78909c', '#263238'];
+    const colors = o.kind === 'crate' ? ['#5b6773', '#3d4651', '#c5cfdb'] : ['#4f5b66', '#78909c', '#263238'];
     // Débris sur toute la longueur de l'obstacle
     const n = Math.max(1, Math.round(Math.max(o.w, o.h) / 55));
     for (let k = 0; k < n; k++) {
@@ -1489,8 +1515,8 @@ function dealDamage(e, amount, o) {
   e.hp -= amount;
   e.flash = 0.07;
   if (e.type.dummy) trainingHit(e, amount, crit); // compteur de DPS (sandbox.js)
-  if (crit) addText(e.x, e.y - e.r, Math.round(amount), '#ffeb3b', 26);
-  else addText(e.x, e.y - e.r, Math.round(amount), o.color || '#ffffff', 19);
+  if (crit) addDmgText(e.x, e.y - e.r, Math.round(amount), '#ffeb3b', 26);
+  else addDmgText(e.x, e.y - e.r, Math.round(amount), o.color || '#ffffff', 19);
 
   if (o.knock && !e.type.boss) {
     const kx = o.kx || 0, ky = o.ky || 0;
@@ -1662,15 +1688,6 @@ function updateBullets(dt) {
     if (b.dead) continue;
     b.life -= dt;
     if (b.homing) steerHoming(b, dt);
-    if (b.boomerang) {
-      if (!b.back && b.life <= b.half) boomerangTurn(b);
-      if (b.back) { // retour : fonce droit sur le joueur, disparaît en le rejoignant
-        const dx = player.x - b.x, dy = player.y - b.y, l = Math.hypot(dx, dy) || 1;
-        if (l < 26) { b.dead = true; continue; }
-        const sp = Math.hypot(b.vx, b.vy);
-        b.vx = (dx / l) * sp; b.vy = (dy / l) * sp;
-      }
-    }
     // Sous-pas pour éviter que les balles rapides traversent les ennemis
     const stepLen = Math.hypot(b.vx, b.vy) * dt;
     const steps = Math.max(1, Math.ceil(stepLen / 12));
@@ -1678,21 +1695,21 @@ function updateBullets(dt) {
     for (let s = 0; s < steps && !b.dead; s++) {
       b.x += b.vx * sdt;
       b.y += b.vy * sdt;
-      const ob = b.back ? null : blocksBullet(b.x, b.y); // au retour, le disque passe au-dessus des obstacles
+      const ob = blocksBullet(b.x, b.y);
       if (ob) {
         if (ob.kind === 'crate' && hitCrate(ob, b.x, b.y)) {
           // Caisse cassée : éclats de bois
           const cx = ob.x + ob.w / 2, cy = ob.y + ob.h / 2;
-          burst(cx, cy, '#8d6e63', 18, 300, 6, 0.7);
-          burst(cx, cy, '#5d4037', 12, 220, 4, 0.6);
-          burst(cx, cy, '#d7ccc8', 6, 160, 3, 0.4);
+          burst(cx, cy, '#5b6773', 18, 300, 6, 0.7);
+          burst(cx, cy, '#3d4651', 12, 220, 4, 0.6);
+          burst(cx, cy, '#c5cfdb', 6, 160, 3, 0.4);
           G.shake = Math.min(14, G.shake + 4);
           playSfx('hit');
         } else {
-          burst(b.x, b.y, ob.kind === 'crate' ? '#a1887f' : '#bcaaa4', ob.kind === 'crate' ? 4 : 2, 110, 2.5, 0.25);
+          burst(b.x, b.y, ob.kind === 'crate' ? '#8794a3' : '#bcaaa4', ob.kind === 'crate' ? 4 : 2, 110, 2.5, 0.25);
         }
-        if (b.boomerang) boomerangTurn(b); // le disque rebondit sur l'obstacle et revient
-        else b.life = 0; // fin de course (les grenades explosent contre l'obstacle)
+        if (b.sing) { b.x -= b.vx * sdt; b.y -= b.vy * sdt; } // le trou noir s'ouvre devant l'obstacle
+        b.life = 0; // fin de course (les grenades explosent contre l'obstacle)
         break;
       }
       const near = grid.query(b.x, b.y, b.r);
@@ -1700,11 +1717,14 @@ function updateBullets(dt) {
         const e = near[j];
         if (e.dead || b.hit.has(e)) continue;
         if (dist2(b.x, b.y, e.x, e.y) < (b.r + BULLET_HITBOX + e.r) * (b.r + BULLET_HITBOX + e.r)) {
+          if (b.sing) { b.life = 0; break; } // la sphère s'arrête sur le premier ennemi touché
           onBulletHit(b, e);
           if (b.dead) break;
         }
       }
+      if (b.sing && b.life <= 0) break;
     }
+    if (!b.dead && b.life <= 0 && b.sing) { spawnWell(b); b.dead = true; continue; }
     if (!b.dead && b.life <= 0) {
       if (b.explodeOnEnd && b.expl) explode(b.x, b.y, b.expl.r, b.dmg * b.expl.mult, { burn: S.combustion && S.burn > 0 });
       b.dead = true;
@@ -1713,11 +1733,117 @@ function updateBullets(dt) {
   compact(G.bullets);
 }
 
-/* Disque Boomerang : demi-tour, il peut à nouveau toucher les ennemis déjà touchés à l'aller */
-function boomerangTurn(b) {
-  b.back = true;
-  b.hit.clear();
-  b.life = 4; // sécurité : il finit toujours par disparaître
+/* Canon à Singularité : la sphère devient un trou noir qui aspire et blesse les ennemis, puis implose.
+ * Par tir : WELL_TICK_MULT × dégâts toutes les WELL_TICK s pendant WELL_DUR s, puis WELL_BOOM_MULT × dégâts. */
+const WELL_DUR = 2;          // durée du trou noir (s)
+const WELL_R = 150;          // rayon d'aspiration (× Taille des projectiles)
+const WELL_PULL = 260;       // vitesse d'aspiration au bord (px/s), plus forte près du centre
+const WELL_TICK = 0.25;      // intervalle des dégâts continus (s)
+const WELL_TICK_MULT = 0.3;  // dégâts d'un tic (× dégâts du tir)
+const WELL_BOOM_MULT = 1.5;  // implosion finale (× dégâts du tir)
+const WELL_MAX = 10;         // trous noirs simultanés au plus (performance)
+const WELL_SHOT_MULT = (WELL_DUR / WELL_TICK) * WELL_TICK_MULT + WELL_BOOM_MULT; // pour le score de puissance
+
+function spawnWell(b) {
+  if (G.wells.length >= WELL_MAX) G.wells.shift().t = WELL_DUR; // le plus ancien implose tout de suite
+  G.wells.push({
+    x: b.x, y: b.y, t: 0, tick: 0, dmg: b.dmg, color: b.color, alpha: b.alpha,
+    R: WELL_R * (b.r / (weapon.size || 13)), expl: b.expl, bigBoom: b.bigBoom, own: b.own, ang: rand(0, TAU),
+  });
+  burst(b.x, b.y, b.color, 8, 160, 2.5, 0.3);
+  playSfx('hit');
+}
+
+function updateWells(dt) {
+  for (let i = 0; i < G.wells.length; i++) {
+    const w = G.wells[i];
+    w.t += dt;
+    w.ang += dt * 5;
+    const near = grid.query(w.x, w.y, w.R);
+    // Aspiration (les boss résistent)
+    if (w.t < WELL_DUR && G.freezeT <= 0) {
+      for (const e of near) {
+        if (e.dead || e.type.boss) continue;
+        const dx = w.x - e.x, dy = w.y - e.y, d = Math.hypot(dx, dy);
+        if (d > w.R + e.r || d < 6) continue;
+        const step = Math.min(d - 4, WELL_PULL * (1.4 - 0.8 * d / w.R) * dt);
+        e.x += (dx / d) * step; e.y += (dy / d) * step;
+      }
+    }
+    // Dégâts continus
+    w.tick -= dt;
+    if (w.t < WELL_DUR && w.tick <= 0) {
+      w.tick += WELL_TICK;
+      let touched = false;
+      for (const e of near) {
+        if (e.dead || dist2(w.x, w.y, e.x, e.y) > (w.R + e.r) ** 2) continue;
+        dealDamage(e, w.dmg * WELL_TICK_MULT, { canCrit: false, knock: 0, color: w.color });
+        touched = true;
+      }
+      if (touched && w.own) G.reticleHit = 1;
+    }
+    // Implosion
+    if (w.t >= WELL_DUR && !w.done) {
+      w.done = true;
+      explode(w.x, w.y, w.R * 0.7, w.dmg * WELL_BOOM_MULT, { color: w.color, knock: 160 });
+      if (w.expl) explode(w.x, w.y, w.expl.r, w.dmg * w.expl.mult, { burn: S.combustion && S.burn > 0 });
+      if (w.bigBoom) lastBulletBoom(w.x, w.y, w.dmg);
+      burst(w.x, w.y, '#ffffff', 10, 260, 3, 0.35);
+    }
+  }
+  for (let i = G.wells.length - 1; i >= 0; i--) if (G.wells[i].done) G.wells.splice(i, 1);
+}
+
+/* Trou noir : disque d'aspiration discret, anneau qui tourne, spirales, cœur noir (sans flou) */
+function drawWells() {
+  for (const w of G.wells) {
+    if (!onScreen(w.x, w.y, w.R)) continue;
+    const k = w.t / WELL_DUR, grow = Math.min(1, w.t / 0.15), fade = k > 0.85 ? 1 - (k - 0.85) / 0.15 : 1;
+    ctx.save();
+    ctx.globalAlpha = w.alpha * fade;
+    // Zone d'aspiration
+    ctx.fillStyle = w.color; ctx.globalAlpha = 0.08 * w.alpha * fade;
+    circle(w.x, w.y, w.R * grow); ctx.fill();
+    ctx.globalAlpha = 0.35 * w.alpha * fade;
+    ctx.strokeStyle = w.color; ctx.lineWidth = 1.5;
+    circle(w.x, w.y, w.R * grow); ctx.stroke();
+    // Spirales qui tournent vers le centre
+    ctx.globalAlpha = 0.6 * w.alpha * fade; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (let s = 0; s < 3; s++) {
+      const a0 = w.ang + s * TAU / 3;
+      ctx.beginPath();
+      for (let j = 0; j <= 8; j++) {
+        const t = j / 8, r = w.R * 0.85 * grow * (1 - t * 0.8), a = a0 + t * 2.4;
+        const px = w.x + Math.cos(a) * r, py = w.y + Math.sin(a) * r;
+        j ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      }
+      ctx.stroke();
+    }
+    // Anneau lumineux + cœur noir
+    const core = 16 * grow * (1 + Math.sin(G.time * 14) * 0.08);
+    ctx.globalAlpha = w.alpha * fade;
+    ctx.strokeStyle = w.color; ctx.lineWidth = 5;
+    circle(w.x, w.y, core + 5); ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+    circle(w.x, w.y, core + 5); ctx.stroke();
+    ctx.fillStyle = '#05030c';
+    circle(w.x, w.y, core); ctx.fill();
+    ctx.restore();
+  }
+}
+
+/* Sphère du Canon à Singularité en vol : boule sombre cerclée de violet */
+function drawSingOrb(b) {
+  ctx.save();
+  ctx.globalAlpha = b.alpha;
+  ctx.fillStyle = b.color; ctx.globalAlpha = 0.25 * b.alpha;
+  circle(b.x, b.y, b.r * 1.7); ctx.fill();
+  ctx.globalAlpha = b.alpha;
+  ctx.fillStyle = '#05030c'; ctx.strokeStyle = b.color; ctx.lineWidth = 3;
+  circle(b.x, b.y, b.r); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.6, G.time * 9, G.time * 9 + 2); ctx.stroke();
+  ctx.restore();
 }
 
 /* Missile à tête chercheuse : tourne peu à peu vers l'ennemi le plus proche */
@@ -2304,6 +2430,15 @@ function addText(x, y, txt, color = '#fff', size = 13) {
   G.texts.push({ x: x + rand(-6, 6), y, txt, color, size, t: 0, life: 0.7 });
 }
 
+// Chiffres de dégâts sur les ennemis : au plus MAX_DMG_TEXTS à l'écran en même temps (les autres ne s'affichent pas)
+const MAX_DMG_TEXTS = 10;
+let dmgTexts = 0; // nombre de chiffres de dégâts encore visibles (recompté à chaque image dans updateFx)
+function addDmgText(x, y, txt, color, size) {
+  if (dmgTexts >= MAX_DMG_TEXTS) return;
+  dmgTexts++;
+  G.texts.push({ x: x + rand(-6, 6), y, txt, color, size, t: 0, life: 0.7, dmg: true });
+}
+
 function updateFx(dt) {
   for (const p of G.particles) {
     p.x += p.vx * dt; p.y += p.vy * dt;
@@ -2312,9 +2447,11 @@ function updateFx(dt) {
     if (p.life <= 0) p.dead = true;
   }
   compact(G.particles);
+  dmgTexts = 0;
   for (const t of G.texts) {
     t.t += dt; t.y -= 35 * dt;
     if (t.t >= t.life) t.dead = true;
+    else if (t.dmg) dmgTexts++;
   }
   compact(G.texts);
   for (const r of G.rings) { r.t += dt; if (r.t >= r.dur) r.dead = true; }
@@ -2355,7 +2492,7 @@ function update(dt) {
   else if (!sb) updateWaves(dt);
   updatePlayer(dt);
   if (state !== 'playing') return;
-  if (sb) updateTraining(dt); // salle d'entraînement : murs, Loanne, porte, râtelier (sandbox.js)
+  if (sb) updateTraining(dt); // salle d'entraînement : murs, Loane, porte, râtelier (sandbox.js)
   else updateAlly(dt);
 
   grid.clear();
@@ -2363,6 +2500,7 @@ function update(dt) {
 
   updateEnemies(dt);
   updateBullets(dt);
+  updateWells(dt); // trous noirs du Canon à Singularité
   updateGuards(dt); // avant les projectiles ennemis : il les arrête
   updateEnemyBullets(dt);
   updateOrbitals(dt);
@@ -2380,7 +2518,7 @@ function update(dt) {
   // La caméra suit le joueur (aussi dans la salle d'entraînement : la visée part du centre de l'écran)
   G.cam.x = player.x;
   G.cam.y = player.y;
-  if (!sb) updateWorld(player.x, player.y);
+  if (!sb) { updateWorld(player.x, player.y); updateCoils(); } // bobines Tesla : décharges sur le joueur (world.js)
 
   if (state === 'playing' && G.pendingLevels > 0 && !G.won && !sb) {
     if (G.tuto) tutoBeforeLevelUp(); // didacticiel : la consigne passe à « Choisir un atout » (tutorial.js)
@@ -2466,15 +2604,17 @@ function hpColor() {
 /* ---------- Apparence des personnages (corps + tête) ---------- */
 // head : portrait PNG (fond transparent) du dossier assets. skin/hair servent
 // de secours tant que l'image n'est pas chargée.
+// glassesY : décalage des lunettes vers le bas, en part de la hauteur de la tête (pour une tête aux yeux plus bas)
 const LOOKS = {
   player:   { skin: '#ffe0bd', hair: '#4e342e', head: 'assets/Tatoune.PNG', back: 'assets/TatouneDos.png' }, // back : dos de la tête (visée vers le haut)
-  walker:   { skin: '#ffd7b5', hair: '#6d4c41', head: 'assets/loanne.PNG' },   // Loanne (équipière)
+  walker:   { skin: '#ffd7b5', hair: '#6d4c41', head: 'assets/loane.PNG' },   // Loane (équipière)
   minival:  { skin: '#e8d5c4', hair: '#1a1a1a', head: 'assets/Valentin.PNG', hands: '#1b1b1b' }, // Mini Valentin
   runner:   { skin: '#ffe0bd', hair: '#e65100', head: 'assets/Capucine.PNG' }, // Capucine
   shooter:  { skin: '#f1c27d', hair: '#212121', head: 'assets/Adelaide.PNG' }, // Adélaïde
-  therese:  { skin: '#f5cba7', hair: '#e0e0e0', head: 'assets/Therese.PNG' },  // Thérèse
+  therese:  { skin: '#f5cba7', hair: '#e0e0e0', head: 'assets/Therese.PNG', glassesY: 0.06 },  // Thérèse : ses yeux sont plus bas, les lunettes aussi
   jeje:     { skin: '#e0ac69', hair: '#37474f', head: 'assets/Jeje.PNG' },     // Jéjé
   valentin: { skin: '#e8d5c4', hair: '#1a1a1a', head: 'assets/Valentin.PNG', hands: '#1b1b1b' }, // Valentin le Techno-Sorcier (gants de cuir noirs)
+  minion:   { skin: '#ffd54f', hair: '#ffd54f', head: 'assets/Minion.png' }, // Minion : seulement comme personnage du mode Survivor (HEROES)
 };
 
 /* Chargement des têtes : l'image normale + une silhouette blanche pour le flash de dégâts */
@@ -2498,6 +2638,34 @@ for (const L of Object.values(LOOKS)) {
   loadHead(L.head, (img, flash) => { L.headImg = img; L.headFlash = flash; });
   if (L.back) loadHead(L.back, (img, flash) => { L.backImg = img; L.backFlash = flash; });
 }
+
+/* ---------- Mode Survivor : personnage choisi pour Tatoune et pour Loane (heroes.js) ----------
+ * Seule la tête change : le corps, la tenue, le chapeau et les lunettes restent ceux de Tatoune ou de Loane. */
+// Couleurs des deux héroïnes : Tatoune en bleu, Loane en turquoise (tenue de base, vitrines, fiches)
+const TATOUNE_BODY = '#2f7bff';
+const LOANE_BODY = '#1de9b6';
+const HEROES = [
+  { id: 'tatoune',  name: 'Tatoune',  look: 'player',   color: TATOUNE_BODY },
+  { id: 'loane',    name: 'Loane',    look: 'walker',   color: LOANE_BODY },
+  { id: 'capucine', name: 'Capucine', look: 'runner',   color: '#ff4f8b' },
+  { id: 'adelaide', name: 'Adélaïde', look: 'shooter',  color: '#ff5252' },
+  { id: 'therese',  name: 'Thérèse',  look: 'therese',  color: '#bdbdbd' },
+  { id: 'jeje',     name: 'Jéjé',     look: 'jeje',     color: '#90a4ae' },
+  { id: 'valentin', name: 'Valentin', look: 'valentin', color: '#b388ff' },
+  { id: 'minion',   name: 'Minion',   look: 'minion',   color: '#ffd740' },
+];
+const heroById = id => HEROES.find(h => h.id === id);
+const heroLookCache = {};
+// Apparence avec la tête du personnage choisi. Son propre personnage garde tout (dos de la tête de Tatoune compris) ;
+// une autre tête ne prend que la tête : pas de gants (Valentin), et la même tête vue de dos.
+function heroLook(id, slot) {
+  const H = heroById(id) || heroById(slot);
+  if (H.id === slot) return LOOKS[H.look];
+  return heroLookCache[H.id] ||= Object.assign(Object.create(LOOKS[H.look]), { hands: null, backImg: null, backFlash: null });
+}
+// Tête utilisée pour Tatoune (slot 'tatoune') ou Loane (slot 'loane') : celle choisie pour le mode Survivor
+// (en partie Survivor, ou onglet Survivor de la page Personnages : gearCtx, save.js), sinon la sienne
+const slotLook = slot => (gearCtx() === 'survivor' ? heroLook(SAVE.survivorGear[slot].hero, slot) : LOOKS[slot === 'loane' ? 'walker' : 'player']);
 
 // Barre de vie d'un boss, même style que celle de Tatoune (.bar.hp dans style.css) :
 // penchée, fond noir, dégradé rouge → rose avec reflet, PV écrits au centre. (cx, bottom) = milieu du bord bas
@@ -2586,6 +2754,7 @@ const ENEMY_OUTLINE = '#05060d'; // contour de tous les ennemis : noir opaque et
 const ENEMY_LINE_W = 1.6;        // épaisseur de ce contour en jeu, identique pour tous (boss compris)
 const ENEMY_LINE_PREVIEW = 1.6;  // épaisseur à l'écran dans les aperçus (encyclopédie), quelle que soit la taille de l'ennemi
 const HOP_HEIGHT = 0.28;        // hauteur du sautillement de Tatoune en marche, en multiple de son rayon
+const ENEMY_HOP = 0.7;          // sautillement des clones : 70 % de celui de Tatoune (les boss marchent sans sauter)
 const HAND_R = 0.15;            // rayon d'une main, en multiple du rayon du personnage
 function drawHand(x, y, r, color, flash, outline, lineW) {
   circle(x, y, r * HAND_R);
@@ -2662,7 +2831,7 @@ function drawCharacter(x, y, r, o) {
   ctx.lineWidth = o.lineW || 2;
   ctx.strokeStyle = o.outline || 'rgba(0,0,0,0.45)';
   roundRectPath(x - bw, bodyTop, bw * 2, bodyBot - bodyTop, r * 0.38);
-  if (o.outfit && !solid) {
+  if (o.outfit && !solid && !(o.outfit.id === DEFAULT_OUTFIT && o.body)) { // tenue de base : couleur du personnage
     // Tenue : fond + motifs découpés à la forme du corps, puis on retrace le contour
     paintOutfit(o.outfit, { x, t: bodyTop, b: bodyBot, h: bodyBot - bodyTop, w: bw, r });
     roundRectPath(x - bw, bodyTop, bw * 2, bodyBot - bodyTop, r * 0.38);
@@ -2712,7 +2881,11 @@ function drawCharacter(x, y, r, o) {
     const plain = useBack ? L.backImg : L.headImg;
     const himg = o.flash ? (useBack ? L.backFlash : L.headFlash) : o.tint ? tintedHead(plain, o.tint) : plain;
     ctx.drawImage(himg, -iw / 2, -ih / 2, iw, ih);
-    if (o.glasses && !useBack) drawGlasses(o.glasses, ih / 2, gearFlash); // lunettes : sur les yeux (pas vues de dos)
+    if (o.glasses && !useBack) { // lunettes : sur les yeux (pas vues de dos), plus bas pour certaines têtes (L.glassesY)
+      if (L.glassesY) { ctx.save(); ctx.translate(0, ih * L.glassesY); }
+      drawGlasses(o.glasses, ih / 2, gearFlash);
+      if (L.glassesY) ctx.restore();
+    }
     if (o.hat) drawHat(o.hat, ih / 2, gearFlash); // chapeau : suit l'inclinaison de la tête
     ctx.restore();
     drawHands();
@@ -2744,6 +2917,38 @@ function drawCharacter(x, y, r, o) {
   drawHands();
 
   return { hy, hr, bodyTop, bodyBot, bw };
+}
+
+/* Adélaïde Boostée : un Pistolet Blaster dans la main tournée vers le joueur, sans rotation.
+ * Le pistolet (avec ses halos lumineux, coûteux) est dessiné une seule fois par taille dans une petite image,
+ * puis simplement collé à chaque image (retourné quand elle regarde à gauche). */
+const ENEMY_GUN = { shooter: 'pistol' };
+const enemyGunSprites = {};
+function enemyGunSprite(wid, r) {
+  const key = wid + ':' + Math.round(r);
+  if (enemyGunSprites[key]) return enemyGunSprites[key];
+  const w = WEAPONS.find(x => x.id === wid), d = GUN_DRAW[wid];
+  const k = r * 1.1 * d.scale, m = 3, S = 3; // S : résolution ×3, net aussi dans les aperçus agrandis
+  const [x0, y0, x1, y1] = d.box;
+  // Même placement que drawHeldGun (visée vers la droite) : la poignée dans la main, en (ox, oy)
+  const ox = -(x0 + 0.15) * k + m, oy = -(y0 + 0.2) * k + m;
+  const sw = (x1 - x0) * k + m * 2, sh = (y1 - y0) * k + m * 2;
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(sw * S); c.height = Math.ceil(sh * S);
+  const g = c.getContext('2d');
+  g.scale(S, S); g.translate(ox, oy); g.scale(k, k); g.translate(0.15, 0.2);
+  drawGunShape(g, w, Math.max(1.6, r * 0.07) / k);
+  return (enemyGunSprites[key] = { img: c, ox, oy, sw, sh });
+}
+function drawEnemyGun(e, ey, side, lineW, flash, tint) { // ey : hauteur du dessin (sautillement)
+  const r = e.r, sp = enemyGunSprite(ENEMY_GUN[e.key], r);
+  const gx = e.x + side * r * 0.45, gy = ey + r * 0.2; // main tournée vers le joueur, devant le corps
+  ctx.save();
+  ctx.translate(gx, gy);
+  if (side < 0) ctx.scale(-1, 1);
+  ctx.drawImage(sp.img, -sp.ox, -sp.oy, sp.sw, sp.sh);
+  ctx.restore();
+  drawHand(gx, gy, r, tint || HAND_SKIN, flash, ENEMY_OUTLINE, lineW);
 }
 
 function drawEnemy(e) {
@@ -2790,18 +2995,25 @@ function drawEnemy(e) {
 
   // Tous les ennemis : corps en aplat + contour noir net, de la même épaisseur (corps, pieds, mains, chapeau)
   hatLineOverride = lineW;
-  drawCharacter(e.x, e.y, e.r, {
-    body: T.color, look: L, flash, tint, outline: ENEMY_OUTLINE, headShadow: true,
+  const gunSide = ENEMY_GUN[e.key] ? (lx < 0 ? -1 : 1) : 0; // Adélaïde : main qui tient le pistolet
+  const walk = e.preview ? ANIM_T * walkRate(T.speed) + e.id : walkPhase(e) + e.id;
+  // Clones : petit bond à chaque pas, comme Tatoune. Il suit la vitesse réelle : un clone arrêté, gelé ou figé se pose au sol
+  const hopK = T.boss ? 0 : e.preview ? 1 : clamp((e._ws || 0) / 40, 0, 1);
+  const hop = hopK && Math.abs(Math.sin(walk)) * e.r * HOP_HEIGHT * ENEMY_HOP * hopK;
+  const ey = e.y - hop; // le dessin monte, l'ombre et la zone de collision restent au sol
+  drawCharacter(e.x, ey, e.r, {
+    body: T.color, look: L, flash, tint, outline: ENEMY_OUTLINE, headShadow: true, gripSide: gunSide || undefined,
     lookX: lx, lookY: ly, phase: e.id,
     moving: !(T.pattern === 'charge' && e.chargeState === 'wind'),
     eyes: (T.pattern === 'charge' && e.chargeState) || e.overload ? '#ff1744' : T.final ? '#22e4ff' : null,
     lineW,
-    walk: e.preview ? ANIM_T * walkRate(T.speed) + e.id : walkPhase(e) + e.id,
+    walk, groundY: hop ? e.y : undefined,
     hat: ENEMY_GEAR[e.key]?.hat ? hatById(ENEMY_GEAR[e.key].hat) : null,
     glasses: ENEMY_GEAR[e.key]?.glasses || null,
     outfit: ENEMY_GEAR[e.key]?.outfit || null, feet: ENEMY_GEAR[e.key]?.outfit?.feet,
   });
   hatLineOverride = 0;
+  if (gunSide) drawEnemyGun(e, ey, gunSide, lineW, flash, tint);
 
   // Valentin : cubes de données en orbite
   if (T.final) {
@@ -2825,7 +3037,7 @@ function drawEnemy(e) {
   if (e.hp >= e.maxHp) return;
   const w = Math.max(20, e.r * 1.5), h = T.boss ? 8 : 6; // plus haute et plus courte qu'avant (2 × rayon, 4 px)
   // Valentin : barre plus haute pour passer au-dessus de son haut-de-forme
-  const bx = e.x - w / 2, by = e.y - e.r * 1.45 - 6 - (T.final ? e.r * 0.6 : T.boss ? e.r * 0.25 : 0);
+  const bx = e.x - w / 2, by = ey - e.r * 1.45 - 6 - (T.final ? e.r * 0.6 : T.boss ? e.r * 0.25 : 0);
   const ratio = Math.max(0, e.hp / e.maxHp);
   if (T.boss) { drawBossBar(e.x, by + h, e.r * 2, 17, ratio, e.hp, e.maxHp); return; }
   fillBar(bx, by, w, h, ratio, 'rgba(0,0,0,0.7)', hpColor(ratio));
@@ -2866,8 +3078,8 @@ function drawEnemyPreview(c2d, key, w, h, t, look = null) { // look : point rega
  * Tatoune qui marche sur place, dessiné comme en jeu (page Personnages).
  * c2d : contexte 2D cible · w, h : taille du dessin · t : temps (s) pour l'animation
  */
-function drawPlayerPreview(c2d, w, h, t, hat = equippedHat(), outfit = equippedOutfit(), glasses = equippedGlasses(), who = 'tatoune') {
-  const isL = who === 'loanne';
+function drawPlayerPreview(c2d, w, h, t, hat = equippedHat(), outfit = equippedOutfit(), glasses = equippedGlasses(), who = 'tatoune', look = null) {
+  const isL = who === 'loane';
   const savedCtx = ctx, savedT = ANIM_T;
   ctx = c2d;
   ANIM_T = t;
@@ -2880,7 +3092,7 @@ function drawPlayerPreview(c2d, w, h, t, hat = equippedHat(), outfit = equippedO
     c2d.translate(w / 2, h / 2 + r * scale * 0.54);
     c2d.scale(scale, scale);
     drawCharacter(0, 0, r, {
-      body: isL ? ALLY_BODY : '#4dd0e1', look: isL ? LOOKS.walker : LOOKS.player, hat, outfit, glasses, feet: outfit?.feet,
+      body: isL ? LOANE_BODY : TATOUNE_BODY, look: look || slotLook(isL ? 'loane' : 'tatoune'), hat, outfit, glasses, feet: outfit?.feet, // tête : la sienne, ou celle choisie pour le Survivor
       lineW: 2.5 / scale * 1.6, // contour aussi fin qu'en jeu malgré l'agrandissement
       phase: 0, moving: true, headShadow: true,
     });
@@ -2911,7 +3123,7 @@ function drawPlayer() {
   };
   if (ay < -0.3) drawGun();
   drawCharacter(player.x, py, r, {
-    body: '#4dd0e1', look: LOOKS.player, hat: equippedHat(), outfit: equippedOutfit(), glasses: equippedGlasses(), feet: equippedOutfit().feet,
+    body: TATOUNE_BODY, look: slotLook('tatoune'), hat: equippedHat(), outfit: equippedOutfit(), glasses: equippedGlasses(), feet: equippedOutfit().feet,
     lineW: 2.5, headShadow: true,
     lookX: ax, lookY: ay, walk, groundY: player.y,
     gripSide: ax < 0 ? -1 : 1, // main qui tient l'arme
@@ -2942,7 +3154,7 @@ function drawGadgetPop() {
   const H = 34; // demi-diagonale du losange
   const gem = h => { const a = h * Math.SQRT1_2; ctx.beginPath(); ctx.roundRect(-a, -a, a * 2, a * 2, h * 0.2); };
   ctx.save();
-  ctx.translate(player.x, player.y - r * (equippedHat() ? 2.2 : 1.45) - 42 - H - out * 22); // assez haut pour laisser lire la bulle de Loanne et « RAGE ! »
+  ctx.translate(player.x, player.y - r * (equippedHat() ? 2.2 : 1.45) - 42 - H - out * 22); // assez haut pour laisser lire la bulle de Loane et « RAGE ! »
   // Onde en losange au moment du lancement
   const w = t / 0.5;
   if (w < 1) {
@@ -2965,25 +3177,6 @@ function drawGadgetPop() {
   ctx.restore();
 }
 
-/* Disque Boomerang : disque tranchant qui tourne sur lui-même */
-function drawDisc(b) {
-  ctx.save();
-  ctx.globalAlpha = b.alpha;
-  ctx.translate(b.x, b.y);
-  ctx.rotate(G.time * 22);
-  ctx.shadowColor = b.color; ctx.shadowBlur = 12;
-  ctx.fillStyle = b.color;
-  ctx.beginPath();
-  for (let i = 0; i < 12; i++) { // bord en dents de scie
-    const a = (i / 12) * TAU, r = i % 2 ? b.r * 0.78 : b.r * 1.15;
-    i ? ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  ctx.closePath(); ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = '#ffffff';
-  circle(0, 0, b.r * 0.4); ctx.fill();
-  ctx.restore();
-}
 
 function drawBolt(b) {
   const len = Math.hypot(b.x2 - b.x1, b.y2 - b.y1);
@@ -3048,8 +3241,7 @@ function render() {
 
   if (G.sandbox) drawTrainingRoom(); // salle d'entraînement : sol, murs, râtelier, porte (sandbox.js)
   else {
-    drawGrid(G.cam.x, G.cam.y);
-    drawWorld(G.cam.x, G.cam.y); // sol, ravins, caisses et murs
+    drawWorld(G.cam.x, G.cam.y); // sol (grille comprise, floor.js), ravins, caisses et murs
   }
 
   // Aura
@@ -3132,15 +3324,17 @@ function render() {
     ctx.fill();
   }
 
+  drawWells(); // trous noirs du Canon à Singularité (sous les projectiles et les personnages)
+
   // Projectiles du joueur
   // Style futuriste : traînée lumineuse + halo + cœur blanc
   ctx.lineCap = 'round';
   for (const b of G.bullets) {
     if (!onScreen(b.x, b.y, 30)) continue;
-    if (b.boomerang) { drawDisc(b); continue; }
+    if (b.sing) { drawSingOrb(b); continue; }
     const sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp;
     const tail = Math.min(34, 8 + sp * 0.018) * (b.r / 5 + 0.4);
-    ctx.globalAlpha = 0.35 * b.alpha; // tirs de Loanne : plus transparents
+    ctx.globalAlpha = 0.35 * b.alpha; // tirs de Loane : plus transparents
     ctx.strokeStyle = b.color; ctx.lineWidth = b.r * 2.6;
     ctx.beginPath(); ctx.moveTo(b.x - ux * tail, b.y - uy * tail); ctx.lineTo(b.x, b.y); ctx.stroke();
     ctx.globalAlpha = b.alpha;
@@ -3152,9 +3346,9 @@ function render() {
   ctx.globalAlpha = 1;
 
   drawAllyClones(); // atout Clonage
-  drawAlly(!!G.sandbox); // salle d'entraînement : Loanne regarde, sans arme
+  drawAlly(!!G.sandbox); // salle d'entraînement : Loane regarde, sans arme
   if (!G.death) drawPlayer();
-  drawAllyOverlay(); // bulle de Loanne par-dessus les personnages
+  drawAllyOverlay(); // bulle de Loane par-dessus les personnages
   if (G.plasmaT > 0) { // Bouclier plasma
     ctx.save();
     const R = player.r * CHAR_SCALE * 2.6 + Math.sin(G.time * 8) * 3;

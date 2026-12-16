@@ -40,7 +40,8 @@
   --yellow: #ffe23f;
   --coin: #ffe23f;      /* pièces */
   --orange: #ff8a3d;
-  --red: #ff4d5e;       /* danger, dégâts, Loanne */
+  --red: #ff4d5e;       /* danger, dégâts */
+  --loane: #1de9b6;     /* Loane (turquoise) ; Tatoune = --accent (bleu) */
   --red-soft: #ff9aa5;  /* texte d'alerte clair (prix trop cher, message raté) */
   /* Typo et animations */
   --title: 'Anton', Impact, 'Arial Black', sans-serif;
@@ -222,7 +223,7 @@ body :is(
 .cx-item.has-new { --s-color: var(--orange); }
 .tuto-card { --s-color: var(--lime); }
 .tuto-panel.done { --s-glass: linear-gradient(160deg, rgba(36, 92, 62, .95), rgba(16, 44, 40, .95)); } /* étape réussie : verre vert */
-.char-card.loanne .char-stage, #equip-modal.who-loanne .equip-stage { --s-color: var(--red); }
+.char-card.loane .char-stage, #equip-modal.who-loane .equip-stage { --s-color: var(--loane); }
 
 /* --- États : survol ou manette, choisi, terminé, verrouillé --- */
 :is(.card, .gadget-card, .hat-tile, .shop-item, .ach-card, .cx-item, .tuto-card, .equip-tile, .upg-card, .rack-item):is(:hover, :focus-visible, .pad-focus) {
@@ -647,7 +648,7 @@ body :is(
 .sb-swap { font-size: 12px; padding: 5px 14px; }
 /* Pièces et points d'amélioration : tout en haut à droite de l'écran */
 .menu-top { position: absolute; top: 20px; right: 20px; z-index: 2; display: flex; align-items: center; gap: 10px; }
-.menu-top .wallet-chip { font-size: 19px; padding: 4px 14px; }
+.menu-top .wallet-chip { font-size: 19px; }
 /* Compte : sous les boutons du menu */
 .sb-account { margin-left: 10px; display: flex; align-items: center; gap: 8px; font: italic 800 11px var(--font); color: var(--mute); text-transform: uppercase; letter-spacing: 1px; animation: fadeUp .5s ease-out .25s backwards; }
 .sb-account b { font: normal 800 15px var(--font); color: #fff; text-transform: none; letter-spacing: 0; }
@@ -975,11 +976,12 @@ kbd {
 .shop-item.owned .si-icon { box-shadow: inset 0 0 0 2px var(--lime); }
 .si-name { font: 19px var(--title); letter-spacing: 1px; text-transform: uppercase; }
 .si-sub { font: italic 600 12px var(--font); color: var(--mute); margin-top: 1px; }
-.si-price {
-  font: 18px var(--title); letter-spacing: 1px; padding: 3px 14px; white-space: nowrap;
-  background: var(--coin); color: var(--black); transform: skewX(-12deg);
-}
-.si-price.poor { background: color-mix(in srgb, var(--coin) 16%, transparent); color: var(--coin); } /* pas assez de pièces : même couleur, en sourdine */
+/* Prix : même badge que les pièces du porte-monnaie (.wallet-chip.coins), un peu plus petit */
+.si-price { white-space: nowrap; }
+.si-price.wallet-chip { font-size: 17px; }
+/* Pas assez de pièces : badge éteint (or terni, sans lueur) */
+.si-price.wallet-chip.poor { --wc: #8f7f3a; box-shadow: 4px 4px 0 rgba(0, 0, 0, .55), inset 0 -3px 0 color-mix(in srgb, var(--wc) 60%, transparent); }
+.si-price.wallet-chip.poor b { color: #cfc79a; text-shadow: 2px 2px 0 var(--black); }
 /* Article acheté : barre avec le ✓ vert sur fond blanc translucide, toute la largeur, collée en bas de la card */
 .si-price.done {
   align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 6px;
@@ -1015,8 +1017,20 @@ kbd {
 .sd-buy { width: 100%; font-size: 20px; padding: 13px; margin-top: 6px; }
 .sd-buy:not(:disabled) { animation: glow 1.6s steps(8) infinite; }
 .sd-buy:hover, .sd-buy.secondary { animation: none; }
+/* Bouton Acheter de la boutique : droit (pas penché), même au survol, au clic et désactivé */
+.sd-buy, .sd-buy:disabled, .sd-buy:disabled:hover { transform: none; }
+.sd-buy:hover:not(:disabled) { transform: translateY(-2px); }
+.sd-buy:active:not(:disabled) { transform: translateY(1px); }
 .sd-buy.done:disabled { background: rgba(125, 255, 106, .1); color: var(--lime); border-color: var(--lime); opacity: 1; }
 .sd-missing { font: italic 700 12px var(--font); color: var(--red-soft); }
+/* À la place du bouton « Acheter » quand il manque des pièces : même taille, simple mention en rouge */
+.sd-poor {
+  width: 100%; margin-top: 6px; padding: 13px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font: italic 900 18px var(--font); letter-spacing: 1px; text-transform: uppercase; color: var(--red-soft);
+  border: 2px dashed color-mix(in srgb, var(--red-soft) 55%, transparent); border-radius: var(--btn-radius);
+  background: color-mix(in srgb, var(--red-soft) 8%, transparent); /* droit, comme le bouton Acheter qu'il remplace */
+}
+.sd-poor .ico { color: inherit; }
 
 /* =====================================================================
  *  Plein écran
@@ -1180,15 +1194,30 @@ button:hover .ico, button:not(.secondary):not(.tab):not(.cat):not(.hat-tile) .ic
 
 /* Porte-monnaie (en-tête des pages Personnage et Boutique) */
 .wallet { display: flex; gap: 10px; }
+/* Badge penché : picto dans une tuile colorée à gauche, nombre blanc lumineux, fond teinté à rayures
+ * et liseré en bas (comme les cartes). --wc : couleur du badge (or pour les pièces, vert pour les points) */
 .wallet-chip {
-  display: inline-flex; align-items: center; gap: 7px; padding: 4px 14px;
-  font: 20px var(--title); letter-spacing: 1px;
-  background: var(--black); border: 2px solid currentColor; transform: skewX(-12deg);
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, .55);
+  --wc: var(--accent);
+  display: inline-flex; align-items: center; gap: 10px; padding: 3px 16px 3px 4px;
+  font: 20px var(--title); letter-spacing: 1px; color: #fff;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 10px, color-mix(in srgb, var(--wc) 8%, transparent) 10px 18px),
+    linear-gradient(180deg, color-mix(in srgb, var(--wc) 22%, #0a0e22), #070916 85%);
+  border: 2px solid var(--wc); transform: skewX(-12deg);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, .55), 0 0 12px color-mix(in srgb, var(--wc) 30%, transparent),
+    inset 0 -3px 0 color-mix(in srgb, var(--wc) 60%, transparent);
 }
-.wallet-chip b { font-weight: normal; }
-.wallet-chip.coins { color: var(--coin); } /* les pièces gardent leur couleur or-orangé */
-.wallet-chip.gems { color: var(--lime); }
+.wallet-chip .ico { /* tuile du picto */
+  width: 1.45em; height: 1.45em; padding: .26em; margin: 0; flex: none;
+  color: var(--black); background: var(--wc); border-radius: 6px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25), inset 0 2px 0 rgba(255, 255, 255, .45), 0 0 10px color-mix(in srgb, var(--wc) 55%, transparent);
+}
+.wallet-chip b {
+  font-weight: normal; font-variant-numeric: tabular-nums;
+  text-shadow: 2px 2px 0 var(--black), 0 0 10px color-mix(in srgb, var(--wc) 65%, transparent);
+}
+.wallet-chip.coins { --wc: var(--coin); } /* les pièces gardent leur couleur or */
+.wallet-chip.gems { --wc: var(--lime); }
 .wallet-chip.bump { animation: bump .4s var(--pop); }
 
 /* Titre de panneau : étiquette noire inclinée */
@@ -2341,7 +2370,7 @@ body.fs-open #mutebtn { right: 178px; }
 .upg-card .upg-buy:disabled, .upg-card .upg-buy:disabled:hover { margin-right: 14px; }
 
 /* =====================================================================
- *  Personnage : vitrine autour de Tatoune et Loanne, même style que les cartes
+ *  Personnage : vitrine autour de Tatoune et Loane, même style que les cartes
  *  - fond à la couleur du personnage : halo, rayures, liseré en bas
  *  - grand losange lumineux derrière lui, socle sous ses pieds
  * ===================================================================== */
@@ -2717,6 +2746,8 @@ body .char-stage {
 }
 .pc-icon svg { width: 46px; height: 46px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
 .pc-icon:hover { background: rgba(168, 242, 255, .2); border-color: rgba(168, 242, 255, .45); transform: none; box-shadow: none; color: #fff; }
+/* Corbeille : seule, en bas à droite du bureau (au-dessus de la barre des tâches) */
+.pc-icon.pc-trash { position: absolute; right: 16px; bottom: 52px; z-index: 1; width: 92px; }
 .pc-windows { position: absolute; inset: 0 0 40px; pointer-events: none; display: grid; place-items: center; z-index: 2; }
 .pc-win {
   pointer-events: auto; width: min(620px, 82%); height: min(380px, 74%); display: flex; flex-direction: column;
@@ -2874,17 +2905,6 @@ body .char-stage {
 .mn-cell[data-n="4"] { color: #b388ff; } .mn-cell[data-n="5"] { color: #ffb02e; } .mn-cell[data-n="6"], .mn-cell[data-n="7"], .mn-cell[data-n="8"] { color: var(--yellow); }
 .sn-canvas { display: block; border: 2px solid var(--accent); box-shadow: 0 0 12px rgba(31, 107, 255, .35); max-width: 100%; }
 
-/* Ordinateur : dossier de photos et visionneuse */
-.pc-photo img { width: 84px; height: 64px; object-fit: cover; border: 2px solid var(--ink-soft); box-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
-.pc-photo { width: 110px; }
-.pc-viewer { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--black); }
-.pc-vw-stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 10px; }
-.pc-vw-stage img { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 8px 30px rgba(0, 0, 0, .7); }
-.pc-vw-bar { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px; background: var(--panel); border-top: 1px solid var(--line); font: 700 13px Consolas, monospace; color: var(--cyan-soft); }
-.pc-vw-bar #pc-vw-back { margin-right: auto; }
-.pc-vw-bar #pc-vw-count { min-width: 60px; text-align: center; }
-.pc-vw-bar::after { content: ''; flex: 0 0 90px; } /* équilibre le bouton « Dossier » à gauche */
-
 /* Ordinateur : écran de code dans la fenêtre de l'invite de commandes */
 .pc-auth { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; font-family: Consolas, 'Courier New', monospace; color: var(--cyan-soft);
   background: radial-gradient(ellipse at 50% 30%, rgba(31, 107, 255, .18), transparent 60%), linear-gradient(rgba(31, 107, 255, .05) 1px, transparent 1px) 0 0 / 100% 28px, var(--black); }
@@ -2892,18 +2912,8 @@ body .char-stage {
 .pc-auth .pc-title { font-size: 28px; }
 .pc-auth .pc-login { gap: 10px; padding: 14px; }
 
-/* Visionneuse : l'image tient toujours entière dans la fenêtre
- * (dans une grille, max-height: 100% ne se résolvait pas et l'image débordait) */
-.pc-vw-stage { position: relative; display: block; overflow: hidden; }
-.pc-vw-stage img {
-  position: absolute; inset: 10px;
-  width: calc(100% - 20px); height: calc(100% - 20px);
-  max-width: none; max-height: none; object-fit: contain;
-  box-shadow: none; filter: drop-shadow(0 8px 20px rgba(0, 0, 0, .7));
-}
-
 /* =====================================================================
- *  Personnages : Tatoune et Loanne côte à côte (colonne de gauche),
+ *  Personnages : Tatoune et Loane côte à côte (colonne de gauche),
  *  équipement dans une fenêtre ouverte par « Personnaliser »
  * ===================================================================== */
 .char-card { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
@@ -2911,8 +2921,8 @@ body .char-stage {
   font: italic 800 20px var(--title); letter-spacing: 2px; text-transform: uppercase; color: #fff;
   text-shadow: 0 0 6px var(--accent), 0 0 16px rgba(31, 107, 255, .6);
 }
-.char-card.loanne .char-card-name { text-shadow: 0 0 6px var(--red), 0 0 16px rgba(255, 77, 94, .6); }
-/* Bouton « Personnaliser » : néon bleu (rouge pour Loanne) */
+.char-card.loane .char-card-name { text-shadow: 0 0 6px var(--loane), 0 0 16px rgba(29, 233, 182, .6); }
+/* Bouton « Personnaliser » : néon bleu (turquoise pour Loane) */
 .char-custom {
   position: relative; overflow: hidden; width: 200px; justify-content: center;
   background: rgba(11, 15, 36, .9); color: var(--cyan-soft); border: 2px solid var(--accent);
@@ -2920,8 +2930,8 @@ body .char-stage {
   font-size: 14px; padding: 8px 14px;
 }
 .char-custom:hover { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 16px rgba(31, 107, 255, .65); translate: 0 -2px; }
-.char-card.loanne .char-custom { border-color: var(--red); box-shadow: 0 0 10px rgba(255, 77, 94, .35); text-shadow: 0 0 6px rgba(255, 77, 94, .8); }
-.char-card.loanne .char-custom:hover { background: var(--red); box-shadow: 0 0 16px rgba(255, 77, 94, .65); }
+.char-card.loane .char-custom { border-color: var(--loane); box-shadow: 0 0 10px rgba(29, 233, 182, .35); text-shadow: 0 0 6px rgba(29, 233, 182, .8); }
+.char-card.loane .char-custom:hover { background: var(--loane); box-shadow: 0 0 16px rgba(29, 233, 182, .65); }
 
 /* Fenêtre « Personnaliser » : le personnage à gauche ; à droite les onglets et la liste des objets */
 #equip-modal .modal-box { align-items: stretch; width: min(1040px, 100%); height: min(86vh, 680px); max-height: none; padding: 18px 22px; }
@@ -2945,12 +2955,12 @@ body .char-stage {
   #equip-modal .hat-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
 }
 
-/* Dialogues : Loanne toujours à gauche de Tatoune */
+/* Dialogues : Loane toujours à gauche de Tatoune */
 .dlg-left-group { display: flex; align-items: flex-end; animation: heroIn .5s var(--pop); }
 .dlg-left-group #dlg-left { animation: none; }
-.portrait.loanne-p { margin-right: -18px; z-index: 0; }
+.portrait.loane-p { margin-right: -18px; z-index: 0; }
 .dlg-left-group #dlg-left { z-index: 1; }
-.dlg-name.left.loanne { --nc: var(--red); }
+.dlg-name.left.loane { --nc: var(--loane); }
 
 /* Dialogues : Valentin dessiné comme en jeu (cape, lunettes, haut-de-forme) à la place de l'ancien portrait */
 #dlg-right > .p-body, #dlg-right > .p-head, #dlg-right > #dlg-hat { display: none; }
@@ -3046,7 +3056,7 @@ body .char-stage {
 #slot-modal { padding: 14px 24px; }
 .slot-wrap { position: relative; animation: popIn .3s var(--pop); width: min(560px, 100%); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
 .slot-wrap > * { pointer-events: auto; }
-.slot-wrap > .wallet-chip { font-size: 24px; padding: 5px 18px; }
+.slot-wrap > .wallet-chip { font-size: 24px; padding: 4px 18px 4px 5px; }
 .slot-box { animation: none; width: 100%; max-height: min(calc(100vh - 86px), 740px); overflow-y: auto; }
 .slot-reels {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 14px;
@@ -3307,7 +3317,7 @@ html.dom-cursor .neo-cursor.on { display: block; }
 #fullscreen:active, #mutebtn:active { transform: skewX(-12deg) translateY(1px); }
 
 /* Boutons « Personnaliser » (page Personnages) : même style néon que les boutons Retour */
-.char-custom, .char-card.loanne .char-custom {
+.char-custom, .char-card.loane .char-custom {
   overflow: hidden; width: 200px; justify-content: center; padding: 8px 14px; font-size: 13px;
   background-color: rgba(9, 12, 30, .8); color: var(--cyan-soft); border: 2px solid var(--accent);
   text-shadow: 0 0 5px rgba(31, 107, 255, .45);
@@ -3319,7 +3329,7 @@ html.dom-cursor .neo-cursor.on { display: block; }
   background: linear-gradient(105deg, transparent 0 38%, rgba(168, 242, 255, .5) 50%, transparent 62% 100%) no-repeat;
   background-size: 260% 100%; background-position: 120% 0;
 }
-.char-custom:hover, .char-card.loanne .char-custom:hover {
+.char-custom:hover, .char-card.loane .char-custom:hover {
   background-color: rgba(31, 107, 255, .28); color: #fff; border-color: var(--cyan-soft); translate: none;
   box-shadow: 0 0 8px rgba(31, 107, 255, .6), 0 0 14px rgba(255, 46, 136, .2), inset 0 0 8px rgba(31, 107, 255, .3);
   transform: skewX(-12deg) translateY(-2px);
@@ -3327,7 +3337,7 @@ html.dom-cursor .neo-cursor.on { display: block; }
 .char-custom:hover::after { animation: neonSweep .7s var(--snap) both; }
 .char-custom:active { transform: skewX(-12deg) translateY(1px); }
 
-/* Noms Tatoune / Loanne : dans la vitrine, en haut à gauche */
+/* Noms Tatoune / Loane : dans la vitrine, en haut à gauche */
 .char-card .char-stage .char-card-name {
   position: absolute; top: 18px; left: 21px; z-index: 4; pointer-events: none; /* juste dans l'équerre du coin */
   font-size: 15px; line-height: 1;
@@ -3336,7 +3346,7 @@ html.dom-cursor .neo-cursor.on { display: block; }
 
 /* =====================================================================
  *  Page Personnages : tout tient dans l'écran, sans défilement
- *  [ Tatoune ][ Loanne ]    [ Statistiques             ]
+ *  [ Tatoune ][ Loane ]    [ Statistiques             ]
  *  [ Gadget ][ Réticule ]   [ bouton « Améliorations » ]
  *  Les vitrines prennent la hauteur restante ; le dessin suit leur taille (--ch, posé par menu.js).
  * ===================================================================== */
@@ -3359,6 +3369,7 @@ html.dom-cursor .neo-cursor.on { display: block; }
 .char-card { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; min-height: 0; }
 .char-card .char-stage { --foot: 62px; /* bas du cadre : bouton « Personnaliser » */ flex: 1 1 0; min-height: 0; width: 100%; height: auto; padding: 0; }
 .char-card .cs-gem { top: calc(50% - var(--foot) / 2 + 4px); }
+.char-card .cs-gem::after { content: none; } /* pas d'onde animée derrière Tatoune et Loane */
 .char-card .char-stage .char-canvas { position: absolute; left: 50%; bottom: var(--foot); translate: -50% 0; }
 .char-card .cs-pad { bottom: var(--foot); width: calc(var(--ch, 200px) * .62); height: calc(var(--ch, 200px) * .14); }
 .char-card .char-stage .char-card-name {
@@ -3395,9 +3406,9 @@ html.dom-cursor .neo-cursor.on { display: block; }
     repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--eq) 9%, transparent) 16px 30px) right / 55% 100% no-repeat,
     radial-gradient(circle at 60px 50%, color-mix(in srgb, var(--eq) 42%, transparent), transparent 210px),
     linear-gradient(100deg, color-mix(in srgb, var(--eq) 20%, #0a0e22), #0a0e22 75%);
-  box-shadow: 0 0 16px color-mix(in srgb, var(--eq) 28%, transparent), inset 4px 0 0 var(--eq);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--eq) 28%, transparent), inset 0 -4px 0 var(--eq);
 }
-#character :is(#char-gadget-btn, #char-reticle-btn):is(:hover, :focus-visible, .pad-focus) { box-shadow: 0 0 28px color-mix(in srgb, var(--eq) 55%, transparent), inset 4px 0 0 var(--eq); }
+#character :is(#char-gadget-btn, #char-reticle-btn):is(:hover, :focus-visible, .pad-focus) { box-shadow: 0 0 28px color-mix(in srgb, var(--eq) 55%, transparent), inset 0 -4px 0 var(--eq); }
 #character :is(#char-gadget-btn, #char-reticle-btn) .eq-icon { grid-row: 1 / span 3; font-size: 36px; width: 84px; height: 84px; }
 #character :is(#char-gadget-btn, #char-reticle-btn) .eq-icon::after { /* onde en losange autour de l'emblème */
   content: ''; position: absolute; inset: 9px; rotate: 45deg; border: 2px solid var(--eq); border-radius: 9px; pointer-events: none;
@@ -3559,7 +3570,7 @@ html.dom-cursor .neo-cursor.on { display: block; }
 #ach-list .ach-prog-txt { color: color-mix(in srgb, var(--ac) 70%, #fff); }
 
 /* Page Succès : succès à gauche, historique des parties fixé à droite (avec le nombre de succès terminés au-dessus) */
-#achievements .page-body { max-width: 1600px; }
+#achievements .page-body { max-width: 1180px; } /* même largeur que l'Encyclopédie (.page-body) : mêmes marges à gauche et à droite */
 .ach-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; width: 100%; }
 .ach-main { min-width: 0; }
 .ach-aside { /* colonne de droite : reste visible en défilant */
@@ -3959,13 +3970,22 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 /* Choix d'une catégorie (tous les 3 niveaux) : même habillage que les atouts, mais en pile de 3 cartes,
  * avec un grand losange centré dans la carte. */
 #choices.cats { gap: 34px; }
-#choices.cats .card {
-  --stack: 7px; border-width: 2px;
-  box-shadow: inset 0 -4px 0 var(--rc),
-    var(--stack) var(--stack) 0 -1px #0a0e22, var(--stack) var(--stack) 0 1px color-mix(in srgb, var(--rc) 60%, #0a0e22),
-    calc(var(--stack) * 2) calc(var(--stack) * 2) 0 -1px #0a0e22, calc(var(--stack) * 2) calc(var(--stack) * 2) 0 1px color-mix(in srgb, var(--rc) 32%, #0a0e22);
+#choices.cats .card { border-width: 2px; animation: none; } /* l'entrée est jouée par la pile entière */
+/* La pile : la carte de catégorie devant, deux vraies cartes derrière (décalées en bas à droite au repos) */
+.cat-deck { position: relative; isolation: isolate; animation: cardIn .5s var(--pop) backwards; }
+.cat-sheet {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border-radius: 12px; background: #0a0e22;
+  transform-origin: 50% 100%; /* l'éventail s'ouvre depuis le bas, comme une main de cartes */
+  transition: transform .32s var(--pop), border-color .2s;
 }
-#choices.cats .card:is(:hover, :focus-visible, .pad-focus) { --stack: 10px; }
+.cat-sheet.s1 { border: 1px solid color-mix(in srgb, var(--rc) 60%, #0a0e22); transform: translate(7px, 7px); }
+.cat-sheet.s2 { border: 1px solid color-mix(in srgb, var(--rc) 32%, #0a0e22); transform: translate(14px, 14px); }
+/* Survol (souris, clavier ou manette) : les deux cartes de derrière se déplient en éventail */
+.cat-deck:has(.card:is(:hover, :focus-visible, .pad-focus)) { z-index: 2; } /* l'éventail passe devant les piles voisines */
+.cat-deck:has(.card:is(:hover, :focus-visible, .pad-focus)) .cat-sheet.s1 { transform: translate(-8px, -4px) rotate(-5deg); border-color: color-mix(in srgb, var(--rc) 75%, #0a0e22); }
+.cat-deck:has(.card:is(:hover, :focus-visible, .pad-focus)) .cat-sheet.s2 { transform: translate(10px, -2px) rotate(5deg); border-color: color-mix(in srgb, var(--rc) 55%, #0a0e22); }
+@media (prefers-reduced-motion: reduce) { .cat-sheet { transition: none; } }
 #choices.cats .card .icon { width: 108px; height: 108px; margin: auto; font-size: 54px; }
 #choices.cats .card .icon .ico { color: var(--rc); }
 #choices.cats .card .name { margin: 0 0 8px; }
@@ -3988,3 +4008,305 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 /* Niveau supérieur : rappel « un seul élément par partie » */
 #lu-sub { text-align: center; }
 .lu-warn { display: block; margin-top: 4px; font-size: 13px; color: #ffe23f; }
+
+/* =====================================================================
+ *  Page Personnages : onglets Histoire / Survivor et choix du personnage (heroes.js)
+ * ===================================================================== */
+#character .cp-team { grid-template-rows: auto minmax(0, 1fr); }
+.char-mode-tabs { grid-column: 1 / -1; }
+.char-mode-tabs .tab { padding: 6px 22px; font-size: 14px; }
+/* Boutons en bas de chaque vitrine : « Personnaliser », et « Personnage » à sa gauche dans l'onglet Survivor */
+.char-actions {
+  position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 4;
+  display: flex; justify-content: center; gap: 10px;
+}
+#character .char-actions .char-custom { position: relative; left: auto; bottom: auto; margin-left: 0; flex: 0 1 240px; width: auto; min-width: 0; }
+/* Titre des fenêtres en mode Survivor : petite étiquette rose */
+.eq-mode {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 10px; vertical-align: middle;
+  font: italic 800 12px var(--font); letter-spacing: 1px; text-transform: uppercase; color: #fff;
+  background: color-mix(in srgb, #ff2e88 30%, #0a0e22); border: 1px solid #ff2e88; border-radius: 6px;
+}
+.eq-mode .ico { margin: 0; color: #ff2e88; }
+
+.hero-box { width: min(760px, 100%); }
+.hero-grid.hat-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+
+/* =====================================================================
+ *  Image de profil (avatars.js) : choix sous le pseudo, carré penché à côté du pseudo (menu, classement)
+ * ===================================================================== */
+.avatar {
+  --av: var(--accent);
+  display: inline-grid; place-items: center; flex: none; width: 48px; height: 48px; overflow: hidden;
+  border-radius: 12px; transform: skewX(-12deg); /* carré penché à bords arrondis, comme les boutons du jeu */
+  color: var(--av); font-size: 24px;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--av) 35%, #0a0e22), #0a0e22 75%);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--av) 70%, transparent);
+}
+.avatar img { width: 74%; height: 74%; object-fit: contain; pointer-events: none; } /* tête entière, centrée dans le cadre */
+.avatar > * { transform: skewX(12deg); } /* le contenu reste droit dans le cadre penché */
+.avatar .ico { margin: 0; filter: drop-shadow(0 0 6px currentColor); }
+.avatar.av-sm { width: 26px; height: 26px; font-size: 14px; border-radius: 7px; }
+.sb-account .avatar .ico { color: var(--av); font-size: 14px; }
+
+.login-av { /* cadre néon autour des images, comme les cartes du jeu */
+  width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 12px;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--accent) 6%, transparent) 16px 30px) bottom / 100% 50% no-repeat,
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 12%, #0a0e22), #0a0e22 80%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 25%, transparent), inset 0 -3px 0 var(--accent);
+  transition: box-shadow .2s, border-color .2s;
+}
+.login-av-label { font: italic 800 12px var(--font); letter-spacing: 1.2px; text-transform: uppercase; color: var(--mute); }
+.login-avatars { display: grid; grid-template-columns: repeat(7, auto); gap: 10px; justify-content: center; }
+.av-pick, .av-pick:is(:hover, :active) { /* bouton rond et droit : pas le biais ni le rose des boutons du jeu */
+  padding: 3px; border: 0; border-radius: 14px; background: transparent; box-shadow: none; transform: none;
+  cursor: var(--cur-pointer); transition: transform .2s var(--pop);
+}
+.av-pick:is(:hover, :focus-visible, .pad-focus) { transform: translateY(-3px) scale(1.06); }
+.av-pick.on { transform: scale(1.1); }
+.av-pick.on .avatar { box-shadow: inset 0 0 0 3px var(--av), 0 0 0 2px #fff, 0 0 18px var(--av); }
+/* « C'est parti » sans image choisie : le cadre des images clignote en rose */
+.login-av.err { border-color: var(--pink); box-shadow: 0 0 18px color-mix(in srgb, var(--pink) 45%, transparent), inset 0 -3px 0 var(--pink); animation: pcShake .4s; }
+.login-av.err .login-av-label { color: var(--pink-soft); }
+
+/* Classement Survivor : image de profil à gauche du pseudo */
+.sb-row.has-av .sb-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sb-row.has-av .sb-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-row .avatar.av-sm { width: 24px; height: 24px; font-size: 13px; border-radius: 6px; }
+
+/* Image de profil en duo : deux têtes côte à côte, celle de gauche un peu devant */
+.avatar.duo { position: relative; }
+.avatar.duo img { position: absolute; top: 50%; width: 58%; height: 58%; translate: 0 -50%; }
+.avatar.duo img:first-child { left: 4%; z-index: 1; }
+.avatar.duo img:last-child { right: 4%; }
+
+/* =====================================================================
+ *  Écran noir à l'ouverture du jeu (menu.js) : logo au centre, conseil plein écran juste au-dessus de la barre,
+ *  fausse barre de chargement en bas (remplie par à-coups aléatoires, menu.js), avec un petit cercle de chargement à sa gauche et le pourcentage à sa droite
+ * ===================================================================== */
+.splash { position: fixed; inset: 0; z-index: 95; background: #000; display: grid; place-items: center; } /* noir dès la première image : pas de fondu d'entrée */
+.splash.out { opacity: 0; pointer-events: none; transition: opacity .3s ease-out; } /* fondu de sortie (SPLASH_FADE, menu.js) */
+/* Écran « Jouer » caché derrière le chargement : ses animations d'entrée restent figées au départ, puis se lancent au fondu */
+#start.wait, #start.wait * { animation-play-state: paused !important; }
+.splash-logo { width: min(420px, 38vw); max-height: 36vh; object-fit: contain; user-select: none; } /* au centre de l'écran */
+.splash-msg { /* juste au-dessus de la barre de chargement : picto à gauche du texte */
+  position: absolute; left: 50%; bottom: 100px; translate: -50% 0;
+  display: flex; align-items: center; gap: 10px;
+}
+.splash-info { flex: none; width: 22px; height: 22px; color: var(--cyan-soft); }
+.splash-text {
+  margin: 0; text-align: center; white-space: nowrap; /* sur une seule ligne */
+  font: italic 600 clamp(12px, 1.4vw, 17px)/1.5 var(--font); color: #fff; letter-spacing: .3px;
+  text-shadow: 0 0 12px rgba(34, 228, 255, .3);
+}
+.splash-load { /* barre + pourcentage à sa droite, centrés en bas */
+  position: absolute; left: 50%; bottom: 60px; translate: -50% 0;
+  display: flex; align-items: center; gap: 14px;
+  padding-left: 46px; /* pourcentage (64 + 14) moins cercle (18 + 14) : la barre reste pile au centre de l'écran */
+}
+.splash-pct {
+  width: 64px; /* largeur fixe : la barre ne bouge pas quand le nombre change */
+  font: italic 800 16px var(--font); color: #fff; font-variant-numeric: tabular-nums; letter-spacing: .5px;
+  text-shadow: 2px 2px 0 var(--black); /* comme les textes des barres de PV et d'XP */
+}
+/* Même style que la jauge d'XP du jeu (.bar.xp) : penchée, fond et bord noirs, ombre décalée, liseré clair */
+.splash-bar {
+  width: min(560px, 62vw); height: 18px;
+  background: var(--black); border: 3px solid var(--black); border-radius: 6px; overflow: hidden;
+  transform: skewX(-18deg);
+  box-shadow: 5px 5px 0 rgba(0,0,0,.55), 0 0 0 2px rgba(255,255,255,.15), 0 0 14px rgba(31, 107, 255, .4);
+}
+.splash-bar i {
+  display: block; width: 100%; height: 100%; transform-origin: left; transform: scaleX(0);
+  background: /* reflet sur le haut + dégradé bleu, comme le remplissage de l'XP */
+    linear-gradient(180deg, rgba(255,255,255,.35), transparent 50%),
+    linear-gradient(90deg, var(--accent), var(--cyan));
+  transition: transform .28s cubic-bezier(.2, .8, .3, 1); /* chaque à-coup (menu.js) glisse vite puis freine */
+}
+/* Petit cercle de chargement à gauche de la barre : un arc bleu → rose qui tourne */
+.splash-spin {
+  flex: none; width: 18px; height: 18px; border-radius: 50%;
+  border: 2.5px solid #14182e; border-top-color: var(--accent); border-right-color: var(--pink);
+  animation: splashSpin .9s linear infinite;
+}
+@keyframes splashSpin { to { rotate: 360deg; } }
+
+/* Fenêtre de choix du personnage : seulement la tête, centrée dans le cadre */
+.ht-icon.hero-head img { width: 78%; height: 78%; object-fit: contain; pointer-events: none; }
+
+/* =====================================================================
+ *  Fenêtres des cosmétiques (Personnaliser, choix du personnage, réticules…) :
+ *  tuiles au même habillage que les cartes de la boutique (#shop-list .shop-item)
+ *  halo et rayures à la couleur de la liste (--gc), liseré en bas, losange derrière l'objet.
+ *  Équipé (.on) = comme l'article choisi en boutique : contour clair et fond plus vif.
+ * ===================================================================== */
+.hat-grid .hat-tile {
+  --k: 30%; --s-line: 70%; overflow: hidden;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--s-color) 7%, transparent) 16px 30px) bottom / 100% 60% no-repeat,
+    radial-gradient(circle at 50% 56px, color-mix(in srgb, var(--s-color) var(--k), transparent), transparent 140px),
+    linear-gradient(180deg, color-mix(in srgb, var(--s-color) 14%, #0a0e22), #0a0e22 80%);
+  box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--s-color) 70%, #0a0e22);
+}
+.hat-grid .hat-tile:is(:hover, :focus-visible, .pad-focus) {
+  --k: 44%; --s-line: 100%;
+  box-shadow: 0 0 26px color-mix(in srgb, var(--s-color) 50%, transparent), inset 0 -4px 0 var(--s-color);
+}
+/* Mêmes animations que les cartes de la boutique (.shop-item) : pas d'apparition ; au survol, la carte
+ * se soulève, penche un peu et grossit (avec un petit rebond) ; l'objet équipé reste un peu plus grand */
+.hat-grid .hat-tile, .hat-grid .hat-tile:is(:hover, :active) { animation: none; transform: none; }
+.hat-grid .hat-tile { transition: scale .2s var(--pop), rotate .2s var(--pop), translate .2s var(--pop), background .15s, border-color .15s, box-shadow .15s; }
+.hat-grid .hat-tile:hover { scale: 1.03; rotate: -1.5deg; translate: 0 -6px; }
+.hat-grid .hat-tile.on {
+  scale: 1.04; z-index: 1;
+  --k: 58%; --s-border: color-mix(in srgb, var(--s-color) 55%, #fff);
+  box-shadow: 0 0 0 1px var(--s-border), 0 0 26px color-mix(in srgb, var(--s-color) 60%, transparent), inset 0 -4px 0 var(--s-color);
+}
+.hat-grid .hat-tile .ht-icon { position: relative; isolation: isolate; background: none; box-shadow: none; }
+.hat-grid .hat-tile .ht-icon::before { /* losange derrière l'objet, comme en boutique */
+  content: ''; position: absolute; left: 50%; top: 50%; z-index: -1; width: 58px; height: 58px; translate: -50% -50%; rotate: 45deg; border-radius: 10px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--s-color) 30%, #0a0e22), #0a0e22 80%);
+  box-shadow: inset 0 0 0 2px var(--s-color), 0 0 14px color-mix(in srgb, var(--s-color) 40%, transparent);
+}
+.hat-grid .hat-tile .ht-name { color: #fff; text-shadow: 0 0 14px color-mix(in srgb, var(--s-color) 80%, transparent); }
+
+/* =====================================================================
+ *  Infobulle des badges Pièces / Points d'amélioration (menu.js : walletTip)
+ *  Une seule bulle flottante, droite (pas penchée), sans flou.
+ * ===================================================================== */
+#wallet-tip {
+  --wc: var(--accent);
+  position: fixed; z-index: 90; width: 270px; padding: 11px 14px 12px;
+  display: flex; flex-direction: column; gap: 5px; text-align: left; pointer-events: none;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 10px, color-mix(in srgb, var(--wc) 6%, transparent) 10px 18px),
+    linear-gradient(170deg, color-mix(in srgb, var(--wc) 16%, #0b1028), #070916 90%);
+  border: 2px solid var(--wc); border-radius: 6px;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, .55), 0 0 14px color-mix(in srgb, var(--wc) 30%, transparent),
+    inset 0 -3px 0 color-mix(in srgb, var(--wc) 55%, transparent);
+  opacity: 0; visibility: hidden; translate: 0 -4px;
+  transition: opacity .14s, visibility .14s, translate .14s var(--snap);
+}
+#wallet-tip.on { opacity: 1; visibility: visible; translate: 0 0; }
+#wallet-tip.coins { --wc: var(--coin); }
+#wallet-tip.gems { --wc: var(--lime); }
+#wallet-tip .wt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#wallet-tip .wt-title { font: 17px var(--title); letter-spacing: .8px; text-transform: uppercase; color: var(--wc); text-shadow: 2px 2px 0 var(--black); }
+#wallet-tip .wt-amount { font: 16px var(--title); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 2px 2px 0 var(--black); }
+#wallet-tip p { margin: 0; font: 600 12.5px/1.45 var(--font); color: var(--ink-soft); }
+#wallet-tip p b { color: #fff; }
+#wallet-tip .wt-label { margin-top: 3px; font: italic 800 10px var(--font); letter-spacing: 1px; text-transform: uppercase; color: var(--wc); }
+
+/* Clés USB (code secret de l'ordinateur) : panneau du repère et encyclopédie */
+.usb-ico { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.2em; color: var(--rc, var(--cyan-soft)); }
+.usb-line { display: inline-flex; align-items: center; gap: 8px; }
+.usb-part {
+  display: inline-block; min-width: 1.6em; padding: 1px 10px; text-align: center;
+  font: 22px var(--title); letter-spacing: 2px; color: #fff; font-style: normal;
+  background: #070916; border: 2px solid var(--rc, var(--cyan)); transform: skewX(-12deg);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, .55);
+}
+.usb-code { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 6px; }
+.usb-code small { font: italic 800 11px var(--font); letter-spacing: 1.2px; text-transform: uppercase; color: var(--mute); }
+.usb-code b, .usb-sofar { font: 24px var(--title); letter-spacing: 3px; color: var(--cyan-soft); text-shadow: 2px 2px 0 var(--black); }
+.usb-sofar { font-size: 18px; }
+
+/* =====================================================================
+ *  Fenêtre Améliorations : cartes stylisées (même esprit que la boutique)
+ *  --pc = couleur de l'amélioration : halo derrière le losange, rayures en biais,
+ *  liseré en bas, niveaux et texte du gain. Contour bleu au repos, à la couleur au survol.
+ * ===================================================================== */
+#upg-modal .upg-card {
+  --k: 20%;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 14px, color-mix(in srgb, var(--pc) 7%, transparent) 14px 26px) right / 58% 100% no-repeat,
+    radial-gradient(circle at 38px 50%, color-mix(in srgb, var(--pc) var(--k), transparent), transparent 92px),
+    linear-gradient(100deg, color-mix(in srgb, var(--pc) 12%, #0a0e22), #0a0e22 72%);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, .45), inset 0 -3px 0 color-mix(in srgb, var(--pc) 60%, #0a0e22);
+  transition: translate .2s var(--pop), background .15s, border-color .15s, box-shadow .15s;
+}
+#upg-modal .upg-card:is(:hover, :focus-within, .pad-focus) {
+  --k: 34%; translate: 0 -3px;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, .45), 0 0 22px color-mix(in srgb, var(--pc) 42%, transparent), inset 0 -3px 0 var(--pc);
+}
+#upg-modal .upg-card.maxed { --k: 30%; --s-color: var(--pc); box-shadow: 4px 4px 0 rgba(0, 0, 0, .45), inset 0 -3px 0 var(--pc); }
+
+/* Losange du picto : double cadre et lueur à la couleur de l'amélioration */
+#upg-modal .upg-icon {
+  width: 38px; height: 38px; font-size: 19px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--pc) 38%, #0a0e22), #0a0e22 85%);
+  box-shadow: inset 0 0 0 2px var(--pc), 0 0 0 4px #0a0e22, 0 0 0 5px color-mix(in srgb, var(--pc) 45%, transparent),
+    0 0 16px color-mix(in srgb, var(--pc) 45%, transparent);
+  transition: scale .2s var(--pop);
+}
+#upg-modal .upg-card:is(:hover, :focus-within, .pad-focus) .upg-icon { scale: 1.1; }
+
+/* Textes */
+#upg-modal .upg-name { color: #fff; text-shadow: 2px 2px 0 var(--black), 0 0 12px color-mix(in srgb, var(--pc) 55%, transparent); }
+#upg-modal .upg-sub { color: color-mix(in srgb, var(--pc) 55%, #cfd6f5); font-weight: 700; }
+
+/* Niveaux : segments à la couleur de l'amélioration */
+#upg-modal .pips i { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+#upg-modal .pips i.on { background: var(--pc); box-shadow: 0 0 6px color-mix(in srgb, var(--pc) 70%, transparent); }
+
+/* Fenêtre Améliorations : losange « Améliorer » plus gros (48 px au lieu de 34) */
+#upg-modal .upg-card { grid-template-columns: 52px minmax(0, 1fr) auto; min-height: 96px; padding-right: 8px; }
+#upg-modal .upg-card .upg-buy,
+#upg-modal .upg-card .upg-buy:disabled, #upg-modal .upg-card .upg-buy:disabled:hover { width: 48px; height: 48px; margin: 0 22px 0 14px; }
+#upg-modal .upg-card .upg-buy > span { font-size: 15px; }
+#upg-modal .upg-card .upg-buy > span .ico { width: 15px; height: 15px; margin-bottom: 2px; }
+#upg-modal .upg-card .upg-buy.done > span { font-size: 12px; }
+#upg-modal .upg-card .upg-buy.done > span .ico { width: 13px; height: 13px; }
+#upg-modal .ub-tag { height: 34px; padding: 0 40px 0 15px; font-size: 14px; }
+
+/* Loane en turquoise : boutons « Personnaliser » / « Personnage » de sa vitrine */
+.char-card.loane :is(.char-custom, .char-hero) {
+  color: #c8fff1; border-color: var(--loane); text-shadow: 0 0 5px rgba(29, 233, 182, .5);
+  box-shadow: 0 0 5px rgba(29, 233, 182, .4), inset 0 0 6px rgba(29, 233, 182, .18);
+}
+.char-card.loane :is(.char-custom, .char-hero):hover {
+  background-color: rgba(29, 233, 182, .24); color: #fff; border-color: #9bffe6;
+  box-shadow: 0 0 8px rgba(29, 233, 182, .6), inset 0 0 8px rgba(29, 233, 182, .3);
+}
+
+/* Animation au clic des cartes (menu.js : TAP_CARDS) : petit enfoncement, rebond, éclat lumineux.
+ * Sélecteurs renforcés : ils passent avant les « animation: none » des cartes de choix. */
+@keyframes cardTap {
+  0% { transform: scale(.93); filter: brightness(1.45); }
+  55% { transform: scale(1.04); filter: brightness(1.15); }
+  100% { transform: none; filter: none; }
+}
+body :is(.shop-item, .rack-item).tap,
+body .hat-grid :is(.hat-tile, .gadget-card).tap,
+body :is(.hat-tile, .gadget-card).tap { animation: cardTap .34s var(--pop); }
+
+/* Écran de démarrage : son et plein écran côte à côte, juste sous le bouton « Jouer » (menu.js : start-tools) */
+.start-tools { display: flex; justify-content: center; gap: 14px; margin-top: -28px; animation: popIn .6s var(--pop) .25s backwards; }
+.start-tools :is(#fullscreen, #mutebtn) { position: static; inset: auto; }
+.start-tools #fullscreen { padding: 0 16px; }
+.start-tools #fullscreen .fs-label { max-width: 130px; margin-left: 9px; } /* toujours déplié ici */
+
+/* Vignetage : bords et coins de l'écran assombris (sous le HUD et les menus, sans flou).
+ * Un simple dégradé fixe dessiné une fois par le navigateur : rien n'est recalculé à chaque image. */
+#vignette {
+  position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 60% 60% at 50% 50%, transparent 58%, rgba(0, 0, 0, .3) 85%, rgba(0, 0, 0, .55) 110%);
+}
+
+/* =====================================================================
+ *  Transition au choix de l'arme (game.js : launchRun)
+ *  Un volet noir glisse de gauche à droite et couvre l'écran ; la partie démarre dessous,
+ *  puis le noir s'efface en fondu. Déplacement et opacité seulement : léger, sans flou.
+ * ===================================================================== */
+.run-wipe { position: fixed; inset: 0; z-index: 92; overflow: hidden; pointer-events: none; visibility: hidden; }
+.run-wipe.on { visibility: visible; pointer-events: auto; } /* bloque les clics pendant la transition */
+.run-wipe i { position: absolute; inset: 0; background: #000; transform: translateX(-100%); will-change: transform, opacity; }
+.run-wipe.in i { animation: runWipeIn .4s cubic-bezier(.7, 0, .3, 1) forwards; }
+.run-wipe.out i { transform: none; animation: runWipeOut .5s ease-out forwards; }
+@keyframes runWipeIn { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes runWipeOut { from { opacity: 1; } to { opacity: 0; } }
+/* Carte d'arme choisie : elle s'illumine et grossit juste avant le balayage */
+body .card.weapon.picked { animation: weaponPicked .35s var(--pop) forwards; z-index: 2; }
+@keyframes weaponPicked { 0% { transform: scale(1); } 40% { transform: scale(.96); filter: brightness(1.5); } 100% { transform: scale(1.06); filter: brightness(1.25); } }

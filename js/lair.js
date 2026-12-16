@@ -5,9 +5,9 @@
  *  Après la victoire contre Valentin (ou le code 0159 tapé en jeu, pour tester) :
  *    1. les ennemis disparaissent, un aimant ramasse toute l'XP (sans atout), fondu au noir ;
  *    2. Tatoune arrive dans un couloir et monte jusqu'à une porte coulissante ;
- *    3. le bureau de Valentin : câbles, ordinateurs, écrans, et 4 capsules avec la famille (Loanne, elle, accompagne Tatoune) ;
+ *    3. le bureau de Valentin : câbles, ordinateurs, écrans, et 4 capsules avec la famille (Loane, elle, accompagne Tatoune) ;
  *    4. le gros bouton rouge « Libérer » : la famille sort et entoure Tatoune, dialogue,
- *       un membre de la famille remet un indice de l'énigme (encyclopédie > Énigme) ;
+ *       un membre de la famille remet une clé USB avec un morceau du code (encyclopédie > Code secret) ;
  *    5. le téléporteur au fond de la pièce termine la partie (écran de fin habituel).
  *  Repère du monde : y négatif = vers le haut de l'écran.
  * ===================================================================== */
@@ -30,7 +30,7 @@ const LAIR = {
   famR: 28,                     // taille de la famille (taille normale, même pour Thérèse et Jéjé)
 };
 // Ordre dans les capsules (de gauche à droite)
-const LAIR_FAMILY = ['runner', 'shooter', 'therese', 'jeje']; // Loanne n'est plus prisonnière : c'est l'équipière de Tatoune
+const LAIR_FAMILY = ['runner', 'shooter', 'therese', 'jeje']; // Loane n'est plus prisonnière : c'est l'équipière de Tatoune
 const LAIR_SPEAKER = { runner: 'capucine', shooter: 'adelaide', therese: 'therese', jeje: 'jeje' };
 const LAIR_CAPS = LAIR_FAMILY.length;
 const capsX = i => (i - (LAIR_CAPS - 1) / 2) * 240;
@@ -39,8 +39,8 @@ const capsX = i => (i - (LAIR_CAPS - 1) / 2) * 240;
  * Toutes rappellent que l'appareil de Conversion convex temporel fait remonter le temps à Valentin. */
 const LAIR_DIALOGUES = [
   [
-    ['capucine', 'Tatoune ! Loanne ! Vous nous avez trouvés !'],
-    ['loanne', "On a traversé toute l'armée de Valentin pour vous !"],
+    ['capucine', 'Tatoune ! Loane ! Vous nous avez trouvés !'],
+    ['loane', "On a traversé toute l'armée de Valentin pour vous !"],
     ['tatoune', 'Vous êtes libres ! Venez, on rentre à la maison.'],
     ['adelaide', "Attends… ce n'est pas si simple."],
     ['therese', "{villain} a construit l'appareil de Conversion convex temporel. Tant qu'il fonctionne, rien n'est jamais fini."],
@@ -51,7 +51,7 @@ const LAIR_DIALOGUES = [
   [
     ['adelaide', "Encore toi ? Enfin… encore nous, plutôt."],
     ['tatoune', "Vous vous souvenez de la dernière fois ?"],
-    ['loanne', "Moi oui. Je n'ai jamais quitté Tatoune, la machine ne m'a pas eue."],
+    ['loane', "Moi oui. Je n'ai jamais quitté Tatoune, la machine ne m'a pas eue."],
     ['therese', "Par morceaux. Comme un rêve qu'on aurait déjà fait. C'est le Convertisseur convex temporel qui fait ça."],
     ['jeje', "Valentin rembobine tout, mais il oublie que nos souvenirs, eux, ne s'effacent pas complètement."],
     ['capucine', "Chaque fois que tu viens, on se rappelle un peu mieux. C'est notre chance !"],
@@ -64,7 +64,7 @@ const LAIR_DIALOGUES = [
     ['tatoune', "Et vous, vous retournez dans les capsules ?"],
     ['jeje', "À chaque fois. Mais on ne baisse pas les bras, et toi non plus."],
     ['capucine', "Un jour, on arrêtera ce tic-tac pour de bon."],
-    ['loanne', "Et d'ici là, je reste aux côtés de Tatoune. Promis."],
+    ['loane', "Et d'ici là, je reste aux côtés de Tatoune. Promis."],
   ],
   [
     ['adelaide', "Doucement, je n'ai plus senti mes jambes depuis… depuis quand, d'ailleurs ?"],
@@ -73,7 +73,7 @@ const LAIR_DIALOGUES = [
     ['jeje', "Il revient toujours. La machine le ramène en arrière, juste avant sa défaite."],
     ['adelaide', "Tant qu'elle sera active, tu devras recommencer. Et nous, on restera prisonniers."],
     ['capucine', "Mais on a un plan. Un tout petit plan, en plusieurs morceaux."],
-    ['loanne', "Un plan ? Racontez, je suis prête !"],
+    ['loane', "Un plan ? Racontez, je suis prête !"],
   ],
   [
     ['therese', "Tatoune, mon cœur. Tu as l'air épuisé."],
@@ -82,20 +82,20 @@ const LAIR_DIALOGUES = [
     ['adelaide', "Son Convertisseur convex temporel lui offre une infinité d'essais. Pas à nous."],
     ['jeje', "Alors on va tricher, nous aussi. On a espionné ses ordinateurs pendant qu'il te combattait."],
     ['capucine', "On sait comment l'arrêter. Enfin… presque."],
-    ['loanne', "Tant que je suis là, personne ne se bat seul. On y arrivera."],
+    ['loane', "Tant que je suis là, personne ne se bat seul. On y arrivera."],
   ],
 ];
 // Remise de l'indice ('giver' = le membre de la famille dont c'est le tour)
 const LAIR_GIVE_LINES = [
-  [['giver', "Les codes de la machine sont cachés dans une énigme. On en a chacun retenu un morceau. Prends le mien, et garde-le précieusement."],
+  [['giver', "Le code de l'ordinateur de Valentin est découpé sur quatre clés USB. On en a chacun caché une. Prends la mienne, et garde-la précieusement."],
    ['tatoune', "Je reviendrai. Autant de fois qu'il le faudra."]],
-  [['giver', "Tiens, c'est mon tour. Voici le morceau de l'énigme que j'ai mémorisé. Ne le perds pas !"],
+  [['giver', "Tiens, c'est mon tour. Voici ma clé USB, avec un morceau du code dessus. Ne la perds pas !"],
    ['tatoune', "Promis. On se revoit très vite."]],
-  [['giver', "Approche. Ce que je vais te dire, Valentin ne doit jamais l'entendre… Voilà mon indice."],
-   ['tatoune', "Je le garde pour moi. À la prochaine fois !"]],
-  [['giver', "J'ai gardé ça en tête pendant tout ce temps dans la capsule. C'est un morceau de l'énigme : il est à toi."],
+  [['giver', "Approche. Valentin ne doit jamais la voir… Voilà ma clé USB."],
+   ['tatoune', "Je la garde bien cachée. À la prochaine fois !"]],
+  [['giver', "J'ai gardé cette clé USB sur moi pendant tout ce temps dans la capsule. Elle contient un morceau du code : elle est à toi."],
    ['tatoune', "Merci. Je vais tout assembler, je vous le promets."]],
-  [['giver', "Un indice de plus pour toi. Retiens-le bien, la machine va bientôt tout remettre à zéro."],
+  [['giver', "Une clé USB de plus pour toi. Note bien le code, la machine va bientôt tout remettre à zéro."],
    ['tatoune', "Elle peut remonter le temps, pas effacer ce que je sais."]],
 ];
 
@@ -132,7 +132,7 @@ function updateOutro(dt) {
 }
 
 function enterLair() {
-  for (const k of ['enemies', 'bullets', 'ebullets', 'orbs', 'pickups', 'particles', 'texts', 'rings', 'bolts', 'drones', 'tacs', 'guards', 'collects']) {
+  for (const k of ['enemies', 'bullets', 'wells', 'ebullets', 'orbs', 'pickups', 'particles', 'texts', 'rings', 'bolts', 'drones', 'tacs', 'guards', 'collects']) {
     if (Array.isArray(G[k])) G[k].length = 0;
   }
   G.boss = null;
@@ -140,7 +140,7 @@ function enterLair() {
   G.hurtT = 0; G.freezeT = 0; G.rageT = 0;
   player.x = LAIR.start.x; player.y = LAIR.start.y;
   player.iframes = 0; player.dashT = 0; player.reloadT = 0;
-  ally.x = player.x - 50; ally.y = player.y + 40; ally.moving = false; // Loanne arrive avec Tatoune, juste à côté d'elle dans le couloir
+  ally.x = player.x - 50; ally.y = player.y + 40; ally.moving = false; // Loane arrive avec Tatoune, juste à côté d'elle dans le couloir
   mouse.down = false;
   const cables = lairCables(); // câbles qui relient bureaux, pupitre, capsules et machine
   G.lair = {
@@ -251,7 +251,7 @@ function updateLair(dt) {
     L.door = Math.min(1, L.door + dt / 0.9);
   }
 
-  updateAllyLair(dt); // Loanne suit Tatoune
+  updateAllyLair(dt); // Loane suit Tatoune
 
   // Libération : la vitre remonte, puis la famille vient entourer Tatoune
   updateFinale(dt); // désactivation du convertisseur (computer.js)
@@ -281,6 +281,12 @@ function updateLair(dt) {
     }
   }
 
+  // Convertisseur lancé : retour au début du couloir
+  if (L.rewind) {
+    L.rewind += dt;
+    if (L.rewind >= LAIR_REWIND) { enterLair(); return; }
+  }
+
   // Départ par le téléporteur, puis l'écran de fin habituel
   if (L.leaving) {
     L.leaving += dt;
@@ -290,6 +296,22 @@ function updateLair(dt) {
   // Caméra : suit Tatoune avec douceur
   G.cam.x += (player.x - G.cam.x) * Math.min(1, dt * 6);
   G.cam.y += (player.y - 60 - G.cam.y) * Math.min(1, dt * 6);
+}
+
+/* Convertisseur lancé depuis l'ordinateur (computer.js) : flash violet, puis retour au début
+ * du couloir, comme à l'arrivée après une victoire (capsules refermées, porte close, nouvelle remise de clé USB) */
+const LAIR_REWIND = 1.2; // durée (s) du flash avant le retour au couloir
+function rewindLair() {
+  const L = G && G.lair;
+  if (!L || L.rewind || L.finale) return;
+  L.rewind = 0.001;
+  L.cutscene = true;
+  L.prompt = null;
+  lairActionBtn.classList.add('hidden');
+  mouse.down = false;
+  G.shake = 12;
+  playSfx('levelup');
+  showBanner('La boucle temporelle recommence…');
 }
 
 function leaveLair() {
@@ -329,7 +351,9 @@ function startLairDialogue() {
   L.dialogueStarted = true;
   lairActionBtn.classList.add('hidden');
   const n = SAVE.clues || 0;
-  const giver = n < CLUES.length ? CLUES[n] : null;
+  // Une seule clé USB par victoire : après un retour dans le temps (convertisseur relancé), plus de clé
+  const rewound = !!G.usbGiven;
+  const giver = !rewound && n < CLUES.length ? CLUES[n] : null;
   // Une conversation différente à chaque visite (tour à tour), puis la remise de l'indice
   const visit = SAVE.lairVisits || 0;
   SAVE.lairVisits = visit + 1;
@@ -337,8 +361,12 @@ function startLairDialogue() {
   if (giver) {
     const who = LAIR_SPEAKER[giver.key];
     for (const l of LAIR_GIVE_LINES[visit % LAIR_GIVE_LINES.length]) lines.push([l[0] === 'giver' ? who : l[0], l[1]]);
+  } else if (rewound) {
+    lines.push(['therese', "Attends… on vient déjà de vivre ce moment, non ? La clé USB, tu l'as déjà eue."]);
+    lines.push(['jeje', "Le Convertisseur a remonté le temps, mais il ne peut pas te rendre une clé de plus. Il faudra battre Valentin à nouveau !"]);
+    lines.push(['tatoune', "Compris. Pas de raccourci avec la boucle temporelle."]);
   } else {
-    lines.push(['jeje', "Tu as déjà tous les morceaux de l'énigme. Maintenant, à toi de la résoudre, Tatoune !"]);
+    lines.push(['jeje', "Tu as déjà nos quatre clés USB. Mets les morceaux bout à bout et entre le code dans l'ordinateur, Tatoune !"]);
     lines.push(['tatoune', "Compte sur moi. Cette machine ne fera plus tourner l'horloge à l'envers très longtemps."]);
   }
   startDialogue({ lines }, () => {
@@ -346,10 +374,10 @@ function startLairDialogue() {
     state = 'playing';
     L.cutscene = false;
     L.dialogueDone = true;
-    if (giver) { SAVE.clues = n + 1; markNew('riddle', String(n)); } // pastille « nouveau » vers l'encyclopédie
+    if (giver) { SAVE.clues = n + 1; G.usbGiven = true; markNew('riddle', String(n)); } // pastille « nouveau » vers l'encyclopédie
     persist(); // indice et nombre de visites
     if (giver) {
-      showBanner(`Indice ${n + 1} / ${CLUES.length} obtenu ! (Encyclopédie › Énigme)`);
+      showBanner(`Clé USB ${n + 1} / ${CLUES.length} obtenue : « ${giver.part} » ! (Encyclopédie › Code secret)`);
     } else {
       showBanner('Le téléporteur est actif');
     }
@@ -398,6 +426,14 @@ function renderLair() {
   // Départ : flash blanc
   if (L.leaving) {
     ctx.fillStyle = `rgba(255,255,255,${clamp(L.leaving / 1.1, 0, 1)})`;
+    ctx.fillRect(0, 0, VW, VH);
+  }
+  // Convertisseur lancé : l'écran se remplit de violet, puis de blanc
+  if (L.rewind) {
+    const k = clamp(L.rewind / LAIR_REWIND, 0, 1);
+    ctx.fillStyle = `rgba(124,77,255,${Math.min(1, k * 1.6) * 0.75})`;
+    ctx.fillRect(0, 0, VW, VH);
+    ctx.fillStyle = `rgba(255,255,255,${clamp((k - 0.45) / 0.55, 0, 1)})`;
     ctx.fillRect(0, 0, VW, VH);
   }
   // Arrivée : sortie du noir
@@ -650,7 +686,7 @@ function drawLairPlayer() {
   const walk = walkPhase(player);
   const hop = player.moving ? Math.abs(Math.sin(walk)) * r * HOP_HEIGHT : 0;
   drawCharacter(player.x, player.y - hop, r, {
-    body: '#4dd0e1', look: LOOKS.player, hat: equippedHat(), outfit: equippedOutfit(), glasses: equippedGlasses(),
+    body: TATOUNE_BODY, look: LOOKS.player, hat: equippedHat(), outfit: equippedOutfit(), glasses: equippedGlasses(),
     feet: equippedOutfit().feet, lineW: 2.5, headShadow: true,
     lookX: ax, lookY: ay, walk, groundY: player.y, back: ay < 0, moving: player.moving,
   });
@@ -719,12 +755,12 @@ function drawFamilyPreview(c2d, key, w, h) {
     c2d.save();
     c2d.translate(w / 2, h / 2 + r * scale * 0.54);
     c2d.scale(scale, scale);
-    const isL = key === 'walker'; // Loanne : avec l'équipement choisi dans la page Personnages
+    const isL = key === 'walker'; // Loane : avec l'équipement choisi dans la page Personnages
     hatLineOverride = ENEMY_LINE_PREVIEW / scale * 1.6;
     drawCharacter(0, 0, r, {
       body: familyType(key).color, look: LOOKS[key] || LOOKS.walker, outline: ENEMY_OUTLINE,
       lineW: ENEMY_LINE_PREVIEW / scale * 1.6, headShadow: true, phase: 0, moving: false,
-      ...(isL ? { hat: loanneHat(), outfit: loanneOutfit(), glasses: loanneGlasses(), feet: loanneOutfit()?.feet } : {}),
+      ...(isL ? { hat: loaneHat(), outfit: loaneOutfit(), glasses: loaneGlasses(), feet: loaneOutfit()?.feet } : {}),
     });
     hatLineOverride = 0;
     c2d.restore();
@@ -742,12 +778,13 @@ function toggleCluePanel(open) {
   if (open) {
     if (!G || !G.lair || state !== 'playing') return;
     const found = SAVE.clues || 0;
-    $('clue-list').innerHTML = CLUES.map((c, i) => i < found
+    $('clue-list').innerHTML = `<div class="usb-code"><small>Code de l'ordinateur</small><b>${usbCodeSoFar(found)}</b></div>` +
+      CLUES.map((c, i) => i < found
       ? `<div class="clue-row" style="--rc:${enemyBorderColor(familyType(c.key))}">
           <img src="${LOOKS[c.key].head}" alt="" draggable="false">
-          <div><small>Indice n°${i + 1} · ${c.name}</small><b>« ${c.text} »</b></div>
+          <div><small>Clé USB n°${i + 1} · ${c.name}</small><b class="usb-line">${USB_SVG} Morceau du code : <span class="usb-part">${c.part}</span></b></div>
         </div>`
-      : `<div class="clue-row locked"><span class="clue-q">?</span><div><small>Indice n°${i + 1}</small><b>Indice secret</b></div></div>`).join('');
+      : `<div class="clue-row locked"><span class="clue-q">?</span><div><small>Clé USB n°${i + 1}</small><b>Pas encore récupérée</b></div></div>`).join('');
     state = 'clues';
     mouse.down = false;
     lairActionBtn.classList.add('hidden');

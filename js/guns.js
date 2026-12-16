@@ -174,27 +174,27 @@ const GUN_DRAW = {
       g.restore();
     },
   },
-  // Disque Boomerang : lanceur plat, gros disque dentelé monté à l'avant
+  // Canon à Singularité (id 'disc') : corps trapu, anneau émetteur à l'avant avec une petite sphère noire
   disc: {
     box: [-0.9, -0.74, 1.14, 0.52], scale: 1.05,
     draw(g, c) {
       gunPoly(g, [[-0.42, -0.2], [-0.84, -0.18], [-0.86, 0.16], [-0.42, 0.06]], GUN_DARK);
       gunPoly(g, [[-0.42, 0.0], [-0.16, 0.0], [-0.24, 0.48], [-0.5, 0.45]], GUN_MID);
       gunGuard(g, -0.02, 0.04, 0.1);
-      gunRect(g, -0.5, -0.3, 1.2, 0.32, GUN_PLATE, 0.08);
-      gunShine(g, -0.44, -0.26, 1.0, 0.05);
-      gunGlow(g, -0.36, -0.08, 0.7, 0.06, c);
-      // Disque dentelé
-      g.fillStyle = GUN_DEEP; g.beginPath();
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * TAU, r = i % 2 ? 0.3 : 0.38;
-        const x = 0.66 + Math.cos(a) * r, y = -0.34 + Math.sin(a) * r;
-        i ? g.lineTo(x, y) : g.moveTo(x, y);
-      }
-      g.closePath(); g.fill(); g.stroke();
-      g.save(); g.strokeStyle = c; g.shadowColor = c; g.shadowBlur = 12; g.lineWidth *= 0.9;
-      g.beginPath(); g.arc(0.66, -0.34, 0.21, 0, TAU); g.stroke(); g.restore();
-      gunCell(g, 0.66, -0.34, 0.09, c);
+      gunRect(g, -0.5, -0.36, 0.92, 0.4, GUN_PLATE, 0.1);
+      gunShine(g, -0.44, -0.32, 0.8, 0.05);
+      gunGlow(g, -0.36, -0.1, 0.62, 0.06, c);
+      // Bras qui tiennent l'anneau
+      gunRect(g, 0.36, -0.52, 0.2, 0.08, GUN_DARK, 0.03);
+      gunRect(g, 0.36, -0.08, 0.2, 0.08, GUN_DARK, 0.03);
+      // Anneau émetteur
+      g.fillStyle = GUN_DEEP; g.beginPath(); g.arc(0.72, -0.3, 0.32, 0, TAU); g.fill(); g.stroke();
+      g.save(); g.strokeStyle = c; g.shadowColor = c; g.shadowBlur = 12; g.lineWidth *= 1.2;
+      g.beginPath(); g.arc(0.72, -0.3, 0.22, 0, TAU); g.stroke(); g.restore();
+      // Sphère noire au centre
+      g.fillStyle = '#05030c'; g.beginPath(); g.arc(0.72, -0.3, 0.12, 0, TAU); g.fill();
+      g.save(); g.strokeStyle = '#ffffff'; g.lineWidth *= 0.5;
+      g.beginPath(); g.arc(0.72, -0.3, 0.12, -2.2, -0.9); g.stroke(); g.restore();
     },
   },
   // Lance Missile Téléguidé : lanceur à 4 tubes, écran radar

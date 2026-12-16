@@ -25,6 +25,7 @@ for (const t of Object.values(MUSIC_TRACKS)) {
 let musicMuted = localStorage.getItem(MUTE_KEY) === '1';
 let musicCurrent = null; // morceau qui devrait jouer en ce moment ('menu', 'game' ou null)
 let musicDucked = false; // musique baissée (écran de montée de niveau)
+let musicArmed = false;  // aucune musique avant le clic sur « Jouer » (écran de démarrage, voir armMusic)
 
 /* Toutes les 50 ms, chaque musique se rapproche de son volume cible.
    Une musique qui arrive à 0 alors qu'elle n'est plus voulue s'arrête et revient au début. */
@@ -51,9 +52,17 @@ function playMusic(name) {
   if (musicMuted) return;
   const t = MUSIC_TRACKS[name];
   t.target = musicTarget(t);
+  if (!musicArmed) return; // pas encore cliqué sur « Jouer » : le morceau est retenu, il démarrera à ce moment-là
   // Les navigateurs bloquent le son avant le premier clic / la première touche :
   // dans ce cas, la musique démarre à la première interaction (voir plus bas).
   if (t.audio.paused) t.audio.play().catch(() => {});
+}
+
+/* Clic sur « Jouer » (menu.js) : la musique a le droit de démarrer, à partir de maintenant */
+function armMusic() {
+  if (musicArmed) return;
+  musicArmed = true;
+  if (musicCurrent) playMusic(musicCurrent);
 }
 
 /* Vitesse de la musique de la partie (1 = normale) : elle ralentit et devient grave à la mort (death.js) */
@@ -148,7 +157,7 @@ refreshMuteButton();
 /* Démarrage à la première interaction si le navigateur a bloqué la lecture automatique */
 function unlockMusic() {
   const t = musicCurrent && MUSIC_TRACKS[musicCurrent];
-  if (t && !musicMuted && t.audio.paused) t.audio.play().catch(() => {});
+  if (t && musicArmed && !musicMuted && t.audio.paused) t.audio.play().catch(() => {});
 }
 window.addEventListener('pointerdown', unlockMusic);
 window.addEventListener('keydown', unlockMusic);

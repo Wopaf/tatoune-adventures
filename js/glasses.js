@@ -321,7 +321,7 @@ const glassesById = id => GLASSES.find(g => g.id === id) || null;
 const DEFAULT_GLASSES = 'sun'; // lunettes de soleil : débloquées dès le départ
 const isGlassesOwned = g => g.id === DEFAULT_GLASSES || SAVE.glasses.includes(g.id);
 const isGlassesKnown = g => g.shop || isGlassesOwned(g); // connues : vendues, offertes ou déjà obtenues
-const equippedGlasses = () => { const g = SAVE.glass && glassesById(SAVE.glass); return g && isGlassesOwned(g) ? g : null; };
+const equippedGlasses = () => { const id = gearOf('tatoune').glass, g = id && glassesById(id); return g && isGlassesOwned(g) ? g : null; }; // Histoire ou Survivor (gearOf, save.js)
 
 /* ---------- Accessoires des clones (jamais vendus) ---------- */
 const ENEMY_GLASSES = {
@@ -436,7 +436,7 @@ const CHIC_SUIT = {
 const ENEMY_GEAR = {
   therese: { outfit: CHIC_SUIT },                                // Mecha Thérèse : costume noir chic
   jeje: { outfit: STEEL_ARMOR },                                 // Jéjé Blindé : armure d'acier
-  walker: { hat: 'cyberhelm' },                                  // Loanne : casque cyber
+  walker: { hat: 'cyberhelm' },                                  // Loane : casque cyber
   minival: { hat: 'tophat', glasses: glassesById('valentin') },  // Mini Valentin : comme le grand
   runner: { glasses: ENEMY_GLASSES.capucyber },                  // Capucine : lunettes roses cyber
   shooter: { glasses: ENEMY_GLASSES.monocle },                   // Adélaïde : monocle cyber
@@ -453,7 +453,7 @@ function buyGlasses(g) {
 }
 
 function equipGlasses(id) {
-  SAVE.glass = id || null;
+  gearOf('tatoune').glass = id || null;
   persist();
 }
 

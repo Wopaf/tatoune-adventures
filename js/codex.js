@@ -233,7 +233,7 @@ function renderCodexGlasses() {
     <div class="cx-grid compact">${items.join('')}</div>`;
 }
 
-/* Énigme : 4 indices, secrets tant qu'ils n'ont pas été remis dans le repère de Valentin */
+/* Code secret : 4 clés USB, secrètes tant qu'elles n'ont pas été remises dans le repère de Valentin */
 function renderCodexRiddle() {
   const found = SAVE.clues || 0;
   const items = CLUES.map((c, i) => {
@@ -242,7 +242,7 @@ function renderCodexRiddle() {
       <div class="cx-item locked secret cx-clue-locked">
         <div class="cx-visual cx-secret">?</div>
         <div class="cx-info">
-          <div class="cx-name">Indice secret n°${i + 1}</div>
+          <div class="cx-name">Clé USB n°${i + 1}</div>
           <div class="cx-note">Bats Valentin et libère ta famille dans son repère pour l'obtenir.</div>
         </div>
       </div>`;
@@ -252,15 +252,15 @@ function renderCodexRiddle() {
       <div class="cx-item cx-clue" data-nk="riddle" data-nid="${i}" style="--rc:${enemyBorderColor(T)}">
         <div class="cx-visual cx-portrait"><img src="${LOOKS[c.key].head}" alt="" draggable="false"></div>
         <div class="cx-info">
-          <div class="cx-name">Indice n°${i + 1}<span class="cx-tag">${c.name}</span></div>
-          <div class="cx-clue-text">« ${c.text} »</div>
+          <div class="cx-name">Clé USB n°${i + 1}<span class="cx-tag">${c.name}</span></div>
+          <div class="cx-clue-text usb-line">${USB_SVG} Morceau du code : <span class="usb-part">${c.part}</span></div>
         </div>
       </div>`;
   });
   return `
-    <p class="cx-intro">Indices récupérés : <b>${found} / ${CLUES.length}</b><br>
+    <p class="cx-intro">Clés USB récupérées : <b>${found} / ${CLUES.length}</b> · Code : <b class="usb-sofar">${usbCodeSoFar(found)}</b><br>
     Tant que le Convertisseur convex temporel fonctionne, Valentin remonte le temps après chaque défaite.
-    À chaque victoire, un membre de ta famille te confie un morceau de l'énigme qui permettra de l'arrêter.</p>
+    À chaque victoire, un membre de ta famille te donne une clé USB avec un morceau du code de son ordinateur.</p>
     <div class="cx-grid riddle">${items.join('')}</div>`;
 }
 

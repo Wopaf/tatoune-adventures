@@ -47,6 +47,7 @@
         "time": { ".validate": "newData.isNumber() && newData.val() >= 0" },
         "weapon": { ".validate": "newData.isString() && newData.val().length <= 20" },
         "date": { ".validate": "newData.isNumber()" },
+        "avatar": { ".validate": "newData.isString() && newData.val().length <= 20" },
         "$other": { ".validate": false }
       }
     }

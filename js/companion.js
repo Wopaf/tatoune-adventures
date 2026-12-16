@@ -1,32 +1,32 @@
 'use strict';
 
 /* =====================================================================
- *  Loanne, l'équipière de Tatoune
+ *  Loane, l'équipière de Tatoune
  *  - elle suit Tatoune pendant la partie et reste à quelques pas d'elle ;
  *  - elle tire toute seule sur l'ennemi le plus proche, avec la même arme
  *    que Tatoune mais plus lentement (ALLY_RATE) ;
  *  - elle est intouchable : les ennemis l'ignorent et leurs tirs la traversent.
  *
- *  - l'atout Clonage ajoute une Loanne identique par niveau (allyClones).
+ *  - l'atout Clonage ajoute une Loane identique par niveau (allyClones).
  *
  *  game.js appelle : allyReset() au début d'une partie, updateAlly(dt) à chaque
  *  image de jeu et drawAlly() juste avant de dessiner Tatoune.
  * ===================================================================== */
 const ALLY_SHOT_ALPHA = 0.18; // opacité de ses tirs (1 = comme ceux de Tatoune)
-const ALLY_RATE = 0.45;     // cadence de tir de Loanne, en part de celle de Tatoune (0,45 = un peu moins de 2× plus lente)
+const ALLY_RATE = 0.45;     // cadence de tir de Loane, en part de celle de Tatoune (0,45 = un peu moins de 2× plus lente)
 const ALLY_FOLLOW = 70;     // distance à laquelle elle se tient derrière Tatoune
 const ALLY_RANGE = 420;     // portée maximale de détection des ennemis
-const ALLY_BODY = '#e53935';
+const ALLY_BODY = LOANE_BODY; // turquoise (game.js)
 
 const ALLY_TELEPORT = 380; // trop loin de Tatoune : elle est téléportée près d'elle
-const LOANNE_HAT = 'cyberhelm'; // son casque de départ (portable même s'il n'est pas acheté)
+const LOANE_HAT = 'cyberhelm'; // son casque de départ (portable même s'il n'est pas acheté)
 
-let ally = { x: 0, y: 0, aim: 0, cd: 1, side: 1 }; // la Loanne dont on s'occupe (la vraie, sauf pendant asClones)
+let ally = { x: 0, y: 0, aim: 0, cd: 1, side: 1 }; // la Loane dont on s'occupe (la vraie, sauf pendant asClones)
 
-/* Clones de Loanne (atout Clonage, un par niveau) : toutes les fonctions ci-dessous travaillent sur « ally »,
+/* Clones de Loane (atout Clonage, un par niveau) : toutes les fonctions ci-dessous travaillent sur « ally »,
  * asClones les fait travailler sur chaque clone à tour de rôle. */
 let allyClones = [];
-const ALLY_GAP = 46; // écart minimum entre les Loanne
+const ALLY_GAP = 46; // écart minimum entre les Loane
 function asClones(fn) {
   const main = ally;
   try { for (const c of allyClones) { ally = c; fn(main); } } finally { ally = main; }
@@ -40,11 +40,12 @@ function spawnAllyClone() {
   G.rings.push({ x: c.x, y: c.y, maxR: 110, t: 0, dur: 0.4, color: '#22e4ff' });
 }
 
-/* Équipement de Loanne (choisi dans la page Personnages, parmi la garde-robe commune) */
-const loanneHat = () => { const id = SAVE.loanne.hat; return id && (id === LOANNE_HAT || SAVE.hats.includes(id)) ? hatById(id) : null; };
-const loanneOutfit = () => { const o = outfitById(SAVE.loanne.outfit); return o && isOutfitOwned(o) ? o : outfitById(DEFAULT_OUTFIT); };
-const loanneGlasses = () => { const g = SAVE.loanne.glass && glassesById(SAVE.loanne.glass); return g && isGlassesOwned(g) ? g : null; };
-function equipLoanne(slot, id) { SAVE.loanne[slot] = id || null; persist(); }
+/* Équipement de Loane (choisi dans la page Personnages, parmi la garde-robe commune) */
+// Histoire ou Survivor : gearOf('loane') (save.js)
+const loaneHat = () => { const id = gearOf('loane').hat; return id && (id === LOANE_HAT || SAVE.hats.includes(id)) ? hatById(id) : null; };
+const loaneOutfit = () => { const o = outfitById(gearOf('loane').outfit); return o && isOutfitOwned(o) ? o : outfitById(DEFAULT_OUTFIT); };
+const loaneGlasses = () => { const id = gearOf('loane').glass, g = id && glassesById(id); return g && isGlassesOwned(g) ? g : null; };
+function equipLoane(slot, id) { gearOf('loane')[slot] = id || null; persist(); }
 
 function allyTeleport(x, y) {
   burst(ally.x, ally.y, '#22e4ff', 10, 160, 3, 0.35);
@@ -99,7 +100,7 @@ function updateAllyLair(dt) {
   ally.aim = Math.atan2(player.y - ally.y, player.x - ally.x);
 }
 
-/* ---------- Bulle de dialogue au-dessus de Loanne ---------- */
+/* ---------- Bulle de dialogue au-dessus de Loane ---------- */
 const ALLY_SAY_TIME = 2.2; // secondes d'affichage
 const ALLY_GADGET_LINES = [
   g => `Activation du gadget ${g.name} !`,
@@ -118,7 +119,7 @@ function drawAllyBubble(top) {
   ctx.font = "italic 800 13px 'Exo 2', 'Segoe UI', sans-serif";
   const w = ctx.measureText(ally.say).width + 20, h = 26;
   const x = ally.x - w / 2, y = top - h - 10;
-  // Bulle : fond clair, contour noir, petite pointe vers Loanne
+  // Bulle : fond clair, contour noir, petite pointe vers Loane
   ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#05060d'; ctx.lineWidth = 2.5;
   roundRectPath(x, y, w, h, 9);
   ctx.fill(); ctx.stroke();
@@ -138,7 +139,7 @@ function updateAlly(dt) {
   stepAlly(dt);
   asClones(main => {
     stepAlly(dt);
-    // Un clone ne se superpose pas à la vraie Loanne : il s'écarte
+    // Un clone ne se superpose pas à la vraie Loane : il s'écarte
     const dx = ally.x - main.x, dy = ally.y - main.y, d = Math.hypot(dx, dy) || 1;
     if (d < ALLY_GAP) {
       const k = Math.min(1, dt * 8) * (ALLY_GAP - d) / d;
@@ -204,8 +205,8 @@ function allyFire(a) {
       pierce: weapon.pierce + S.pierce,
       bounce: S.bounce + (weapon.bounce || 0),
       slow: weapon.slow || 0, homing: weapon.homing || 0, arc: !!weapon.bounce,
-      life: (weapon.range * S.range) / sp * (weapon.boomerang ? 2 : 1),
-      boomerang: !!weapon.boomerang,
+      life: (weapon.range * S.range) / sp,
+      sing: !!weapon.singularity,
       knock: weapon.knock, critBonus: weapon.crit,
       expl: weapon.explosion ? { r: weapon.explosion, mult: 0.8 } : null, explodeOnEnd: !!weapon.explosion,
       alpha: ALLY_SHOT_ALPHA, color: weapon.color, // pas « own » : ses touches ne font pas rougir le réticule de Tatoune
@@ -232,14 +233,14 @@ function drawAlly(inLair = false) {
   if (ay < -0.3) drawGun();
   hatLineOverride = ENEMY_LINE_W;
   drawCharacter(ally.x, py, r, {
-    body: ALLY_BODY, look: LOOKS.walker, outline: ENEMY_OUTLINE, headShadow: true,
+    body: ALLY_BODY, look: slotLook('loane'), outline: ENEMY_OUTLINE, headShadow: true,
     lookX: ax, lookY: ay, walk, groundY: ally.y, lineW: ENEMY_LINE_W,
     gripSide: ax < 0 ? -1 : 1, moving: ally.moving,
-    hat: loanneHat(), outfit: loanneOutfit(), glasses: loanneGlasses(), feet: loanneOutfit()?.feet,
+    hat: loaneHat(), outfit: loaneOutfit(), glasses: loaneGlasses(), feet: loaneOutfit()?.feet,
   });
   hatLineOverride = 0;
   if (ay >= -0.3) drawGun();
-  ally.bubbleTop = ally.y - r * (loanneHat() ? 2.2 : 1.5);
+  ally.bubbleTop = ally.y - r * (loaneHat() ? 2.2 : 1.5);
 }
 
 function drawAllyClones() {

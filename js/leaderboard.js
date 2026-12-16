@@ -185,6 +185,7 @@ const BOARDS = {
   },
   survivor: {
     path: 'survivor', best: () => SAVE.survivorScores[0] || null, sent: 'survivorSent', sentName: 'survivorSentName',
+    avatar: true, // l'image de profil est affichée dans ce classement (avatars.js)
     row: b => ({ score: int(b.score), kills: int(b.kills), time: int(b.time), weapon: String(b.weapon || '').slice(0, 20), date: int(b.date) }),
   },
 };
@@ -197,7 +198,8 @@ function syncGlobalScore(mode = 'story') {
   const best = B.best();
   if (!best) return registerAccount().then(() => false);
   const name = playerName();
-  if ((SAVE[B.sent] || 0) >= best.score && SAVE[B.sentName] === name) return Promise.resolve(false);
+  const avatarOk = !B.avatar || !SAVE.avatar || SAVE[B.sent + 'Avatar'] === SAVE.avatar; // image de profil déjà en ligne
+  if ((SAVE[B.sent] || 0) >= best.score && SAVE[B.sentName] === name && avatarOk) return Promise.resolve(false);
   if (submitting[mode]) return submitting[mode];
   submitting[mode] = (async () => {
     await registerAccount();
@@ -207,6 +209,10 @@ function syncGlobalScore(mode = 'story') {
     if (!cur || cur.score < best.score) await dbPut(`${B.path}/${key}`, { name, ...B.row(best) });
     SAVE[B.sent] = Math.max(best.score, cur ? cur.score : 0);
     SAVE[B.sentName] = name;
+    // Image de profil : envoyée à part, pour que le score passe même si la base ne connaît pas encore ce champ
+    if (B.avatar && SAVE.avatar && (!avatarOk || cur?.avatar !== SAVE.avatar)) {
+      try { await dbPut(`${B.path}/${key}/avatar`, SAVE.avatar); SAVE[B.sent + 'Avatar'] = SAVE.avatar; } catch { /* réessayé plus tard */ }
+    }
     persist();
     return true;
   })().finally(() => { submitting[mode] = null; });
@@ -231,7 +237,7 @@ async function fetchGlobalScores(mode = 'story') {
     const c = await fetch(`${DB()}/${B.path}.json?${dbQuery({ orderBy: 'score', startAt: sent + 1, limitToFirst: 1000 })}`);
     if (c.ok) {
       const n = Object.keys((await c.json()) || {}).length;
-      me = { rank: n >= 1000 ? '1000+' : n + 1, name: playerName(), score: sent };
+      me = { rank: n >= 1000 ? '1000+' : n + 1, name: playerName(), score: sent, avatar: SAVE.avatar };
     }
   }
   return { rows, key, me };
