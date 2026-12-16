@@ -269,7 +269,7 @@ body :is(
   height: 100%; width: 0;
   background:
     linear-gradient(180deg, rgba(255,255,255,.35), transparent 50%),
-    linear-gradient(90deg, var(--accent), var(--cyan));
+    linear-gradient(90deg, #1fa83f, var(--lime)); /* vert, comme les orbes d'XP au sol */
   transition: width .15s linear;
 }
 .bar.hp span { line-height: 32px; font-size: 17px; }
@@ -338,18 +338,18 @@ body :is(
   transform: skewX(-14deg);
 }
 /* Visée automatique : bouton indicateur, éteint (gris) ou allumé (vert) */
-#aimmode {
+#aimmode, #movemode {
   display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 12px;
   pointer-events: auto; font-size: 13px; color: var(--mute); border-color: #3a4470; text-shadow: none; box-shadow: none;
 }
-#aimmode .ico { color: inherit; margin: 0; }
-#aimmode b { min-width: 38px; padding: 1px 6px; text-align: center; border-radius: var(--tag-radius); background: #2a3157; color: var(--ink-soft); }
-#aimmode kbd { min-width: 0; padding: 1px 6px; font-size: 11px; box-shadow: none; transform: none; }
-#aimmode.on {
+#aimmode .ico, #movemode .ico { color: inherit; margin: 0; }
+#aimmode b, #movemode b { min-width: 38px; padding: 1px 6px; text-align: center; border-radius: var(--tag-radius); background: #2a3157; color: var(--ink-soft); }
+#aimmode kbd, #movemode kbd { min-width: 0; padding: 1px 6px; font-size: 11px; box-shadow: none; transform: none; }
+#aimmode.on, #movemode.on {
   color: #fff; border-color: var(--lime);
   box-shadow: 0 0 8px rgba(125, 255, 106, .5), inset 0 0 8px rgba(125, 255, 106, .18);
 }
-#aimmode.on .ico { color: var(--lime); filter: drop-shadow(0 0 4px var(--lime)); }
+#aimmode.on .ico, #movemode.on .ico { color: var(--lime); filter: drop-shadow(0 0 4px var(--lime)); }
 #aimmode.on b { background: var(--lime); color: var(--black); }
 #aimmode:hover { color: #fff; border-color: var(--cyan-soft); }
 #aimmode.on:hover { border-color: var(--lime); }
@@ -1671,7 +1671,7 @@ body.fs-open #mutebtn { right: 178px; }
 
 /* ---------- HUD : barres de vie et de gadget plus lisibles et lumineuses ---------- */
 .bar.hp { box-shadow: 5px 5px 0 rgba(0,0,0,.55), 0 0 0 2px rgba(255,255,255,.15), 0 0 18px rgba(255, 46, 136, .3); }
-.bar.xp { box-shadow: 5px 5px 0 rgba(0,0,0,.55), 0 0 0 2px rgba(255,255,255,.15), 0 0 14px rgba(31, 107, 255, .4); }
+.bar.xp { box-shadow: 5px 5px 0 rgba(0,0,0,.55), 0 0 0 2px rgba(255,255,255,.15), 0 0 14px rgba(70, 230, 90, .4); }
 /* Gadget : losange à droite de la barre de PV, le contour se remplit pendant la recharge
  * (en partant de la pointe du haut, dans le sens des aiguilles d'une montre) */
 .gadget-gem { position: relative; width: 66px; height: 66px; flex: none; color: var(--gc, var(--accent)); }
@@ -4310,3 +4310,16 @@ body :is(.hat-tile, .gadget-card).tap { animation: cardTap .34s var(--pop); }
 /* Carte d'arme choisie : elle s'illumine et grossit juste avant le balayage */
 body .card.weapon.picked { animation: weaponPicked .35s var(--pop) forwards; z-index: 2; }
 @keyframes weaponPicked { 0% { transform: scale(1); } 40% { transform: scale(.96); filter: brightness(1.5); } 100% { transform: scale(1.06); filter: brightness(1.25); } }
+
+#movemode.hidden { display: none; }
+/* Mode Automatique, et dessous le Déplacement Souris (visible seulement en Mode Automatique) */
+#auto-tools { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+@media (min-width: 1151px) { #hud-right { align-items: flex-start; } } /* le compteur reste aligné sur le haut des boutons */
+
+/* Choix des atouts : dès qu'une carte est survolée (ou choisie au clavier / à la manette),
+   les autres s'assombrissent ; sans survol, toutes restent normales */
+#choices > .cat-deck { transition: filter .2s ease; }
+#choices > .card { transition: transform .2s var(--pop), background .2s, box-shadow .2s, filter .2s ease; } /* garde l'animation de survol des cartes */
+#choices:has(.card:is(:hover, :focus-visible, .pad-focus)) > :not(:has(.card:is(:hover, :focus-visible, .pad-focus))):not(.card:is(:hover, :focus-visible, .pad-focus)) {
+  filter: brightness(.68) saturate(.85);
+}

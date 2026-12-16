@@ -144,10 +144,10 @@ const TUTO_STEPS = [
     },
   },
   {
-    title: 'Visée automatique',
-    intro: `Tu peux aussi laisser Tatoune <b>viser tout seul</b> : appuie sur <kbd>T</kbd> (le bouton Y à la manette).<br>
-      Il vise alors l'ennemi le plus proche : tu n'as plus qu'à rester appuyé sur le clic gauche pour tirer.<br>
-      Active la visée automatique, détruis les 2 cibles, puis <b>rappuie sur T</b> pour revenir à la visée avec la souris.`,
+    title: 'Mode Automatique',
+    intro: `Tu peux aussi laisser Tatoune <b>viser et tirer tout seul</b> : appuie sur <kbd>T</kbd> (le bouton Y à la manette).<br>
+      Il vise alors l'ennemi le plus proche et tire en continu : tu n'as plus qu'à te déplacer.<br>
+      Active le Mode Automatique, laisse-le détruire les 2 cibles, puis <b>rappuie sur T</b> pour revenir à la visée avec la souris.`,
     text: '',
     say: 'Laisse Tatoune viser !',
     start(t) {
@@ -161,8 +161,8 @@ const TUTO_STEPS = [
       if (t.phase === 1 && !tutoAlive(t)) t.phase = 2;
       if (t.phase === 2 && !autoAim) t.phase = 3;
       $('tuto-text').innerHTML = [
-        'Appuie sur <kbd>T</kbd> pour activer la visée automatique.',
-        'Visée automatique activée ! Reste appuyé sur le clic gauche pour détruire les 2 cibles.',
+        'Appuie sur <kbd>T</kbd> pour activer le Mode Automatique.',
+        'Mode Automatique activé ! Tatoune tire tout seul : laisse-le détruire les 2 cibles.',
         'Bravo ! Rappuie sur <kbd>T</kbd> pour revenir à la visée avec la souris.',
         'Tu es revenu à la visée avec la souris.',
       ][t.phase];

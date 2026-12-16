@@ -28,6 +28,8 @@ function defaultSave() {
     glasses: [],          // ids des lunettes achetées
     glass: null,          // id des lunettes portées (null = aucunes) ; aucunes au départ
     loane: { hat: null, outfit: null, glass: null }, // équipement de Loane (null = sans chapeau, tenue bleue simple, sans lunettes)
+    autoAim: false,       // Mode Automatique, retenu d'une partie à l'autre
+    mouseMove: false,     // Déplacement Souris (seulement avec le Mode Automatique)
     avatar: null,         // image de profil (avatars.js) ; null = pas encore choisie
     // Mode Survivor : personnage (tête) et équipement propres à ce mode, pour Tatoune et pour Loane (page Personnages, onglet Survivor)
     survivorGear: {

@@ -927,7 +927,7 @@ confirmButton('btn-resetmoney', 'Réinitialiser pièces et améliorations', () =
 
 // Bouton de test : toute la progression repart de zéro, comme une première partie (aussi dans la sauvegarde en ligne).
 // On garde le compte, les scores déjà publiés dans le classement mondial et les cadeaux déjà reçus (sinon ils seraient redonnés).
-const RESET_KEEP = ['name', 'avatar', 'account', 'accountOnline', 'globalSent', 'globalSentName', 'survivorSent', 'survivorSentName', 'gifts'];
+const RESET_KEEP = ['name', 'avatar', 'autoAim', 'mouseMove', 'account', 'accountOnline', 'globalSent', 'globalSentName', 'survivorSent', 'survivorSentName', 'gifts'];
 confirmButton('btn-resetall', 'Réinitialiser toute la progression', () => {
   replaceSave(Object.fromEntries(RESET_KEEP.filter(k => k in SAVE).map(k => [k, SAVE[k]])));
   persist();

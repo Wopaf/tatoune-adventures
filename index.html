@@ -79,7 +79,10 @@
 
     <div id="hud-right">
       <div id="kills"><svg class="ico i-skull"><use href="#i-skull"/></svg> <span id="killcount">0</span></div>
-      <button id="aimmode" type="button" class="secondary" aria-pressed="false" title="Activer / couper la visée automatique"><svg class="ico i-crosshair"><use href="#i-crosshair"/></svg> Visée auto <b id="aim-state">OFF</b> <kbd id="aim-key">T</kbd></button>
+      <div id="auto-tools">
+        <button id="aimmode" type="button" class="secondary" aria-pressed="false" title="Activer / couper le Mode Automatique (visée et tir automatiques)"><svg class="ico i-crosshair"><use href="#i-crosshair"/></svg> Mode Automatique <b id="aim-state">OFF</b> <kbd id="aim-key">T</kbd></button>
+        <button id="movemode" type="button" class="secondary hidden" aria-pressed="false" title="Activer / couper le Déplacement Souris : clique n'importe où et glisse dans la direction voulue (joystick virtuel)"><svg class="ico i-footprints"><use href="#i-footprints"/></svg> Déplacement Souris <b id="move-state">OFF</b> <kbd>Y</kbd></button>
+      </div>
     </div>
 
     <div id="bossbar" class="hidden">
@@ -394,7 +397,8 @@
       <div><kbd>Clic gauche</kbd><span>Tirer (maintenir)</span></div>
       <div><kbd>R</kbd><span>Recharger</span></div>
       <div><kbd>Espace</kbd><span>Utiliser ton gadget (choisi dans la page Personnages)</span></div>
-      <div><kbd>T</kbd><span>Activer / couper la visée automatique</span></div>
+      <div><kbd>T</kbd><span>Activer / couper le Mode Automatique (vise et tire tout seul)</span></div>
+      <div><kbd>Y</kbd><span>Mode Automatique : Déplacement Souris (clique n'importe où et glisse dans la direction voulue)</span></div>
       <div><kbd>Échap</kbd> <i>ou</i> <kbd>P</kbd><span>Pause</span></div>
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>Choisir un atout</span></div>
       <div><kbd>R</kbd><span>Relancer les atouts proposés</span></div>
@@ -405,7 +409,7 @@
       <div><kbd>RT</kbd> <i>ou</i> <kbd>RB</kbd><span>Tirer (maintenir)</span></div>
       <div><kbd>A</kbd><span>Gadget · dans les menus : valider</span></div>
       <div><kbd>X</kbd><span>Recharger</span></div>
-      <div><kbd>Y</kbd><span>Visée automatique · montée de niveau : relancer</span></div>
+      <div><kbd>Y</kbd><span>Mode Automatique · montée de niveau : relancer</span></div>
       <div><kbd>Start</kbd><span>Pause</span></div>
       <div><kbd>B</kbd><span>Menus : retour</span></div>
       <div><kbd>LB</kbd><kbd>RB</kbd><span>Menus : onglet précédent / suivant</span></div>

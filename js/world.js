@@ -37,6 +37,8 @@ const COIL_ON = 0.25;       // durée pendant laquelle les éclairs sont visible
 const COIL_DMG = 14;        // dégâts d'une décharge (× la difficulté du moment, comme les ennemis)
 const COIL_BASE = 34;       // côté du socle (collisions)
 const COIL_H = 54;          // hauteur de la bobine (dessin)
+const COIL_BALL = 17;       // rayon de la grosse boule au sommet (les éclairs en partent)
+const coilBallY = o => o.cy - COIL_H - COIL_BALL + 6; // centre de la boule
 
 /* crates : état des caisses abîmées et des murs détruits (clé = position), gardé à part car les zones
    sont régénérées à l'identique quand on y revient : { hits, cracks } */
@@ -298,10 +300,12 @@ function updateCoils() {
 function coilBolts(o, n) {
   if (o.boltN === n) return o.bolts;
   o.boltN = n;
-  const top = [o.cx, o.cy - COIL_H], bolts = [];
+  const by = coilBallY(o), bolts = [];
   for (let b = 0; b < 5; b++) {
     const a = Math.random() * TAU, d = COIL_RANGE * (0.45 + Math.random() * 0.55);
     const tx = o.cx + Math.cos(a) * d, ty = o.cy + Math.sin(a) * d;
+    const sa = Math.atan2(ty - by, tx - o.cx);
+    const top = [o.cx + Math.cos(sa) * COIL_BALL, by + Math.sin(sa) * COIL_BALL]; // l'éclair part de la surface de la boule
     const pts = [top];
     const segs = 7, nx = -(ty - top[1]), ny = tx - top[0], nl = Math.hypot(nx, ny) || 1;
     for (let s = 1; s < segs; s++) {
@@ -320,7 +324,7 @@ function drawCoilRange(o) {
   if (on) { ctx.fillStyle = `rgba(34,228,255,${0.08 * on})`; ctx.fill(); }
   ctx.strokeStyle = `rgba(34,228,255,${0.13 + 0.35 * on})`; ctx.lineWidth = 1.5; ctx.stroke();
 }
-// La bobine : socle, colonne à spires de cuivre, anneau au sommet (lumineux pendant une décharge)
+// La bobine : socle, colonne à spires de cuivre, grosse boule métallique au sommet (lumineuse pendant une décharge)
 function drawCoil(o) {
   const { k } = coilState(o), on = k >= 0 ? 1 - k : 0;
   const x = o.cx, y = o.cy, line = '#0b0f1e';
@@ -330,9 +334,18 @@ function drawCoil(o) {
   ctx.fillStyle = '#37474f'; ctx.fillRect(x - 6, y - COIL_H + 6, 12, COIL_H - 4); ctx.strokeRect(x - 6, y - COIL_H + 6, 12, COIL_H - 4);
   ctx.fillStyle = '#c47a3a';
   for (let s = 0; s < 6; s++) { ctx.beginPath(); ctx.ellipse(x, y - 4 - s * 7, 11, 3.5, 0, 0, TAU); ctx.fill(); ctx.stroke(); }
-  ctx.fillStyle = '#90a4ae'; ctx.beginPath(); ctx.ellipse(x, y - COIL_H, 18, 8, 0, 0, TAU); ctx.fill(); ctx.stroke(); // anneau
-  ctx.fillStyle = on ? `rgba(200,250,255,${0.5 + 0.5 * on})` : 'rgba(34,228,255,0.55)';
-  ctx.beginPath(); ctx.ellipse(x, y - COIL_H, 9, 3.5, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#546e7a'; ctx.beginPath(); ctx.ellipse(x, y - COIL_H + 4, 9, 3.5, 0, 0, TAU); ctx.fill(); ctx.stroke(); // col sous la boule
+  // Grosse boule : sphère métallique (ombre en bas, reflet en haut à gauche)
+  const by = coilBallY(o), R = COIL_BALL;
+  ctx.fillStyle = '#8ea3ae'; ctx.beginPath(); ctx.arc(x, by, R, 0, TAU); ctx.fill();
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = 'rgba(10,20,35,0.35)'; ctx.beginPath(); ctx.arc(x + R * 0.35, by + R * 0.45, R * 1.05, 0, TAU); ctx.fill(); // ombre
+  ctx.fillStyle = 'rgba(34,228,255,0.22)'; ctx.beginPath(); ctx.arc(x - R * 0.2, by - R * 0.1, R * 0.75, 0, TAU); ctx.fill(); // reflet cyan
+  if (on) { ctx.fillStyle = `rgba(210,250,255,${0.75 * on})`; ctx.fillRect(x - R, by - R, R * 2, R * 2); } // s'illumine pendant la décharge
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(x, by, R, 0, TAU); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(x - R * 0.38, by - R * 0.42, R * 0.26, 0, TAU); ctx.fill(); // point brillant
+  if (on) { ctx.strokeStyle = `rgba(34,228,255,${0.7 * on})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, by, R + 5, 0, TAU); ctx.stroke(); }
 }
 // Éclairs (par-dessus le décor) : un trait large et pâle, puis un cœur blanc, qui s'effacent pendant la décharge
 function drawCoilBolts(o) {

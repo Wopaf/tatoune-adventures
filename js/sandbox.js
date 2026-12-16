@@ -108,7 +108,8 @@ function sandboxKey(code) {
   if (code === 'Space') useGadget();
   else if (code === 'KeyR') { if (player.reloadT <= 0 && player.ammo < magSize()) startReload(); }
   else if (code === 'KeyX') { resetDps(); showBanner('Compteur remis à zéro'); }
-  else if (code === 'KeyT') setAutoAim(!autoAim);
+  else if (code === 'KeyT') toggleAutoAim();
+  else if (code === 'KeyY') toggleMouseMove();
 }
 
 function sandboxInteract() {
@@ -681,7 +682,7 @@ function drawTrainingOverlay() {
     ['Dégâts totaux', fmtScore(sb.total)],
     ['Plus gros coup', fmtScore(sb.maxHit)],
   ];
-  const w = 300, h = 150, x = VW - w - 24, y = 94; // sous le bouton de visée auto
+  const w = 300, h = 150, x = VW - w - 24, y = autoAim ? 136 : 94; // sous les boutons du Mode Automatique
   ctx.save();
   // Panneau de verre, comme les autres fenêtres du jeu
   const bg = ctx.createLinearGradient(x, y, x + w * 0.4, y + h);

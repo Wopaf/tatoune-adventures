@@ -51,6 +51,7 @@ let G = null;                  // données de la partie
 let S = null;                  // statistiques du joueur (modifiées par les atouts)
 let player = null;
 let weapon = null;
+let mouseMove = false; // Déplacement Souris (seulement en Mode Automatique) : Tatoune suit la direction de la souris
 let autoAim = false; // à changer avec setAutoAim (bouton en haut à droite)
 let nextId = 1;
 let currentChoices = [];
@@ -127,7 +128,12 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
-canvas.addEventListener('mousedown', e => { if (e.button === 0) mouse.down = true; });
+let joy = null; // Déplacement Souris : centre du joystick virtuel (point du clic), en px écran
+canvas.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  mouse.down = true;
+  if (mouseMove && autoAim) joy = { x: e.clientX, y: e.clientY };
+});
 window.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('blur', () => {
@@ -136,12 +142,36 @@ window.addEventListener('blur', () => {
   if (state === 'playing') setPause(true);
 });
 
-// Visée automatique : change l'état et le bouton indicateur (en haut à droite)
+// Mode Automatique (visée + tir continu) : change l'état et le bouton indicateur (en haut à droite)
 function setAutoAim(on) {
   autoAim = on;
   ui.aim.classList.toggle('on', on);
   ui.aim.setAttribute('aria-pressed', on);
   $('aim-state').textContent = on ? 'ON' : 'OFF';
+  $('movemode').classList.toggle('hidden', !on); // le bouton n'existe qu'en Mode Automatique
+  if (!on) setMouseMove(false);
+}
+
+// Changements faits par le joueur : enregistrés pour les prochaines parties
+function toggleAutoAim() {
+  setAutoAim(!autoAim);
+  SAVE.autoAim = autoAim; SAVE.mouseMove = mouseMove; // couper le Mode Automatique coupe aussi le Déplacement Souris
+  persist();
+}
+function toggleMouseMove() {
+  if (!autoAim) return;
+  setMouseMove(!mouseMove);
+  SAVE.mouseMove = mouseMove;
+  persist();
+}
+
+// Déplacement Souris : bouton à gauche du Mode Automatique, touche Y
+function setMouseMove(on) {
+  mouseMove = on && autoAim;
+  const b = $('movemode');
+  b.classList.toggle('on', mouseMove);
+  b.setAttribute('aria-pressed', mouseMove);
+  $('move-state').textContent = mouseMove ? 'ON' : 'OFF';
 }
 
 function onKey(code) {
@@ -176,7 +206,8 @@ function onKey(code) {
     if (code === 'Escape' || code === 'KeyP') setPause(true);
     else if (code === 'Space') useGadget();
     else if (code === 'KeyR') { if (player.reloadT <= 0 && player.ammo < magSize()) startReload(); }
-    else if (code === 'KeyT') setAutoAim(!autoAim);
+    else if (code === 'KeyT') toggleAutoAim();
+    else if (code === 'KeyY') toggleMouseMove();
   } else if (state === 'computer') {
     // les touches sont gérées par l'ordinateur (computer.js)
   } else if (state === 'dialogue') {
@@ -382,6 +413,7 @@ function showBanner(text) {
 function newRun(w) {
   resetWorld(); // nouvelle carte (nouvelle graine) à chaque partie
   WORLD.empty = false;
+  setAutoAim(!!SAVE.autoAim); setMouseMove(!!SAVE.mouseMove); // modes choisis lors des parties précédentes
   playMusic('game'); // musique de la partie (remplace celle du menu en fondu)
   weapon = w ? { ...w } : null;
   gadget = equippedGadget();
@@ -576,7 +608,11 @@ $('pausebtn').onclick = e => {
 };
 ui.aim.onclick = e => {
   e.currentTarget.blur(); // Espace ne doit pas re-cliquer le bouton
-  if (state === 'playing') setAutoAim(!autoAim);
+  if (state === 'playing') toggleAutoAim();
+};
+$('movemode').onclick = e => {
+  e.currentTarget.blur();
+  if (state === 'playing') toggleMouseMove();
 };
 $('resume').onclick = () => setPause(false);
 $('quit').onclick = () => gameOver(true);
@@ -872,6 +908,13 @@ function gadgetActiveRatio() {
   return left > 0 ? left / (G.gadgetDur || gadget.dur) : 0;
 }
 
+const AUTO_AIM_RANGE = 520;  // Mode Automatique : portée de visée autour de Tatoune (non affichée)
+const JOY_R = 70;    // Déplacement Souris : rayon du joystick virtuel (px écran)
+const JOY_DEAD = 8;  // petite zone morte au centre du joystick
+const MOUSE_MOVE_ACCEL = 12;  // vitesse de mise en mouvement (plus haut = plus nerveux)
+const MOUSE_MOVE_BRAKE = 9;   // vitesse de freinage au relâchement du clic
+const MOUSE_MOVE_TURN = 18;   // vitesse de rotation de la flèche
+
 function updatePlayer(dt) {
   let mx = 0, my = 0;
   if (keys.KeyW || keys.ArrowUp) my -= 1;     // Z sur AZERTY
@@ -879,6 +922,35 @@ function updatePlayer(dt) {
   if (keys.KeyA || keys.ArrowLeft) mx -= 1;   // Q sur AZERTY
   if (keys.KeyD || keys.ArrowRight) mx += 1;
   if (!mx && !my && typeof padMove !== 'undefined') { mx = padMove.x; my = padMove.y; } // manette (analogique)
+  // Déplacement Souris : joystick virtuel. Le clic pose le centre du joystick là où est le curseur ;
+  // glisser (clic maintenu) donne la direction et la vitesse, où que l'on soit à l'écran.
+  const mm = G.mm || (G.mm = { vx: 0, vy: 0, ang: null, spd: 0 });
+  G.moveDir = null;
+  if (!mouse.down) joy = null;
+  if (mouseMove && autoAim) {
+    let tx = 0, ty = 0;
+    if (joy && !mx && !my) {
+      let dx = mouse.x - joy.x, dy = mouse.y - joy.y, d = Math.hypot(dx, dy);
+      if (d > JOY_R) { // trop loin : le centre suit le curseur, pas besoin de revenir en arrière
+        joy.x = mouse.x - dx / d * JOY_R; joy.y = mouse.y - dy / d * JOY_R;
+        dx = mouse.x - joy.x; dy = mouse.y - joy.y; d = JOY_R;
+      }
+      if (d > JOY_DEAD) {
+        const f = Math.min(1, (d - JOY_DEAD) / (JOY_R * 0.6 - JOY_DEAD)); // pleine vitesse avant le bord
+        tx = dx / d * f; ty = dy / d * f;
+        const want = Math.atan2(dy, dx);
+        if (mm.ang == null) mm.ang = want;
+        let da = want - mm.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+        mm.ang += da * (1 - Math.exp(-MOUSE_MOVE_TURN * dt)); // la flèche tourne en douceur
+      }
+    }
+    const k = 1 - Math.exp(-(tx || ty ? MOUSE_MOVE_ACCEL : MOUSE_MOVE_BRAKE) * dt);
+    mm.vx += (tx - mm.vx) * k; mm.vy += (ty - mm.vy) * k;
+    if (Math.hypot(mm.vx, mm.vy) < 0.02 && !tx && !ty) { mm.vx = 0; mm.vy = 0; }
+    mm.spd = Math.hypot(mm.vx, mm.vy);
+    if (mm.ang != null && (joy || mm.spd > 0)) G.moveDir = mm.ang; // flèche visible pendant le déplacement
+    if (!mx && !my) { mx = mm.vx; my = mm.vy; } // clavier et manette restent prioritaires
+  } else { mm.vx = mm.vy = mm.spd = 0; mm.ang = null; joy = null; }
   const len = Math.hypot(mx, my);
   if (len) {
     player.lastDx = mx / len; player.lastDy = my / len;
@@ -914,7 +986,7 @@ function updatePlayer(dt) {
   let target = null;
   G.aimTarget = null;
   if (autoAim) {
-    target = nearestEnemy(player.x, player.y, 750);
+    target = nearestEnemy(player.x, player.y, AUTO_AIM_RANGE);
     G.aimTarget = target; // le réticule se verrouille dessus
     if (target) player.aim = Math.atan2(target.y - player.y, target.x - player.x);
   } else {
@@ -929,8 +1001,8 @@ function updatePlayer(dt) {
     if (player.reloadT <= 0) finishReload();
   }
 
-  // Tir au clic gauche
-  const wantFire = mouse.down;
+  // Tir au clic gauche ; en Mode Automatique, tir continu dès qu'un ennemi est à portée
+  const wantFire = (mouse.down && !mouseMove) || (autoAim && !!target); // en Déplacement Souris, le clic sert à avancer
   // Tirer pendant un rechargement automatique alors qu'il reste des balles l'annule
   if (wantFire && player.reloadT > 0 && player.ammo > 0) player.reloadT = 0;
 
@@ -3103,6 +3175,52 @@ function drawPlayerPreview(c2d, w, h, t, hat = equippedHat(), outfit = equippedO
   }
 }
 
+/* Déplacement Souris : flèche qui tourne autour de Tatoune vers la direction suivie */
+function moveChevron(x, s) { // chevron pointu à encoche, centré sur (x, 0), taille s
+  ctx.beginPath();
+  ctx.moveTo(x + 12 * s, 0);
+  ctx.lineTo(x - 7 * s, -11 * s);
+  ctx.lineTo(x - 2 * s, 0);
+  ctx.lineTo(x - 7 * s, 11 * s);
+  ctx.closePath();
+}
+function drawMoveArrow() {
+  const mm = G.mm;
+  if (G.moveDir == null || !mm || mm.ang == null) return;
+  const a = mm.ang, spd = mm.spd, active = !!joy;
+  const R = player.r * CHAR_SCALE + 30 + spd * 6 + (active ? Math.sin(G.time * 12) * 1.5 * spd : 0);
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  ctx.lineCap = 'round';
+  // Arc d'orbite : rail discret sur lequel glisse la flèche
+  ctx.globalAlpha = 0.25 + 0.35 * spd;
+  ctx.strokeStyle = '#06140a'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.arc(0, 0, R, a - 0.55, a + 0.55); ctx.stroke();
+  ctx.strokeStyle = '#7dff6a'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(0, 0, R, a - 0.55, a + 0.55); ctx.stroke();
+  // Flèche
+  ctx.rotate(a);
+  ctx.translate(R, 0);
+  const s = 1 + 0.18 * spd;
+  ctx.lineJoin = 'round';
+  if (spd > 0.05) { // traînée : chevron fantôme derrière quand on avance
+    ctx.globalAlpha = 0.45 * spd;
+    moveChevron(-11 * s, s * 0.8);
+    ctx.fillStyle = '#7dff6a'; ctx.fill();
+  }
+  ctx.globalAlpha = active ? 1 : 0.55; // pâle tant que le clic n'est pas maintenu
+  moveChevron(0, s);
+  ctx.strokeStyle = '#06140a'; ctx.lineWidth = 4; ctx.stroke();
+  const g = ctx.createLinearGradient(0, -11 * s, 0, 11 * s);
+  g.addColorStop(0, '#e4ffd9'); g.addColorStop(0.45, '#7dff6a'); g.addColorStop(1, '#2fae3c');
+  ctx.fillStyle = g; ctx.fill();
+  // Reflet sur l'arête haute
+  ctx.globalAlpha *= 0.8;
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-5 * s, -7.5 * s); ctx.lineTo(9 * s, -1.5 * s); ctx.stroke();
+  ctx.restore();
+}
+
 function drawPlayer() {
   const blink = player.iframes > 0 && Math.floor(G.time * 20) % 2 === 0;
   ctx.globalAlpha = blink ? 0.4 : 1;
@@ -3256,12 +3374,12 @@ function render() {
   for (const o of G.orbs) {
     if (!onScreen(o.x, o.y, 40)) continue;
     const r = Math.min(XP_ORB_MAX_R, 5.2 + 1.35 * Math.sqrt(o.v)); // grossit doucement avec la valeur (1 XP : 6,5 · 10 XP : 9,5)
-    // Bleu pour toute l'XP, comme la barre d'XP (la taille indique la valeur), halo + reflet clair
-    ctx.fillStyle = 'rgba(34,150,255,0.26)';
+    // Vert pour toute l'XP, comme la barre d'XP (la taille indique la valeur), halo + reflet clair
+    ctx.fillStyle = 'rgba(70,230,90,0.24)';
     circle(o.x, o.y, r * 2); ctx.fill();
-    ctx.fillStyle = '#2b8cff';
+    ctx.fillStyle = '#35d45a';
     orbPath(o.x, o.y, r); ctx.fill();
-    ctx.fillStyle = '#d4f1ff'; // reflet ovale, en haut à gauche
+    ctx.fillStyle = '#e2ffd8'; // reflet ovale, en haut à gauche
     ctx.beginPath(); ctx.ellipse(o.x - r * 0.12, o.y - r * 0.42, r * 0.2, r * 0.36, 0.35, 0, TAU); ctx.fill();
   }
 
@@ -3347,7 +3465,7 @@ function render() {
 
   drawAllyClones(); // atout Clonage
   drawAlly(!!G.sandbox); // salle d'entraînement : Loane regarde, sans arme
-  if (!G.death) drawPlayer();
+  if (!G.death) { drawPlayer(); drawMoveArrow(); }
   drawAllyOverlay(); // bulle de Loane par-dessus les personnages
   if (G.plasmaT > 0) { // Bouclier plasma
     ctx.save();
@@ -3475,6 +3593,7 @@ function render() {
 
   if (G.sandbox) drawTrainingOverlay(); // compteur de DPS, fondu de changement de salle (sandbox.js)
   else drawCats(); // les deux chats, en bas à gauche
+  drawJoystick(); // Déplacement Souris : joystick virtuel sous le curseur
   drawReticle(); // en dernier : au-dessus de tout
   // Fin de partie : fondu au noir avant le repère de Valentin
   if (G.outroFade) {
@@ -3488,8 +3607,30 @@ function render() {
  *  - forme du réticule équipé (reticles.js), blanc, contour noir pour rester lisible ;
  *  - à peine écarté selon la dispersion de l'arme (taille contenue), il sursaute à chaque tir ;
  *  - anneau jaune de rechargement ; rouge un court instant quand un tir touche un ennemi ;
- *  - visée auto : verrouillé sur l'ennemi ciblé, tourné de 45°.
+ *  - Mode Automatique : verrouillé sur l'ennemi ciblé, tourné de 45°.
  * ===================================================================== */
+/* Joystick virtuel du Déplacement Souris : socle au point du clic, bouton sous le curseur (px écran) */
+function drawJoystick() {
+  if (!joy || state !== 'playing') return;
+  let dx = mouse.x - joy.x, dy = mouse.y - joy.y;
+  const d = Math.hypot(dx, dy);
+  if (d > JOY_R) { dx *= JOY_R / d; dy *= JOY_R / d; }
+  ctx.save();
+  // Socle
+  ctx.beginPath(); ctx.arc(joy.x, joy.y, JOY_R, 0, TAU);
+  ctx.fillStyle = 'rgba(6,20,10,0.35)'; ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(125,255,106,0.55)'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(joy.x, joy.y, 4, 0, TAU);
+  ctx.fillStyle = 'rgba(125,255,106,0.5)'; ctx.fill();
+  // Bouton
+  ctx.beginPath(); ctx.arc(joy.x + dx, joy.y + dy, 22, 0, TAU);
+  ctx.fillStyle = 'rgba(125,255,106,0.85)'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#06140a'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(joy.x + dx - 6, joy.y + dy - 6, 6, 0, TAU);
+  ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill();
+  ctx.restore();
+}
+
 function drawReticle() {
   if (state !== 'playing') return;
   let x = mouse.x, y = mouse.y, locked = false;

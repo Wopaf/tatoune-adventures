@@ -7,7 +7,7 @@
  *    RT / R2 (ou RB / R1)   tirer
  *    A / Croix              gadget (comme Espace)
  *    X / Carré              recharger
- *    Y / Triangle           visée auto on / off
+ *    Y / Triangle           Mode Automatique on / off
  *    Start / Options        pause
  *
  *  Dans les menus
@@ -55,7 +55,7 @@ window.addEventListener('mousemove', e => {
 function setPadInUse(on) {
   if (padInUse === on) return;
   padInUse = on;
-  document.getElementById('aim-key').textContent = on ? 'Y' : 'T'; // touche affichée sur le bouton de visée auto
+  document.getElementById('aim-key').textContent = on ? 'Y' : 'T'; // touche affichée sur le bouton du Mode Automatique
   document.body.classList.toggle('pad-mode', on);
   if (!on) document.querySelector('.pad-focus')?.classList.remove('pad-focus');
 }
@@ -124,7 +124,7 @@ function padGame(p, L, R, dx, dy, pressed, down) {
 
   if (pressed(PAD.A)) onKey('Space');
   if (pressed(PAD.X)) onKey('KeyR');
-  if (pressed(PAD.Y)) onKey(state === 'clues' || (G && G.lair) ? 'KeyF' : 'KeyT'); // repère : énigmes, sinon visée auto
+  if (pressed(PAD.Y)) onKey(state === 'clues' || (G && G.lair) ? 'KeyF' : 'KeyT'); // repère : clés USB, sinon Mode Automatique
   if (pressed(PAD.START) || pressed(PAD.BACK)) onKey('Escape');
 }
 
