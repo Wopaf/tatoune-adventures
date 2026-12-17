@@ -28,6 +28,13 @@ function tutoSpawn(t, keys, d, { still = false, slow = 1, arc = TAU, from = rand
 const tutoAlive = t => t.foes.filter(e => !e.dead).length;
 const upgradeCount = () => Object.values(G.upgrades).reduce((a, b) => a + b, 0);
 const DIRS = [['up', '↑', 'en haut'], ['left', '←', 'à gauche'], ['down', '↓', 'en bas'], ['right', '→', 'à droite']];
+// Pose un bonus (potion « heart », aimant « magnet », coffre « box ») à la distance d de Tatoune, dans la direction a.
+// Renvoie l'objet : il passe à dead = true quand Tatoune le ramasse.
+function tutoPickup(kind, d, a) {
+  const p = { x: player.x + Math.cos(a) * d, y: player.y + Math.sin(a) * d, kind, t: 0 };
+  pushPickup(p);
+  return p;
+}
 
 const TUTO_STEPS = [
   {
@@ -170,12 +177,59 @@ const TUTO_STEPS = [
     },
   },
   {
+    title: 'La potion de soin',
+    intro: `Aïe, Tatoune a perdu des <b>points de vie</b> (PV) : regarde la barre en bas de l'écran.<br>
+      Pour te soigner, ramasse les <b>potions roses avec un cœur</b>. Les ennemis en laissent tomber de temps en temps.<br>
+      Une potion est apparue près de toi : marche dessus !`,
+    text: 'Marche sur la potion rose pour regagner des PV.',
+    say: 'Une potion, vite !',
+    start(t) {
+      player.hp = Math.max(1, Math.round(S.maxHp * 0.45));
+      t.item = tutoPickup('heart', 260, -Math.PI / 4);
+    },
+    update(t) { return t.item.dead ? 1 : 0; },
+  },
+  {
+    title: "L'aimant",
+    intro: `Des <b>orbes d'XP</b> sont tombées loin de toi, un peu partout.<br>
+      L'<b>aimant</b> noir et jaune les attire <b>toutes</b> vers toi d'un coup, même celles que tu ne vois pas !<br>
+      Ramasse l'aimant et regarde les orbes arriver.`,
+    text: "Ramasse l'aimant noir et jaune : toutes les orbes d'XP viennent vers toi.",
+    say: "Prends l'aimant !",
+    start(t) {
+      // Orbes loin de Tatoune (hors de portée de ramassage), sans assez d'XP pour passer un niveau
+      const onGround = G.orbs.reduce((sum, o) => sum + (o.dead ? 0 : o.v), 0); // orbes restées des étapes précédentes
+      const n = Math.max(0, Math.min(8, Math.floor((player.xpNext - player.xp - 1) / S.xpMult - onGround)));
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + 0.3;
+        addOrb({ x: player.x + Math.cos(a) * 560, y: player.y + Math.sin(a) * 560, v: 1, vx: 0, vy: 0, attract: false, sp: 0, n: 1 });
+      }
+      t.orbs = n;
+      t.item = tutoPickup('magnet', 240, Math.PI * 0.75);
+    },
+    update(t) {
+      if (!t.item.dead) return 0;
+      const left = G.orbs.filter(o => !o.dead).length;
+      return t.orbs ? 0.5 + 0.5 * (1 - Math.min(1, left / t.orbs)) : 1; // validée quand les orbes sont arrivées
+    },
+  },
+  {
+    title: 'Les coffres',
+    intro: `Quand tu bats un <b>boss</b>, il laisse un <b>coffre</b> blindé. Ramasse-le avant la fin de la partie !<br>
+      Tu pourras l'ouvrir ensuite depuis le menu : il contient des pièces, et parfois un chapeau, une tenue ou des lunettes.<br>
+      Voici un <b>coffre d'entraînement</b> (il ne compte pas pour de vrai) : va le chercher.`,
+    text: "Ramasse le coffre d'entraînement.",
+    say: 'Un coffre ! Va le chercher !',
+    start(t) { t.item = tutoPickup('box', 280, Math.PI / 2); },
+    update(t) { return t.item.dead ? 1 : 0; },
+  },
+  {
     title: 'La vraie bataille',
     intro: `Dernière épreuve : des clones arrivent <b>de tous les côtés</b> ! Cette fois,
       Loane, ton équipière, tire avec toi.<br>Si un clone te touche, tu perds des <b>PV</b>
-      (la barre en bas de l'écran). Les <b>cœurs</b> te soignent : il y en a un à côté de toi.<br>
+      (la barre en bas de l'écran). Une <b>potion</b> t'attend à côté de toi si besoin.<br>
       Détruis tous les clones !`,
-    text: "Détruis tous les clones avec l'aide de Loane. Ramasse le cœur si tu perds des PV.",
+    text: "Détruis tous les clones avec l'aide de Loane. Ramasse la potion si tu perds des PV.",
     say: 'On les repousse ensemble !',
     allyFire: true,
     start(t) {

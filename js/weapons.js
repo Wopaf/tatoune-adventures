@@ -57,9 +57,10 @@ const WEAPONS = [
     id: 'sniper', name: 'Sniper à Plasma', icon: 'target', price: 700,
     desc: 'Un seul tir de plasma surchargé, puis il faut recharger. Chaque coup compte : il transperce tout.',
     special: '1 munition · Traverse 3 ennemis · Critique +20%',
-    damage: 80, fireRate: 1, speed: 1900, spread: 0, pellets: 1, pierce: 3,
+    damage: 55, fireRate: 1, speed: 1900, // dégâts : 80 avant (DPS bien au-dessus des autres armes une fois le rechargement accéléré)
+    spread: 0, pellets: 1, pierce: 3,
     range: 1100, size: 6, crit: 0.2, knock: 240, explosion: 0, color: '#c6ff5a',
-    mag: 1, reload: 1.5,
+    mag: 1, reload: 1.1, // (avant : 1.5)
   },
   {
     id: 'grenade', name: 'Lance-Plasma', icon: 'bomb', price: 1000,

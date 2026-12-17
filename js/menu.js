@@ -405,7 +405,7 @@ shopObs.observe($('shop-intro')); shopObs.observe($('shop').querySelector('.page
 function playBuyFx(it) {
   const draw = { hats: drawHatIcon, outfits: drawOutfitIcon, glasses: drawGlassesIcon, reticles: drawReticleIcon, chests: drawChestPackIcon }[shopTab];
   playFx({
-    color: shopAccent(it), visual: draw ? fxCanvas(draw, it.data) : it.iconHtml, rise: ['sparkles'],
+    color: shopAccent(it), visual: draw ? fxCanvas(draw, it.data) : it.iconHtml, rise: ['sparkles'], sfx: 'buy',
     title: shopTab === 'chests' ? `${it.data.n > 1 ? it.data.n + ' coffres' : 'Coffre'} <span>${it.data.n > 1 ? 'achetés' : 'acheté'} !</span>` : `${it.name} <span>${unlockedWord(it.name)} !</span>`,
   });
 }
@@ -758,7 +758,7 @@ function openReticleTest(r) {
   c.onpointerdown = e => {
     Object.assign(mouse, toLocal(e));
     kick = 1;
-    playSfx('shoot');
+    playShot(null); // stand d'essai du réticule : tir du Pistolet
     for (let i = 0; i < targets.length; i++) {
       const o = targets[i];
       if (Math.hypot(o.x - mouse.x, o.y - mouse.y) > o.r + 4) continue;
@@ -936,6 +936,36 @@ confirmButton('btn-resetall', 'Réinitialiser toute la progression', () => {
   toast(`${ico('undo-2')} Toute la progression a été remise à zéro.`, 'ok');
 });
 
+// Bouton de test : efface absolument tout sur ce compte, sauf le pseudo et l'image de profil
+// (on reste connecté au même compte). Réglages, cadeaux reçus, scores perso, statistiques, didacticiel,
+// son coupé, dernier dialogue… : tout repart de zéro, ici et dans la sauvegarde en ligne, puis la page se recharge.
+// Ses lignes dans les classements mondiaux sont aussi supprimées.
+const WIPE_KEEP = ['name', 'avatar', 'account', 'accountOnline', 'boardsReset'];
+confirmButton('btn-wipeuser', 'Tout effacer (sauf nom et image)', async () => {
+  replaceSave(Object.fromEntries(WIPE_KEEP.filter(k => k in SAVE).map(k => [k, SAVE[k]])));
+  persist(); // date de modification à maintenant : cette version gagne sur celle en ligne
+  try { localStorage.removeItem(MUTE_KEY); localStorage.removeItem(DIALOGUE_KEY); } catch { /* stockage indisponible */ }
+  toast(`${ico('undo-2')} Tout a été effacé. Rechargement…`, 'ok');
+  try { await cloudPush(); } catch { /* hors ligne : la version locale, plus récente, sera envoyée au prochain lancement */ }
+  if (globalEnabled() && hasAccount()) { // ses lignes dans les classements mondiaux
+    await Promise.allSettled(Object.values(BOARDS).map(B => dbDelete(`${B.path}/${SAVE.account}`)));
+  }
+  location.reload(); // repart d'une page neuve (musique, gadget, état des menus…)
+});
+
+// Bouton de test : vide les classements mondiaux (Histoire et Survivor) pour tous les joueurs.
+// Les scores perso de chacun restent dans sa sauvegarde, mais ceux d'avant la remise à zéro ne sont plus renvoyés (leaderboard.js).
+confirmButton('btn-resetboards', 'Vider les classements mondiaux', async () => {
+  if (!globalEnabled()) { toast(`${ico('x')} Classement mondial non configuré.`); return; }
+  try {
+    await resetGlobalBoards();
+    playSfx('levelup');
+    toast(`${ico('undo-2')} Classements mondiaux vidés pour tous les joueurs.`, 'ok');
+  } catch {
+    toast(`${ico('x')} Échec : publie d'abord les nouvelles règles de la base (database.rules.json) dans Firebase.`);
+  }
+});
+
 /* Boutons de test : cachés, visibles seulement après avoir tapé le code secret dans le menu.
  * Ils disparaissent dès qu'on quitte le menu ou qu'on recharge la page.
  * Le même code, tapé pendant une partie du mode Histoire, lance directement la fin de partie. */
@@ -1078,7 +1108,7 @@ function renderUpgrades(animate = false) {
 function playUpgradeFx(p) {
   const l = passiveLvl(p.id), max = l >= p.max;
   playFx({
-    color: PASSIVE_COLORS[p.id] || 'var(--accent)', visual: ico(p.icon), chevs: true, cls: max ? 'max' : '',
+    color: PASSIVE_COLORS[p.id] || 'var(--accent)', visual: ico(p.icon), chevs: true, cls: max ? 'max' : '', sfx: 'upgrade',
     title: `${p.name} <span>niveau ${l}</span>`, sub: p.total(l) + (max ? ' · niveau maximum !' : ''),
   });
 }
@@ -1200,7 +1230,7 @@ openScreen('start');
 
 // Ouverture du jeu : écran noir (déjà affiché par la page) pendant SPLASH_MS, à compter du début du chargement de la page,
 // puis l'écran « Jouer » derrière lui apparaît
-const SPLASH_MS = 5000;
+const SPLASH_MS = 500;
 $('start').inert = true; // ni clic, ni clavier, ni manette sur « Jouer » tant qu'il est caché
 $('start').classList.add('wait'); // ses animations d'entrée attendent la fin du chargement (style.css)
 

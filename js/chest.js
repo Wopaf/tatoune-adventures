@@ -3,8 +3,9 @@
 /* =====================================================================
  *  Coffre de boss : dessin (aussi utilisé en jeu) et fenêtre d'ouverture
  *
- *  Style « aventure néon » : coque bleu nuit cerclée de noir, couvercle rose,
- *  bande de danger jaune, coutures cyan qui s'allument, serrure-étoile.
+ *  Style « coffre-fort futuriste » : acier blindé brossé aux coins coupés, renforts d'angle,
+ *  boulons, bande de danger jaune, fentes lumineuses cyan qui s'allument avec la charge,
+ *  serrure-cadran avec jauge en segments et cœur d'énergie. Pas de flou (portable léger).
  *
  *  Déroulé de l'ouverture :
  *  1. drop   : le coffre tombe et s'écrase (écrasement + poussière) ;
@@ -24,7 +25,7 @@ const C_CX = CW / 2, C_BASE = 282; // milieu du bas du coffre dans la fenêtre
 const CHEST_W = 176, CHEST_H = 88; // taille du coffre (repère : milieu du bas)
 
 const CHEST_OUT = '#05060d';
-const CHEST_BITS = ['#34449a', '#4fa8ff', '#2560d8', '#22e4ff', '#ffffff', '#ffe23f']; // éclats du coffre et confettis
+const CHEST_BITS = ['#b4bfcc', '#737f8e', '#3b4451', '#22e4ff', '#ffffff', '#ffd21f']; // éclats du coffre (acier, cyan, jaune) et confettis
 const C_BLUE = '#3d8bff';           // bleu d'accent du coffre (remplace l'ancien rose)
 
 const chest = {
@@ -36,13 +37,59 @@ const chest = {
 
 /* =====================================================================
  *  Dessin du coffre (repère : milieu du bas du coffre)
- *  o.charge : 0 → 1, allume les néons et remplit la jauge de la serrure
+ *  o.charge : 0 → 1, allume les fentes lumineuses et remplit la jauge de la serrure
  *  o.open   : couvercle parti, on voit l'intérieur lumineux
  *  o.t      : temps (s) pour les pulsations
  * ===================================================================== */
+// Coque : rectangle aux coins coupés (blindage)
+const CHEST_CUT = 12;
 function chestBodyPath(g) {
+  const w = CHEST_W / 2, h = CHEST_H, c = CHEST_CUT;
   g.beginPath();
-  g.roundRect(-CHEST_W / 2, -CHEST_H, CHEST_W, CHEST_H, 12);
+  g.moveTo(-w + c, -h); g.lineTo(w - c, -h); g.lineTo(w, -h + c); g.lineTo(w, -c);
+  g.lineTo(w - c, 0); g.lineTo(-w + c, 0); g.lineTo(-w, -c); g.lineTo(-w, -h + c);
+  g.closePath();
+}
+
+// Fente lumineuse cyan (s'allume avec la charge). Pas de flou : un trait large et pâle sous un trait fin.
+function chestLightSlot(g, x1, y, x2, charge) {
+  g.lineCap = 'round';
+  g.strokeStyle = '#0b1018'; g.lineWidth = 7;
+  g.beginPath(); g.moveTo(x1, y); g.lineTo(x2, y); g.stroke();
+  const on = 0.25 + 0.75 * charge;
+  g.strokeStyle = `rgba(34, 228, 255, ${0.25 * on})`; g.lineWidth = 9;
+  g.beginPath(); g.moveTo(x1, y); g.lineTo(x2, y); g.stroke();
+  g.strokeStyle = `rgba(140, 245, 255, ${on})`; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(x1, y); g.lineTo(x2, y); g.stroke();
+}
+
+// Boulon d'acier
+function chestBolt(g, x, y, r = 3.6) {
+  g.fillStyle = '#dfe6ee'; g.strokeStyle = CHEST_OUT; g.lineWidth = 1.6;
+  g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.stroke();
+  g.fillStyle = 'rgba(0,0,0,.35)';
+  g.beginPath(); g.arc(x + r * 0.25, y + r * 0.25, r * 0.45, 0, TAU); g.fill();
+}
+
+// Renfort d'angle en acier sombre, le long du coin coupé (sx, sy : ±1 pour choisir le coin)
+function chestCornerGuard(g, sx, sy, top) {
+  const w = CHEST_W / 2, c = CHEST_CUT, y0 = sy < 0 ? top : 0, d = -sy; // d : vers l'intérieur (vertical)
+  g.lineJoin = 'miter';
+  g.strokeStyle = '#252b34'; g.lineWidth = 9;
+  g.beginPath();
+  g.moveTo(sx * (w - 4), y0 + d * (c + 20));
+  g.lineTo(sx * (w - 4), y0 + d * (c + 1));
+  g.lineTo(sx * (w - c - 1), y0 + d * 4);
+  g.lineTo(sx * (w - c - 22), y0 + d * 4);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(sx * (w - 7), y0 + d * (c + 18));
+  g.lineTo(sx * (w - 7), y0 + d * (c + 2));
+  g.lineTo(sx * (w - c - 2), y0 + d * 7);
+  g.lineTo(sx * (w - c - 20), y0 + d * 7);
+  g.stroke();
+  g.lineJoin = 'round';
 }
 
 function drawChest(g, o = {}) {
@@ -55,93 +102,108 @@ function drawChest(g, o = {}) {
   if (o.open) {
     const inner = g.createRadialGradient(0, top, 4, 0, top, w / 2);
     inner.addColorStop(0, '#ffffff');
-    inner.addColorStop(0.45, '#bfe0ff');
-    inner.addColorStop(1, '#ff2e88');
+    inner.addColorStop(0.45, '#9ff6ff');
+    inner.addColorStop(1, '#1d6bff');
     g.fillStyle = inner;
     g.strokeStyle = CHEST_OUT; g.lineWidth = 5;
     g.beginPath(); g.ellipse(0, top + 2, w / 2 - 4, 15, 0, 0, TAU); g.fill(); g.stroke();
   }
 
-  // Coque
+  // Coque en acier
   const body = g.createLinearGradient(0, top, 0, 0);
-  body.addColorStop(0, '#34449a');
-  body.addColorStop(1, '#141c4d');
+  body.addColorStop(0, '#b4bfcc');
+  body.addColorStop(0.5, '#737f8e');
+  body.addColorStop(1, '#3b4451');
   g.fillStyle = body;
   chestBodyPath(g); g.fill();
 
   g.save();
   chestBodyPath(g); g.clip();
+  // Acier brossé : fines lignes horizontales
+  g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
+  for (let y = top + 4; y < 0; y += 6) { g.beginPath(); g.moveTo(-w / 2, y); g.lineTo(w / 2, y); g.stroke(); }
   // Reflet du haut
-  g.fillStyle = 'rgba(255,255,255,.1)';
-  g.fillRect(-w / 2, top, w, 16);
-  // Bande de danger jaune et noire
-  g.fillStyle = '#ff2e88';
-  g.fillRect(-w / 2, -26, w, 17);
+  g.fillStyle = 'rgba(255,255,255,.2)';
+  g.fillRect(-w / 2, top, w, 5);
+  // Bande de danger jaune et noire, en bas
+  g.fillStyle = '#ffd21f';
+  g.fillRect(-w / 2, -19, w, 11);
   g.fillStyle = CHEST_OUT;
-  for (let x = -w / 2 - 24; x < w / 2 + 24; x += 20) {
+  for (let x = -w / 2 - 20; x < w / 2 + 20; x += 16) {
     g.beginPath();
-    g.moveTo(x, -26); g.lineTo(x + 10, -26); g.lineTo(x - 7, -9); g.lineTo(x - 17, -9);
+    g.moveTo(x, -19); g.lineTo(x + 8, -19); g.lineTo(x - 3, -8); g.lineTo(x - 11, -8);
     g.closePath(); g.fill();
   }
-  g.fillRect(-w / 2, -27, w, 3);
-  g.fillRect(-w / 2, -10, w, 3);
+  g.fillRect(-w / 2, -20, w, 2.5);
+  g.fillRect(-w / 2, -9, w, 2.5);
+  // Socle sombre
+  g.fillStyle = 'rgba(0,0,0,.3)';
+  g.fillRect(-w / 2, -7, w, 7);
   g.restore();
+
+  // Jointures des plaques de blindage (creux sombre + arête claire)
+  for (const s of [-1, 1]) {
+    g.strokeStyle = 'rgba(5,6,13,.6)'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(s * 40, top + 6); g.lineTo(s * 40, -21); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(s * 42, top + 6); g.lineTo(s * 42, -21); g.stroke();
+  }
+
+  // Plaques latérales : fentes lumineuses et boulons
+  for (const s of [-1, 1]) {
+    chestLightSlot(g, s * 54, top + 28, s * (w / 2 - 22), charge);
+    chestLightSlot(g, s * 54, top + 44, s * (w / 2 - 22), charge);
+    for (const bx of [s * 50, s * (w / 2 - 14)]) for (const by of [top + 14, -28]) chestBolt(g, bx, by);
+  }
+
+  // Renforts d'angle
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) chestCornerGuard(g, sx, sy, top);
 
   g.strokeStyle = CHEST_OUT; g.lineWidth = 5;
   chestBodyPath(g); g.stroke();
 
-  // Coutures néon cyan (s'allument avec la charge)
-  const glow = 0.35 + 0.65 * charge;
-  g.save();
-  g.strokeStyle = `rgba(34, 228, 255, ${glow})`;
-  g.shadowColor = '#22e4ff'; g.shadowBlur = 4 + 16 * charge;
-  g.lineWidth = 3.5;
-  for (const s of [-1, 1]) {
-    g.beginPath();
-    g.moveTo(s * (w / 2 - 14), top + 22);
-    g.lineTo(s * 36, top + 22);
-    g.moveTo(s * (w / 2 - 14), top + 44);
-    g.lineTo(s * 44, top + 44);
-    g.stroke();
-  }
-  g.restore();
+  // Module de serrure : plaque centrale, cadran de coffre-fort, jauge de charge en segments, cœur d'énergie
+  const plate = g.createLinearGradient(0, top + 6, 0, -22);
+  plate.addColorStop(0, '#606b78');
+  plate.addColorStop(1, '#2b323c');
+  g.fillStyle = plate;
+  g.beginPath(); g.roundRect(-32, top + 6, 64, h - 28, 6); g.fill();
+  g.strokeStyle = CHEST_OUT; g.lineWidth = 3.5; g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(-28, top + 9); g.lineTo(28, top + 9); g.stroke();
 
-  // Coins renforcés bleus
-  g.fillStyle = '#4fa8ff'; g.strokeStyle = CHEST_OUT; g.lineWidth = 3.5;
-  for (const sx of [-1, 1]) {
-    for (const [y0, dy] of [[top, 1], [0, -1]]) {
-      const x0 = sx * w / 2;
-      g.beginPath();
-      g.moveTo(x0, y0 + dy * 6);
-      g.lineTo(x0, y0 + dy * 26);
-      g.lineTo(x0 - sx * 10, y0 + dy * 18);
-      g.lineTo(x0 - sx * 10, y0 + dy * 10);
-      g.lineTo(x0 - sx * 18, y0 + dy * 10);
-      g.lineTo(x0 - sx * 26, y0);
-      g.lineTo(x0 - sx * 6, y0);
-      g.closePath(); g.fill(); g.stroke();
-    }
+  const ly = top + 36, lr = 21;
+  g.fillStyle = '#161b22';
+  g.beginPath(); g.arc(0, ly, lr, 0, TAU); g.fill();
+  g.strokeStyle = CHEST_OUT; g.lineWidth = 3; g.stroke();
+  g.strokeStyle = '#8994a2'; g.lineWidth = 2;
+  g.beginPath(); g.arc(0, ly, lr - 2.5, 0, TAU); g.stroke();
+  // Jauge : 12 segments qui s'allument avec la charge
+  const SEG = 12;
+  g.lineWidth = 4; g.lineCap = 'butt';
+  for (let i = 0; i < SEG; i++) {
+    const a0 = -Math.PI / 2 + i * TAU / SEG + 0.07, a1 = a0 + TAU / SEG - 0.14;
+    g.strokeStyle = i < Math.round(charge * SEG) ? '#5ff1ff' : '#2b3644';
+    g.beginPath(); g.arc(0, ly, lr - 7.5, a0, a1); g.stroke();
   }
-
-  // Serrure : hexagone noir, jauge de charge jaune autour, étoile au centre
-  const ly = top + 33, lr = 24;
-  g.fillStyle = CHEST_OUT;
+  g.lineCap = 'round';
+  // Cœur d'énergie hexagonal, qui bat plus vite avec la charge
+  const pulse = 1 + 0.12 * Math.sin(t * (6 + 14 * charge)) * (0.3 + charge);
+  if (charge > 0.02) {
+    g.fillStyle = `rgba(34, 228, 255, ${0.3 * charge})`;
+    g.beginPath(); g.arc(0, ly, 12 * pulse, 0, TAU); g.fill();
+  }
   g.beginPath();
   for (let i = 0; i < 6; i++) {
-    const a = Math.PI / 6 + i * TAU / 6;
-    g.lineTo(Math.cos(a) * lr, ly + Math.sin(a) * lr);
+    const a = Math.PI / 6 + i * TAU / 6, r = 7.5 * pulse;
+    g.lineTo(Math.cos(a) * r, ly + Math.sin(a) * r);
   }
-  g.closePath(); g.fill();
-  g.strokeStyle = 'rgba(34, 228, 255, .35)'; g.lineWidth = 3;
-  g.beginPath(); g.arc(0, ly, lr - 6, 0, TAU); g.stroke();
-  if (charge > 0) {
-    g.save();
-    g.strokeStyle = '#ff2e88'; g.shadowColor = '#ff2e88'; g.shadowBlur = 10;
-    g.beginPath(); g.arc(0, ly, lr - 6, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, charge)); g.stroke();
-    g.restore();
-  }
-  const pulse = 1 + 0.12 * Math.sin(t * (6 + 14 * charge)) * (0.3 + charge);
-  drawChestStar(g, 0, ly, 10 * pulse, charge > 0.02 ? '#ff2e88' : '#7a2a55', charge);
+  g.closePath();
+  const core = g.createRadialGradient(0, ly, 0, 0, ly, 8);
+  core.addColorStop(0, charge > 0.02 ? '#ffffff' : '#7fa2b4');
+  core.addColorStop(1, charge > 0.02 ? '#22c8ff' : '#1d4256');
+  g.fillStyle = core; g.fill();
+  g.strokeStyle = CHEST_OUT; g.lineWidth = 2; g.stroke();
 
   // Couvercle posé (fermé)
   if (!o.open) {
@@ -153,58 +215,55 @@ function drawChest(g, o = {}) {
   g.restore();
 }
 
-/* Couvercle bleu bombé. Repère : milieu du bord bas du couvercle */
+/* Couvercle blindé, bord supérieur biseauté. Repère : milieu du bord bas du couvercle */
 function drawChestLid(g, charge = 0, t = 0) {
-  const w = CHEST_W + 12;
+  const w = CHEST_W + 10, hw = w / 2;
   g.save();
   g.lineJoin = 'round';
   const path = () => {
     g.beginPath();
-    g.moveTo(-w / 2, 0);
-    g.lineTo(-w / 2 + 4, -24);
-    g.quadraticCurveTo(0, -60, w / 2 - 4, -24);
-    g.lineTo(w / 2, 0);
+    g.moveTo(-hw, 0); g.lineTo(-hw, -14); g.lineTo(-hw + 16, -34);
+    g.lineTo(hw - 16, -34); g.lineTo(hw, -14); g.lineTo(hw, 0);
     g.closePath();
   };
-  const grd = g.createLinearGradient(0, -48, 0, 0);
-  grd.addColorStop(0, '#6fc8ff');
-  grd.addColorStop(1, '#2560d8');
+  const grd = g.createLinearGradient(0, -34, 0, 0);
+  grd.addColorStop(0, '#d2dae3');
+  grd.addColorStop(1, '#7c8794');
   g.fillStyle = grd;
   path(); g.fill();
   g.save();
   path(); g.clip();
-  // Reflet arrondi
-  g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 5;
-  g.beginPath(); g.moveTo(-w / 2 + 22, -24); g.quadraticCurveTo(-20, -44, 18, -44); g.stroke();
-  // Rebord jaune
-  g.fillStyle = '#ff2e88';
-  g.fillRect(-w / 2, -11, w, 11);
-  g.fillStyle = 'rgba(0,0,0,.25)';
-  g.fillRect(-w / 2, -3, w, 3);
+  // Face supérieure biseautée, plus claire
+  g.fillStyle = 'rgba(255,255,255,.22)';
+  g.beginPath(); g.moveTo(-hw, -14); g.lineTo(-hw + 16, -34); g.lineTo(hw - 16, -34); g.lineTo(hw, -14); g.closePath(); g.fill();
+  // Acier brossé
+  g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
+  for (let y = -32; y < 0; y += 5) { g.beginPath(); g.moveTo(-hw, y); g.lineTo(hw, y); g.stroke(); }
+  // Rebord sombre
+  g.fillStyle = '#2a313b';
+  g.fillRect(-hw, -9, w, 9);
   g.restore();
   g.strokeStyle = CHEST_OUT; g.lineWidth = 5;
   path(); g.stroke();
   g.lineWidth = 3;
-  g.beginPath(); g.moveTo(-w / 2 + 2, -11); g.lineTo(w / 2 - 2, -11); g.stroke();
-  // Emblème étoile
-  drawChestStar(g, 0, -30, 11, '#ff2e88', charge, true);
-  g.restore();
-}
+  g.beginPath(); g.moveTo(-hw + 2, -14); g.lineTo(hw - 2, -14); g.stroke();
+  g.beginPath(); g.moveTo(-hw + 2, -9); g.lineTo(hw - 2, -9); g.stroke();
 
-/* Étoile à 5 branches cernée de noir, lueur selon la charge */
-function drawChestStar(g, x, y, r, color, charge = 0, outlined = true) {
-  g.save();
-  g.translate(x, y);
-  g.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
-    g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  // Grilles d'aération de chaque côté
+  g.strokeStyle = '#1c222a'; g.lineWidth = 3; g.lineCap = 'round';
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
+    const x = s * (hw - 30 - k * 8);
+    g.beginPath(); g.moveTo(x, -29); g.lineTo(x, -18); g.stroke();
   }
-  g.closePath();
-  if (charge > 0.05) { g.shadowColor = color; g.shadowBlur = 6 + 14 * charge; }
-  g.fillStyle = color; g.fill();
-  g.shadowBlur = 0;
-  if (outlined) { g.strokeStyle = CHEST_OUT; g.lineWidth = 2.5; g.stroke(); }
+  // Arête centrale avec fente lumineuse
+  const ridge = g.createLinearGradient(0, -36, 0, -14);
+  ridge.addColorStop(0, '#8d98a6'); ridge.addColorStop(1, '#4a5360');
+  g.fillStyle = ridge;
+  g.beginPath(); g.roundRect(-30, -37, 60, 22, 5); g.fill();
+  g.strokeStyle = CHEST_OUT; g.lineWidth = 3.5; g.stroke();
+  chestLightSlot(g, -18, -26, 18, charge);
+  // Boulons du rebord
+  for (const bx of [-hw + 12, -44, 44, hw - 12]) chestBolt(g, bx, -4.5, 3);
   g.restore();
 }
 
@@ -285,7 +344,7 @@ function chestTap() {
   for (let i = 0; i < 6; i++) {
     const a = rand(0, TAU), sp = rand(120, 260);
     chest.parts.push(part('spark', C_CX + Math.cos(a) * 40, C_BASE - 50 + Math.sin(a) * 26, Math.cos(a) * sp, Math.sin(a) * sp - 80,
-      pick(['#ff2e88', '#22e4ff', '#ffffff']), 0.45, { g: 300 }));
+      pick(['#ffd21f', '#22e4ff', '#ffffff']), 0.45, { g: 300 }));
   }
 }
 
@@ -327,7 +386,7 @@ function updateChest(dt) {
     if (Math.random() < 0.15 + 0.9 * k) {
       const a = rand(0, TAU), d = rand(150, 210);
       const x = C_CX + Math.cos(a) * d, y = C_BASE - 55 + Math.sin(a) * d * 0.7;
-      chest.parts.push(part('streak', x, y, 0, 0, pick(['#22e4ff', '#ff2e88', C_BLUE]), 0.5, { tx: C_CX, ty: C_BASE - 55, g: 0 }));
+      chest.parts.push(part('streak', x, y, 0, 0, pick(['#22e4ff', '#ffffff', C_BLUE]), 0.5, { tx: C_CX, ty: C_BASE - 55, g: 0 }));
     }
     if (k >= 1) chestExplode();
   }
@@ -377,6 +436,7 @@ function chestLand() {
 function chestExplode() {
   chest.phase = 'open'; chest.t = 0; chest.charge = 1;
   $('chest-modal').classList.add('opened'); // le coffre et le titre laissent la place à l'animation
+  playSfx('chestOpen');
   if (chestItem(chest.result)) chestItemFx(); else chestCoinsFx(true);
 }
 
@@ -386,7 +446,7 @@ const chestItem = r => r.hat || r.outfit || r.glasses; // objet gagné (null : s
 function chestItemFx() {
   const r = chest.result, item = chestItem(r);
   playFx({
-    color: '#22a7ff', hold: true, parent: $('chest-modal'), burst: CHEST_BITS, rise: ['sparkles'],
+    color: '#22a7ff', hold: true, parent: $('chest-modal'), burst: CHEST_BITS, rise: ['sparkles'], sfx: false, // ChestOpen suffit (chestExplode)
     visual: fxCanvas(r.hat ? drawHatIcon : r.outfit ? drawOutfitIcon : drawGlassesIcon, item),
     title: `${item.name} <span>${unlockedWord(item.name)} !</span>`,
     sub: (r.hat ? 'Nouveau chapeau' : r.outfit ? 'Nouvelle tenue' : 'Nouvelles lunettes') + (item.shop ? '' : ' · objet secret'),
@@ -398,7 +458,7 @@ function chestCoinsFx(explode) {
   playFx({
     color: '#ffc21f', hold: true, parent: $('chest-modal'), burst: explode ? CHEST_BITS : null, rise: ['coins'],
     visual: ico('coins'), title: `<span class="ufx-gain coins">+${chest.result.coins}</span>`, sub: 'Pièces d\'or',
-    sfx: explode ? 'levelup' : 'xp',
+    sfx: explode ? false : 'xp', // à l'ouverture, ChestOpen suffit (chestExplode)
   });
 }
 

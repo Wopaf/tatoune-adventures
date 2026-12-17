@@ -210,6 +210,7 @@ function allyFire(a) {
       knock: weapon.knock, critBonus: weapon.crit,
       expl: weapon.explosion ? { r: weapon.explosion, mult: 0.8 } : null, explodeOnEnd: !!weapon.explosion,
       alpha: ALLY_SHOT_ALPHA, color: weapon.color, // pas « own » : ses touches ne font pas rougir le réticule de Tatoune
+      ally: true, plasma: weapon.id === 'grenade', // ally : sons plus faibles (allySfx, audio.js)
     });
   }
   burst(gx, gy, weapon.color, 2, 80, 2, 0.15);

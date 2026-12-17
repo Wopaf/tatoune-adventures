@@ -44,6 +44,8 @@
 
   <!-- HUD -->
   <div id="hud" class="hidden">
+    <!-- Les deux chats, dessinés ici (au-dessus du vignetage) et non sur le canvas du jeu (cats.js : drawCats) -->
+    <canvas id="cats-canvas" aria-hidden="true"></canvas>
     <div id="cat-bubble" class="cat-bubble hidden"></div>
 
     <div id="hud-bottom">
@@ -153,6 +155,8 @@
         <button id="btn-resetitems" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser objets et succès</span></button>
         <button id="btn-resetmoney" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser pièces et améliorations</span></button>
         <button id="btn-resetall" class="text-btn danger" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser toute la progression</span></button>
+        <button id="btn-wipeuser" class="text-btn danger" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Tout effacer (sauf nom et image)</span></button>
+        <button id="btn-resetboards" class="text-btn danger" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Vider les classements mondiaux</span></button>
       </div>
     </div>
     <!-- En haut à droite : pièces, points d'amélioration -->
@@ -730,7 +734,7 @@
   <!-- Plein écran (visible partout) -->
   <button id="fullscreen" title="Plein écran"><svg class="ico i-maximize"><use href="#i-maximize"/></svg><span class="fs-label">Plein écran</span></button>
   <!-- Son on/off : musique et bruitages (visible partout) -->
-  <button id="mutebtn" title="Couper le son"><svg class="ico i-volume-2"><use href="#i-volume-2"/></svg></button>
+  <button id="mutebtn" title="Couper la musique"><svg class="ico i-volume-2"><use href="#i-volume-2"/></svg></button>
 
   <!-- Téléphone, tablette ou fenêtre très étroite : le jeu n'est jouable que sur PC (affiché par style.css, #pc-only) -->
   <div id="pc-only" role="alert">
@@ -765,6 +769,7 @@
   <script src="js/fx.js"></script>
   <script src="js/enemies.js"></script>
   <script src="js/upgrades.js"></script>
+  <script src="js/pickups.js"></script>
   <script src="js/game.js"></script>
   <script src="js/death.js"></script>
   <script src="js/companion.js"></script>

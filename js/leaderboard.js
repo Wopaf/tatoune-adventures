@@ -64,6 +64,10 @@ async function dbGet(p) {
   if (!r.ok) throw new Error(`get ${r.status}`);
   return r.json();
 }
+async function dbDelete(p) {
+  const r = await fetch(`${DB()}/${p}.json`, { method: 'DELETE' });
+  if (!r.ok) throw new Error(`delete ${r.status}`);
+}
 async function dbPut(p, v) {
   const r = await fetch(`${DB()}/${p}.json`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v),
@@ -176,15 +180,41 @@ async function login(name, existing) {
 
 const int = v => Math.max(0, Math.floor(Number(v) || 0));
 
+/* ---------- Remise à zéro des classements mondiaux (bouton de test, menu.js) ----------
+ * boards/resetAt : date de la dernière remise à zéro. Les scores perso plus anciens ne sont plus envoyés,
+ * sinon chaque joueur remettrait son ancien record en ligne à son prochain lancement. */
+let boardsResetP = null;
+function boardsResetAt() {
+  boardsResetP ||= dbGet('boards/resetAt').then(v => Number(v) || 0).catch(() => 0); // illisible (règles pas encore publiées) : aucune remise à zéro
+  return boardsResetP;
+}
+// Une remise à zéro a eu lieu depuis le dernier envoi : rien n'est plus « déjà envoyé »
+function applyBoardsReset(at) {
+  if (!at || (SAVE.boardsReset || 0) >= at) return;
+  SAVE.boardsReset = at;
+  for (const B of Object.values(BOARDS)) { SAVE[B.sent] = 0; SAVE[B.sentName] = ''; delete SAVE[B.sent + 'Avatar']; }
+  persist();
+}
+// Vide les deux classements mondiaux, pour tous les joueurs
+async function resetGlobalBoards() {
+  const at = Date.now();
+  await dbPut('boards/resetAt', at); // d'abord la date : un joueur qui se synchronise entre-temps ne renvoie pas son ancien record
+  boardsResetP = Promise.resolve(at);
+  await Promise.all(Object.values(BOARDS).map(B => dbDelete(B.path)));
+  applyBoardsReset(at);
+}
+// Meilleur score d'une liste de scores perso, en ignorant ceux d'avant la dernière remise à zéro
+const bestSince = (list, at) => list.find(s => (s.date || 0) > at) || null;
+
 /* Classements mondiaux, un par mode : nœud de la base, meilleur score perso, score déjà envoyé, ligne en ligne */
 const BOARDS = {
   story: {
-    path: 'scores', best: () => personalBest(), sent: 'globalSent', sentName: 'globalSentName',
+    path: 'scores', best: at => bestSince(SAVE.scores, at), sent: 'globalSent', sentName: 'globalSentName',
     row: b => ({ score: int(b.score), wave: Math.max(1, int(b.wave)), kills: int(b.kills), time: int(b.time),
       weapon: String(b.weapon || '').slice(0, 20), won: !!b.won, date: int(b.date) }),
   },
   survivor: {
-    path: 'survivor', best: () => SAVE.survivorScores[0] || null, sent: 'survivorSent', sentName: 'survivorSentName',
+    path: 'survivor', best: at => bestSince(SAVE.survivorScores, at), sent: 'survivorSent', sentName: 'survivorSentName',
     avatar: true, // l'image de profil est affichée dans ce classement (avatars.js)
     row: b => ({ score: int(b.score), kills: int(b.kills), time: int(b.time), weapon: String(b.weapon || '').slice(0, 20), date: int(b.date) }),
   },
@@ -194,8 +224,11 @@ const BOARDS = {
 const submitting = {};
 function syncGlobalScore(mode = 'story') {
   if (!globalEnabled() || !hasAccount()) return Promise.resolve(false);
+  return boardsResetAt().then(at => { applyBoardsReset(at); return sendGlobalScore(mode, at); });
+}
+function sendGlobalScore(mode, resetAt) {
   const B = BOARDS[mode];
-  const best = B.best();
+  const best = B.best(resetAt);
   if (!best) return registerAccount().then(() => false);
   const name = playerName();
   const avatarOk = !B.avatar || !SAVE.avatar || SAVE[B.sent + 'Avatar'] === SAVE.avatar; // image de profil déjà en ligne

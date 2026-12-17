@@ -39,6 +39,7 @@ function defaultSave() {
     starterKit: true,     // Smoking appliqué par défaut (ancien départ, voir xmasSwap)
     xmasSwap: true,       // sauvegarde à jour : Casquette → Chapeau de Noël, départ en tenue bleue simple (voir normalizeSave)
     noSunDefault: true,   // les lunettes de soleil ne sont plus portées par défaut (voir normalizeSave)
+    loaneNoHelm: true,    // Loane ne porte plus de casque par défaut (voir normalizeSave)
     boxes: 0,            // coffres de boss pas encore ouverts
     newItems: { weapons: [], hats: [], outfits: [], glasses: [], riddle: [] }, // débloqués mais pas encore vus dans l'encyclopédie
     achievements: { done: [], claimed: [] }, // succès terminés / récompenses récupérées
@@ -144,7 +145,9 @@ function normalizeSave(raw) {
   };
   // Chapeau de Noël à la place de la Casquette, Tenue de Père Noël à la place du T-shirt cyan (devenu la tenue bleue
   // de départ, offerte). Ancienne sauvegarde : le Smoking, l'ancienne tenue de départ, reste à elle et reste porté.
-  const oldSave = !raw.xmasSwap;
+  // Ancienne sauvegarde = une vraie sauvegarde (elle a des pièces) d'avant ce changement. Une sauvegarde presque vide
+  // (remise à zéro, nouveau compte) n'en est pas une : sinon elle recevait le Smoking et le casque de Loane.
+  const oldSave = !raw.xmasSwap && 'coins' in raw;
   const hatId = id => (id === 'cap' ? 'xmas-hat' : id);
   const outfitId = id => (id === 'basic' ? null : oldSave && !id ? 'tuxedo' : id);
   out.hats = [...new Set(out.hats.map(hatId))];
@@ -169,6 +172,11 @@ function normalizeSave(raw) {
     loane: gear(raw.survivorGear?.loane, 'loane', out.loane),
   };
   delete out.survivorHeroes;
+  // Une fois : Loane ne garde pas le casque cyber reçu par défaut (seulement s'il a été acheté)
+  if (!raw.loaneNoHelm) {
+    for (const g of [out.loane, out.survivorGear.loane]) if (g.hat === 'cyberhelm' && !out.hats.includes('cyberhelm')) g.hat = null;
+  }
+  out.loaneNoHelm = true;
   return out;
 }
 

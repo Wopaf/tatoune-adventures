@@ -18,7 +18,7 @@ let fxTimer = 0;
  * o.long   : reste un peu plus longtemps
  * o.hold   : reste affichée jusqu'à la suivante (coffres)
  * o.parent : élément qui la contient (la page par défaut)
- * o.cls, o.sfx : classe en plus, son */
+ * o.cls, o.sfx : classe en plus, son (false : aucun son) */
 function playFx(o) {
   clearTimeout(fxTimer);
   document.querySelector('.ufx')?.remove();
@@ -51,7 +51,7 @@ function playFx(o) {
     <div class="ufx-flash"></div>`;
   if (typeof o.visual !== 'string') fx.querySelector('.ufx-gem').appendChild(o.visual);
   (o.parent || document.body).prepend(fx);
-  playSfx(o.sfx || 'levelup');
+  if (o.sfx !== false) playSfx(o.sfx || 'levelup');
   if (!o.hold) fxTimer = setTimeout(() => fx.remove(), o.long ? FX_LONG_MS : FX_MS);
 }
 

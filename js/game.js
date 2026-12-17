@@ -64,21 +64,24 @@ const mouse = { x: 0, y: 0, down: false };
 const RELOAD_IDLE_DELAY = 1; // secondes sans tirer avant le rechargement automatique
 
 /* ---------- Réglages de rythme ---------- */
-const PLAYER_SPEED = 300;        // vitesse de base de Tatoune (avant : 270)
+const PLAYER_SPEED = 345;        // vitesse de base de Tatoune (avant : 300, puis +15 %)
 const ENEMY_SPEED_MULT = 1.32;   // vitesse de tous les ennemis (avant : ×1,2)
 const CLONE_SPEED_MULT = 0.94;  // clones (pas les boss) : très légèrement plus lents (-6 %)
 const HURT_VIGNETTE_DUR = 0.55;  // durée (s) de la vignette rouge après un coup
 const HP_TRAIL_HOLD = 0.45;      // temps (s) pendant lequel la partie perdue de la barre de PV reste blanche
 const BULLET_SPEED_MULT = 1.35;  // vitesse des balles de Tatoune (×1,35, la portée ne change pas)
-const PICKUP_RANGE = 55;         // portée de ramassage des bonus (cœur, aimant, coffre) en plus du rayon du joueur (avant : 14)
+const PICKUP_RANGE = 80;         // portée de ramassage des bonus (potion, aimant, coffre) en plus du rayon du joueur (avant : 14, puis 55)
 const HEART_HEAL = 15;           // PV rendus par un cœur (avant : 30)
 const XP_PULL_ACCEL = 2600;      // accélération des orbes d'XP aspirées (avant : 1100)
 const XP_MERGE_DIST = 50;        // deux orbes d'XP au sol plus proches que ça fusionnent
 const XP_ORB_MAX_R = 15;         // rayon maximum d'une orbe : au-delà, elle gagne de l'XP mais ne grossit plus
 const XP_PULL_START = 250;       // vitesse de départ d'une orbe quand elle commence à venir vers toi
 const SPAWN_MAX_PER_TICK = 3;    // ennemis maximum par apparition (avant : sans limite)
-const SPAWN_MIN_INTERVAL = 0.45; // délai minimum entre deux apparitions, en s (avant : 0,35)
-const HORDE_MAX = 18;            // taille maximum des cercles d'ennemis (avant : 22)
+const SPAWN_MIN_INTERVAL = 0.6;  // délai minimum entre deux apparitions, en s (avant : 0,35 puis 0,45)
+const SPAWN_DECAY = 0.95;        // les apparitions s'accélèrent de 5 % par vague (avant : 8 %)
+const SPAWN_GROUP_EVERY = 6;     // un ennemi de plus par apparition toutes les 6 vagues (avant : 4)
+const HORDE_MAX = 12;            // taille maximum des cercles d'ennemis (avant : 22 puis 18)
+const HORDE_BASE = 2;            // cercle d'ennemis : HORDE_BASE + numéro de vague (avant : 4)
 
 // Dégâts fixes (indépendants de l'arme) des sources secondaires, multipliés par S.dmg
 const DRONE_DAMAGE = 10;   // par tir de drone
@@ -287,9 +290,11 @@ function setPause(on) {
     renderPauseUpgrades();
     $('pu-float').classList.remove('on');
     showOnly(ui.pause);
+    duckMusic(true); // la musique baisse pendant la pause (comme pendant le choix des atouts)
   } else {
     state = 'playing';
     showOnly(null);
+    duckMusic(false); // reprise : la musique remonte tout de suite (en fondu)
   }
 }
 
@@ -458,7 +463,6 @@ let runWipeBusy = false;
 function launchRun(w, card) {
   if (runWipeBusy) return; // double clic, Entrée maintenue…
   runWipeBusy = true;
-  playSfx('levelup');
   card?.classList.add('picked');
   const el = $('run-wipe');
   el.className = 'run-wipe on in';
@@ -483,6 +487,7 @@ function startGame(w) {
 }
 
 function gameOver(abandoned = false) {
+  if (musicCurrent === 'lair') playMusic('game'); // en sortant du bureau de Valentin : retour à la musique de la partie
   if (state === 'gameover') return;
   if (G.sandbox) { leaveSandbox(); return; } // bac à sable : retour direct au menu (sandbox.js)
   if (G.tuto) { if (abandoned) leaveTutorial(); else tutoRevive(); return; } // didacticiel : Tatoune ne meurt pas (tutorial.js)
@@ -523,6 +528,7 @@ function gameOver(abandoned = false) {
 
 // Fin de partie : pièces, points (et coffres) gagnés, en grand, qui se comptent depuis zéro
 const GAIN_MS = 900, GAIN_DELAY = 450; // durée du compte, et départ (les losanges arrivent d'abord)
+const GAIN_TICKS = 18; // nombre de « tic » pendant le compte (showGains)
 function showGains(coins, gems, boxes = 0, note = '') {
   const box = $('gocoins');
   const part = (kind, icon, n, label) => `
@@ -535,10 +541,17 @@ function showGains(coins, gems, boxes = 0, note = '') {
   const put = k => { for (const b of nums) b.textContent = '+' + Math.round(b.dataset.n * k).toLocaleString('fr-FR'); };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { put(1); return; }
   const start = performance.now() + GAIN_DELAY;
+  // « Tic tic tic » pendant le décompte : GAIN_TICKS tics répartis sur la courbe du compteur
+  // (serrés au début, de plus en plus espacés quand les nombres ralentissent), un peu plus aigus vers la fin
+  const ticking = coins > 0 || gems > 0 || boxes > 0;
+  let lastTick = 0;
   const step = now => {
     if (!nums[0].isConnected) return; // une autre partie s'est terminée entre-temps
     const t = Math.max(0, Math.min(1, (now - start) / GAIN_MS));
-    put(1 - Math.pow(1 - t, 3));
+    const k = 1 - Math.pow(1 - t, 3);
+    put(k);
+    const tick = Math.floor(k * GAIN_TICKS);
+    if (ticking && tick > lastTick) { lastTick = tick; playSfx('tick', 1, 1.1 + 0.35 * k); }
     if (t < 1) requestAnimationFrame(step); else box.classList.add('done');
   };
   box.classList.remove('done');
@@ -640,7 +653,7 @@ function nextLevelChoice() {
 
 function openLevelUp() {
   catEvent('levelup'); // avant le changement d'état (le chat ne parle qu'en jeu)
-  playSfx('levelup');
+  playSfx('levelUpInGame');
   duckMusic(true); // la musique baisse pendant le choix du bonus
   state = 'levelup';
   nextLevelChoice();
@@ -731,7 +744,7 @@ function renderChoices(list) {
 function pickChoice(c) {
   if (!c.cat) { chooseUpgrade(c); return; }
   if (state !== 'levelup' || performance.now() < levelUpLockUntil) return;
-  playSfx('click');
+  playSfx('card');
   levelUpCat = c.cat;
   renderChoices(getChoices(CHOICE_COUNT, c.cat));
 }
@@ -739,6 +752,7 @@ function pickChoice(c) {
 function chooseUpgrade(u) {
   if (state !== 'levelup') return;
   if (performance.now() < levelUpLockUntil) return; // délai de sécurité pas encore écoulé
+  playSfx('upgrade');
   G.upgrades[u.id] = (G.upgrades[u.id] || 0) + 1;
   u.apply();
   G.pendingLevels--;
@@ -746,7 +760,7 @@ function chooseUpgrade(u) {
   if (G.pendingLevels > 0) {
     nextLevelChoice();
   } else {
-    duckMusic(false); // bonus choisi : la musique revient à la normale
+    duckMusic(false, true); // bonus choisi : la musique revient à la normale, après DUCK_DELAY (audio.js)
     state = 'playing';
     showOnly(null);
   }
@@ -835,6 +849,7 @@ function damagePlayer(amount) {
   const dmg = Math.max(1, amount - S.armor);
   player.hp -= dmg;
   player.iframes = 0.6;
+  playSfx('punch');
   if (S.thorns) explode(player.x, player.y, 120, 20 * S.thorns * S.dmg, { knock: 450, color: '#9ccc65' }); // Épines
   G.shake = Math.min(26, G.shake + 15);
   G.hurtT = 1;              // vignette rouge (s'estompe dans updateFx)
@@ -909,7 +924,9 @@ function gadgetActiveRatio() {
 }
 
 const AUTO_AIM_RANGE = 520;  // Mode Automatique : portée de visée autour de Tatoune (non affichée)
-const JOY_R = 70;    // Déplacement Souris : rayon du joystick virtuel (px écran)
+const JOY_R = 50;    // Déplacement Souris : rayon du joystick virtuel (px écran)
+const JOY_KNOB = 16; // rayon du bouton du joystick
+const JOY_ALPHA = 0.5; // opacité de tout le joystick (discret, ne cache pas le jeu)
 const JOY_DEAD = 8;  // petite zone morte au centre du joystick
 const MOUSE_MOVE_ACCEL = 12;  // vitesse de mise en mouvement (plus haut = plus nerveux)
 const MOUSE_MOVE_BRAKE = 9;   // vitesse de freinage au relâchement du clic
@@ -1049,7 +1066,7 @@ function finishReload() {
 }
 
 function fire(isLast) {
-  playSfx('shoot');
+  playShot(weapon);
   G.reticleKick = 1; // le réticule s'écarte à chaque tir
   const a = player.aim;
   const dirs = [];
@@ -1095,6 +1112,7 @@ function fire(isLast) {
         sing: !!weapon.singularity,
         knock: weapon.knock, critBonus: weapon.crit,
         expl, explodeOnEnd: !!weapon.explosion,
+        plasma: weapon.id === 'grenade', // Lance-Plasma : son d'explosion plasma à l'impact
         proc: true, color: lastBoost ? '#ff6e40' : weapon.color,
         own: true, // balle de l'arme du joueur : fait passer le réticule au rouge en touchant
       });
@@ -1126,7 +1144,7 @@ function fireArc(dirs, gx, gy, dmg, expl, bigBoom, ally = false) {
     }
     if (!target) { // rien à portée : petit arc dans le vide
       G.bolts.push({ x1: gx, y1: gy, x2: gx + Math.cos(d) * range * 0.4, y2: gy + Math.sin(d) * range * 0.4,
-        t: 0.1, dur: 0.1, color: weapon.color, w: 2.5, alpha });
+        t: 0.1, dur: 0.1, color: weapon.color, w: 2.5, alpha, tesla: true });
       continue;
     }
     firstHits.add(target);
@@ -1134,8 +1152,8 @@ function fireArc(dirs, gx, gy, dmg, expl, bigBoom, ally = false) {
     let x = gx, y = gy, cur = target, k = dmg;
     for (let j = 0; j <= jumps && cur; j++) {
       hit.add(cur);
-      G.bolts.push({ x1: x, y1: y, x2: cur.x, y2: cur.y, t: 0.14, dur: 0.14, color: weapon.color, w: j ? 3 : 4, alpha });
-      if (j === 0) { playSfx('hit'); if (!ally) G.reticleHit = 1; } // l'arc de Tatoune touche : réticule rouge un instant
+      G.bolts.push({ x1: x, y1: y, x2: cur.x, y2: cur.y, t: 0.14, dur: 0.14, color: weapon.color, w: j ? 3 : 4, alpha, tesla: true });
+      if (j === 0) { playSfx(allySfx('miniHit', ally)); if (!ally) G.reticleHit = 1; } // l'arc de Tatoune touche : réticule rouge un instant
       const cx = cur.x, cy = cur.y;
       dealDamage(cur, k, { proc: true, electric: true, knock: weapon.knock, kx: cx - x, ky: cy - y, critBonus: weapon.crit, color: weapon.color });
       if (expl) explode(cx, cy, expl.r, k * expl.mult, { burn: S.combustion && S.burn > 0 });
@@ -1154,7 +1172,7 @@ function spawnBullet(o) {
     x: o.x, y: o.y, vx: Math.cos(o.ang) * o.speed, vy: Math.sin(o.ang) * o.speed,
     r: o.r, dmg: o.dmg, pierce: o.pierce || 0, bounce: o.bounce || 0, life: o.life,
     knock: o.knock || 0, critBonus: o.critBonus || 0,
-    expl: o.expl || null, explodeOnEnd: !!o.explodeOnEnd,
+    expl: o.expl || null, explodeOnEnd: !!o.explodeOnEnd, plasma: !!o.plasma, ally: !!o.ally, // ally : tir de Loane (sons plus faibles)
     proc: !!o.proc, drone: !!o.drone, color: o.color || '#fff', bigBoom: !!o.bigBoom,
     slow: o.slow || 0, homing: o.homing || 0, arc: !!o.arc,
     sing: !!o.sing, // Canon à Singularité : devient un trou noir (spawnWell)
@@ -1234,7 +1252,7 @@ function startWave() {
   // Horde : un cercle d'ennemis qui se referme
   if (G.wave >= 3) {
     const key = pick(['minival', 'runner']);
-    const n = Math.min(HORDE_MAX, 4 + G.wave);
+    const n = Math.min(HORDE_MAX, HORDE_BASE + G.wave);
     const R = Math.hypot(WW, WH) / 2 + 40;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU;
@@ -1261,9 +1279,9 @@ function updateWaves(dt) {
   G.spawnTimer -= dt;
   if (G.spawnTimer <= 0) {
     // Renforts plus espacés pendant le combat final (Valentin invoque déjà ses clones)
-    G.spawnTimer += Math.max(SPAWN_MIN_INTERVAL, 1.1 * Math.pow(0.92, G.wave - 1)) * (G.finalStarted ? 2 : 1);
+    G.spawnTimer += Math.max(SPAWN_MIN_INTERVAL, 1.1 * Math.pow(SPAWN_DECAY, G.wave - 1)) * (G.finalStarted ? 2 : 1);
     if (G.enemies.length < MAX_ENEMIES) {
-      const count = Math.min(SPAWN_MAX_PER_TICK, 1 + Math.floor((G.wave - 1) / 4));
+      const count = Math.min(SPAWN_MAX_PER_TICK, 1 + Math.floor((G.wave - 1) / SPAWN_GROUP_EVERY));
       for (let i = 0; i < count; i++) spawnAtEdge(pickEnemyType());
     }
   }
@@ -1524,7 +1542,7 @@ function bossSmash(e) {
       burst(x, y, colors[2], 3, 160, 3, 0.4);
     }
     G.shake = Math.min(14, G.shake + 7);
-    playSfx('hit');
+    playSfx(o.kind === 'crate' ? 'hitCrate' : 'hitWall');
   }
 }
 
@@ -1675,8 +1693,10 @@ function lastBulletBoom(x, y, dmg) {
   if (S.coupDeGrace) explode(x, y, 120, dmg * 1.2, { burn: true, knock: 350, color: '#ff6e40' });
 }
 
+// o.sfx : son de l'explosion (par défaut « explosion » ; le Lance-Plasma a le sien)
 function explode(x, y, r, dmg, o) {
   o = o || {};
+  playSfx(o.sfx || 'explosion');
   if (S.shapedCharge) { r *= 1 + 0.2 * S.shapedCharge; dmg *= 1 + 0.15 * S.shapedCharge; } // Charge creuse
   G.rings.push({ x, y, maxR: r, t: 0, dur: 0.3, color: o.color || '#ffb74d' });
   burst(x, y, o.color || '#ffb74d', Math.min(18, 6 + r / 10), r * 2.5, 3, 0.4);
@@ -1776,7 +1796,7 @@ function updateBullets(dt) {
           burst(cx, cy, '#3d4651', 12, 220, 4, 0.6);
           burst(cx, cy, '#c5cfdb', 6, 160, 3, 0.4);
           G.shake = Math.min(14, G.shake + 4);
-          playSfx('hit');
+          playSfx('hitCrate');
         } else {
           burst(b.x, b.y, ob.kind === 'crate' ? '#8794a3' : '#bcaaa4', ob.kind === 'crate' ? 4 : 2, 110, 2.5, 0.25);
         }
@@ -1798,7 +1818,7 @@ function updateBullets(dt) {
     }
     if (!b.dead && b.life <= 0 && b.sing) { spawnWell(b); b.dead = true; continue; }
     if (!b.dead && b.life <= 0) {
-      if (b.explodeOnEnd && b.expl) explode(b.x, b.y, b.expl.r, b.dmg * b.expl.mult, { burn: S.combustion && S.burn > 0 });
+      if (b.explodeOnEnd && b.expl) { explode(b.x, b.y, b.expl.r, b.dmg * b.expl.mult, { burn: S.combustion && S.burn > 0, sfx: allySfx(b.plasma ? 'plasmaBoom' : 'explosion', b.ally) }); }
       b.dead = true;
     }
   }
@@ -1820,10 +1840,10 @@ function spawnWell(b) {
   if (G.wells.length >= WELL_MAX) G.wells.shift().t = WELL_DUR; // le plus ancien implose tout de suite
   G.wells.push({
     x: b.x, y: b.y, t: 0, tick: 0, dmg: b.dmg, color: b.color, alpha: b.alpha,
-    R: WELL_R * (b.r / (weapon.size || 13)), expl: b.expl, bigBoom: b.bigBoom, own: b.own, ang: rand(0, TAU),
+    R: WELL_R * (b.r / (weapon.size || 13)), expl: b.expl, bigBoom: b.bigBoom, own: b.own, ally: b.ally, ang: rand(0, TAU),
   });
   burst(b.x, b.y, b.color, 8, 160, 2.5, 0.3);
-  playSfx('hit');
+  playSfx(allySfx('hole', b.ally));
 }
 
 function updateWells(dt) {
@@ -1857,8 +1877,8 @@ function updateWells(dt) {
     // Implosion
     if (w.t >= WELL_DUR && !w.done) {
       w.done = true;
-      explode(w.x, w.y, w.R * 0.7, w.dmg * WELL_BOOM_MULT, { color: w.color, knock: 160 });
-      if (w.expl) explode(w.x, w.y, w.expl.r, w.dmg * w.expl.mult, { burn: S.combustion && S.burn > 0 });
+      explode(w.x, w.y, w.R * 0.7, w.dmg * WELL_BOOM_MULT, { color: w.color, knock: 160, sfx: allySfx('explosion', w.ally) });
+      if (w.expl) explode(w.x, w.y, w.expl.r, w.dmg * w.expl.mult, { burn: S.combustion && S.burn > 0, sfx: allySfx('explosion', w.ally) });
       if (w.bigBoom) lastBulletBoom(w.x, w.y, w.dmg);
       burst(w.x, w.y, '#ffffff', 10, 260, 3, 0.35);
     }
@@ -1931,12 +1951,12 @@ function steerHoming(b, dt) {
 }
 
 function onBulletHit(b, e) {
-  playSfx('hit');
+  playSfx(allySfx('miniHit', b.ally));
   if (b.own) G.reticleHit = 1; // réticule rouge un instant (balles de l'arme seulement, pas des drones)
   b.hit.add(e);
   dealDamage(e, b.dmg, { proc: b.proc, knock: b.knock, kx: b.vx, ky: b.vy, critBonus: b.critBonus });
   if (b.drone) droneEffects(e);
-  if (b.expl) explode(b.x, b.y, b.expl.r, b.dmg * b.expl.mult, { burn: S.combustion && S.burn > 0 });
+  if (b.expl) { explode(b.x, b.y, b.expl.r, b.dmg * b.expl.mult, { burn: S.combustion && S.burn > 0, sfx: allySfx(b.plasma ? 'plasmaBoom' : 'explosion', b.ally) }); }
   if (b.bigBoom) {
     b.bigBoom = false; // une seule grosse explosion par balle
     lastBulletBoom(b.x, b.y, b.dmg);
@@ -2452,16 +2472,18 @@ function updatePickups(dt) {
       collectFx(p.kind);
       if (p.kind === 'heart') {
         heal(HEART_HEAL);
+        playSfx('health');
         addText(player.x, player.y - 24, '+' + HEART_HEAL, '#69f0ae', 18);
         catEvent('heal');
       } else if (p.kind === 'box') {
-        G.boxes++;
+        if (!G.tuto) G.boxes++; // didacticiel : coffre d'entraînement, il ne compte pas
         playSfx('xp');
-        addText(player.x, player.y - 30, '+1 coffre', '#ff5fd2', 20);
+        addText(player.x, player.y - 30, G.tuto ? "Coffre d'entraînement" : '+1 coffre', '#ff5fd2', 20);
         showBanner('Coffre récupéré !');
         catEvent('box');
       } else {
         for (const o of G.orbs) o.attract = true;
+        playSfx('magnet');
         showBanner('Aimant !');
       }
     }
@@ -2484,9 +2506,9 @@ function burst(x, y, color, n, speed = 160, size = 3, life = 0.5) {
 /* Effet de ramassage d'un bonus : onde de choc, étincelles et icône
  * qui grossit en s'élevant au-dessus du joueur avant de disparaître */
 const COLLECT_LOOK = {
-  heart: { icon: 'heart', color: '#ff4f7b', fill: 'rgba(255,79,123,.4)', size: 32 },
-  box: { icon: 'gift', chest: true, color: '#ff5fd2', size: 38 },
-  magnet: { icon: 'magnet', color: '#22e4ff', size: 32 },
+  heart: { draw: drawPotion, color: '#ff2fb4', size: 42 }, // dessins : pickups.js
+  box: { icon: 'gift', chest: true, color: '#ff5fd2', size: 46 },
+  magnet: { draw: drawMagnet, color: '#ffd21f', size: 42 },
 };
 function collectFx(kind) {
   const look = COLLECT_LOOK[kind] || COLLECT_LOOK.magnet;
@@ -2553,6 +2575,18 @@ function compact(arr) {
 /* =====================================================================
  *  Boucle principale
  * ===================================================================== */
+/* Alerte PV bas : sous 30 % des PV, un battement de cœur qui s'accélère
+ * quand les PV baissent (1,1 s entre deux battements à 30 %, 0,55 s presque à 0) */
+const HEART_ALERT = 0.3;
+function updateHeartbeat(dt) {
+  const k = player.hp / S.maxHp;
+  if (player.hp <= 0 || k >= HEART_ALERT) { G.heartT = 0; return; }
+  G.heartT = (G.heartT || 0) - dt;
+  if (G.heartT > 0) return;
+  playSfx('heartbeat');
+  G.heartT = 0.55 + 0.55 * (k / HEART_ALERT);
+}
+
 function update(dt) {
   G.time += dt;
   if (G.lair) { updateLair(dt); return; } // repère de Valentin (fin de partie)
@@ -2584,6 +2618,7 @@ function update(dt) {
   updateOrbs(dt);
   updatePickups(dt);
   updateFx(dt);
+  updateHeartbeat(dt);
   compact(G.enemies);
   if (G.boss && G.boss.dead) G.boss = null;
 
@@ -2807,7 +2842,7 @@ function ellipse(x, y, rx, ry) {
  * La phase est cumulée sur l'entité (pas de saut quand sa vitesse change : glace, charge, dash…).
  * speed : vitesse imposée (aperçus) ; sinon mesurée d'après le déplacement réel depuis l'image précédente. */
 const WALK_FREQ = 12;           // pulsation des pas (rad/s) à la vitesse de référence
-const WALK_REF = PLAYER_SPEED;  // vitesse de référence : Tatoune sans bonus
+const WALK_REF = 300;           // vitesse de référence des animations de marche (ancienne vitesse de base de Tatoune : ne bouge pas avec elle)
 const walkRate = sp => WALK_FREQ * clamp(Math.sqrt(sp / WALK_REF), 0.35, 2.2);
 function walkPhase(ent, speed) {
   const dt = ent._wt === undefined ? 0 : clamp(ANIM_T - ent._wt, 0, 0.1);
@@ -3184,6 +3219,7 @@ function moveChevron(x, s) { // chevron pointu à encoche, centré sur (x, 0), t
   ctx.lineTo(x - 7 * s, 11 * s);
   ctx.closePath();
 }
+const MOVE_ARROW_ALPHA = 0.5; // opacité de la flèche de déplacement et de son rail (blancs, discrets)
 function drawMoveArrow() {
   const mm = G.mm;
   if (G.moveDir == null || !mm || mm.ang == null) return;
@@ -3193,10 +3229,10 @@ function drawMoveArrow() {
   ctx.translate(player.x, player.y);
   ctx.lineCap = 'round';
   // Arc d'orbite : rail discret sur lequel glisse la flèche
-  ctx.globalAlpha = 0.25 + 0.35 * spd;
-  ctx.strokeStyle = '#06140a'; ctx.lineWidth = 6;
+  ctx.globalAlpha = (0.25 + 0.35 * spd) * MOVE_ARROW_ALPHA;
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(0, 0, R, a - 0.55, a + 0.55); ctx.stroke();
-  ctx.strokeStyle = '#7dff6a'; ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.arc(0, 0, R, a - 0.55, a + 0.55); ctx.stroke();
   // Flèche
   ctx.rotate(a);
@@ -3204,20 +3240,14 @@ function drawMoveArrow() {
   const s = 1 + 0.18 * spd;
   ctx.lineJoin = 'round';
   if (spd > 0.05) { // traînée : chevron fantôme derrière quand on avance
-    ctx.globalAlpha = 0.45 * spd;
+    ctx.globalAlpha = 0.45 * spd * MOVE_ARROW_ALPHA;
     moveChevron(-11 * s, s * 0.8);
-    ctx.fillStyle = '#7dff6a'; ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.fill();
   }
-  ctx.globalAlpha = active ? 1 : 0.55; // pâle tant que le clic n'est pas maintenu
+  ctx.globalAlpha = (active ? 1 : 0.55) * MOVE_ARROW_ALPHA; // pâle tant que le clic n'est pas maintenu
   moveChevron(0, s);
-  ctx.strokeStyle = '#06140a'; ctx.lineWidth = 4; ctx.stroke();
-  const g = ctx.createLinearGradient(0, -11 * s, 0, 11 * s);
-  g.addColorStop(0, '#e4ffd9'); g.addColorStop(0.45, '#7dff6a'); g.addColorStop(1, '#2fae3c');
-  ctx.fillStyle = g; ctx.fill();
-  // Reflet sur l'arête haute
-  ctx.globalAlpha *= 0.8;
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(-5 * s, -7.5 * s); ctx.lineTo(9 * s, -1.5 * s); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 3; ctx.stroke(); // fin contour : reste lisible sur un sol clair
+  ctx.fillStyle = '#ffffff'; ctx.fill();
   ctx.restore();
 }
 
@@ -3296,7 +3326,36 @@ function drawGadgetPop() {
 }
 
 
+/* Arc Tesla : même dessin que les éclairs des bobines Tesla (drawCoilBolts, world.js) :
+ * zigzag fixe pendant toute sa durée, halo cyan pâle, cœur blanc fin, petit point d'impact. Pas de flou. */
+function teslaBoltPoints(b) {
+  const dx = b.x2 - b.x1, dy = b.y2 - b.y1, len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len; // perpendiculaire : le zigzag s'écarte de la ligne droite
+  const segs = Math.max(5, Math.round(len / 26)), amp = Math.min(16, 6 + len / 30);
+  const pts = [[b.x1, b.y1]];
+  for (let s = 1; s < segs; s++) {
+    const t = s / segs, j = (Math.random() - 0.5) * 2 * amp * (0.55 + 0.45 * Math.sin(Math.PI * t));
+    pts.push([b.x1 + dx * t + nx * j, b.y1 + dy * t + ny * j]);
+  }
+  pts.push([b.x2, b.y2]);
+  return pts;
+}
+function drawTeslaBolt(b) {
+  const pts = b.pts || (b.pts = teslaBoltPoints(b)); // tiré une seule fois, comme les bobines
+  const a = clamp(b.t / (b.dur || 0.15), 0, 1) * (b.alpha || 1), k = (b.w || 3) / 4;
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0], pts[s][1]);
+  ctx.strokeStyle = `rgba(34,228,255,${0.4 * a})`; ctx.lineWidth = 7 * k; ctx.stroke();
+  ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2.2 * k; ctx.stroke();
+  const [tx, ty] = pts[pts.length - 1];
+  ctx.fillStyle = `rgba(200,250,255,${0.8 * a})`; ctx.beginPath(); ctx.arc(tx, ty, 4 * k, 0, TAU); ctx.fill(); // impact
+  ctx.restore();
+}
+
 function drawBolt(b) {
+  if (b.tesla) { drawTeslaBolt(b); return; }
   const len = Math.hypot(b.x2 - b.x1, b.y2 - b.y1);
   const segs = Math.max(5, Math.round(len / 28)), jit = Math.min(12, 6 + len / 40);
   const pts = [[b.x1, b.y1]];
@@ -3336,6 +3395,10 @@ function orbPath(x, y, r) {
   ctx.closePath();
 }
 
+// Efface les chats (cats.js). La première image peut être dessinée avant le chargement de cats.js :
+// sans cette vérification, l'erreur arrêterait la boucle d'affichage pour de bon.
+function hideCats() { if (typeof clearCats === 'function') clearCats(); }
+
 function render() {
   ctx.fillStyle = '#14161c';
   ctx.fillRect(0, 0, VW, VH);
@@ -3344,11 +3407,12 @@ function render() {
     ctx.translate(VW / 2, VH / 2);
     drawGrid(0, 0);
     ctx.restore();
+    hideCats();
     return;
   }
 
-  if (G.lair) { renderLair(); return; } // repère de Valentin (fin de partie)
-  if (G.sandbox && G.sandbox.room === 'lobby') { renderSandboxLobby(); return; } // salle de jeux (sandbox.js)
+  if (G.lair) { hideCats(); renderLair(); return; } // repère de Valentin (fin de partie)
+  if (G.sandbox && G.sandbox.room === 'lobby') { hideCats(); renderSandboxLobby(); return; } // salle de jeux (sandbox.js)
   ANIM_T = G.time;
   const shx = (Math.random() - 0.5) * G.shake, shy = (Math.random() - 0.5) * G.shake;
   ctx.save();
@@ -3388,7 +3452,7 @@ function render() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const p of G.pickups) {
-    const size = p.kind === 'box' ? 38 : 32;
+    const size = p.kind === 'box' ? 48 : 40; // (avant : 38 et 32)
     // Lévitation « respiration » : 0 = au plus bas, 1 = au plus haut
     const breath = 0.5 + 0.5 * Math.sin(p.t * 2.6);
     const py = p.y - 10 - breath * 7;          // l'objet flotte au-dessus du sol
@@ -3400,16 +3464,16 @@ function render() {
     ctx.ellipse(p.x, p.y + size * 0.28, sw, sh, 0, 0, TAU);
     ctx.fill();
     if (p.kind === 'box') {
-      const glow = ctx.createRadialGradient(p.x, py, 4, p.x, py, 46);
+      const glow = ctx.createRadialGradient(p.x, py, 4, p.x, py, 58);
       glow.addColorStop(0, `rgba(255,226,63,${0.45 + 0.25 * Math.sin(p.t * 5)})`);
       glow.addColorStop(1, 'rgba(255,226,63,0)');
       ctx.fillStyle = glow;
-      circle(p.x, py, 46); ctx.fill();
+      circle(p.x, py, 58); ctx.fill();
       drawChestPickup(ctx, p.x, py + s * 0.42, s / 150, p.t); // même coffre que la fenêtre d'ouverture, en petit
     } else if (p.kind === 'heart') {
-      drawIcon('heart', p.x, py, s, '#ff4f7b', 'rgba(255,79,123,.4)');
+      drawPotion(ctx, p.x, py, s * 1.2, p.t); // potion de vie (pickups.js)
     } else {
-      drawIcon('magnet', p.x, py, s, '#22e4ff');
+      drawMagnet(ctx, p.x, py, s * 1.15, p.t); // aimant (pickups.js)
     }
   }
 
@@ -3522,6 +3586,7 @@ function render() {
     circle(player.x, cy, c.look.size); ctx.fill();
     ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
     if (c.look.chest) drawChestPickup(ctx, player.x, cy + c.look.size * pop * 0.42, (c.look.size * pop) / 150, G.time);
+    else if (c.look.draw) c.look.draw(ctx, player.x, cy, c.look.size * pop, G.time);
     else drawIcon(c.look.icon, player.x, cy, c.look.size * pop, c.look.color, c.look.fill);
   }
   ctx.globalAlpha = 1;
@@ -3543,7 +3608,7 @@ function render() {
 
   if (G.death) drawDeathWorld(); // voile rouge, puis Tatoune par-dessus (death.js)
   ctx.restore();
-  if (G.death) { drawDeathOverlay(); return; }
+  if (G.death) { hideCats(); drawDeathOverlay(); return; }
 
   // Flèche vers le boss hors écran
   if (G.boss && !onScreen(G.boss.x, G.boss.y, 0)) {
@@ -3591,8 +3656,8 @@ function render() {
     ctx.fillRect(0, 0, VW, VH);
   }
 
-  if (G.sandbox) drawTrainingOverlay(); // compteur de DPS, fondu de changement de salle (sandbox.js)
-  else drawCats(); // les deux chats, en bas à gauche
+  if (G.sandbox) { drawTrainingOverlay(); hideCats(); } // compteur de DPS, fondu de changement de salle (sandbox.js)
+  else drawCats(); // les deux chats, en bas à gauche (sur leur propre canvas, au-dessus du vignetage)
   drawJoystick(); // Déplacement Souris : joystick virtuel sous le curseur
   drawReticle(); // en dernier : au-dessus de tout
   // Fin de partie : fondu au noir avant le repère de Valentin
@@ -3616,18 +3681,17 @@ function drawJoystick() {
   const d = Math.hypot(dx, dy);
   if (d > JOY_R) { dx *= JOY_R / d; dy *= JOY_R / d; }
   ctx.save();
-  // Socle
+  ctx.globalAlpha = JOY_ALPHA;
+  // Socle (blanc, fond sombre transparent)
   ctx.beginPath(); ctx.arc(joy.x, joy.y, JOY_R, 0, TAU);
-  ctx.fillStyle = 'rgba(6,20,10,0.35)'; ctx.fill();
-  ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(125,255,106,0.55)'; ctx.stroke();
-  ctx.beginPath(); ctx.arc(joy.x, joy.y, 4, 0, TAU);
-  ctx.fillStyle = 'rgba(125,255,106,0.5)'; ctx.fill();
-  // Bouton
-  ctx.beginPath(); ctx.arc(joy.x + dx, joy.y + dy, 22, 0, TAU);
-  ctx.fillStyle = 'rgba(125,255,106,0.85)'; ctx.fill();
-  ctx.lineWidth = 3; ctx.strokeStyle = '#06140a'; ctx.stroke();
-  ctx.beginPath(); ctx.arc(joy.x + dx - 6, joy.y + dy - 6, 6, 0, TAU);
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(joy.x, joy.y, 3, 0, TAU);
+  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fill();
+  // Bouton (blanc, fin contour sombre pour rester lisible sur un sol clair)
+  ctx.beginPath(); ctx.arc(joy.x + dx, joy.y + dy, JOY_KNOB, 0, TAU);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.stroke();
   ctx.restore();
 }
 

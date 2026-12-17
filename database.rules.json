@@ -18,11 +18,16 @@
         ".write": "newData.exists() && newData.hasChild('updated')"
       }
     },
+    "boards": {
+      ".read": true,
+      "resetAt": { ".write": true, ".validate": "newData.isNumber() && newData.val() <= now + 60000" }
+    },
     "scores": {
       ".read": true,
+      ".write": "!newData.exists()",
       ".indexOn": ["score"],
       "$key": {
-        ".write": "newData.exists()",
+        ".write": true,
         ".validate": "newData.hasChildren(['name', 'score', 'wave', 'kills', 'time', 'weapon', 'won', 'date']) && (!data.exists() || newData.child('score').val() >= data.child('score').val())",
         "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16" },
         "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000" },
@@ -37,9 +42,10 @@
     },
     "survivor": {
       ".read": true,
+      ".write": "!newData.exists()",
       ".indexOn": ["score"],
       "$key": {
-        ".write": "newData.exists()",
+        ".write": true,
         ".validate": "newData.hasChildren(['name', 'score', 'kills', 'time', 'weapon', 'date']) && (!data.exists() || newData.child('score').val() >= data.child('score').val())",
         "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16" },
         "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000" },

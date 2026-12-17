@@ -287,14 +287,32 @@ function drawCatGear(hx, hy, k) {
 }
 
 /* Dessin des deux chats, en coordonnées écran (appelé à la fin du rendu) */
+// Les chats ont leur propre petit canvas (au-dessus du vignetage CSS, qui couvre le canvas du jeu)
+const catCanvas = document.getElementById('cats-canvas');
+const catCtx = catCanvas.getContext('2d');
+const CAT_W = 300, CAT_H = 230; // taille CSS du canvas (voir #cats-canvas)
+let catDpr = 0, catsShown = false;
+// Efface les chats (écrans où ils ne sont pas dessinés : repère, salle de jeux, mort…). Ne travaille qu'une fois.
+function clearCats() {
+  if (!catsShown) return;
+  catsShown = false;
+  catCtx.setTransform(1, 0, 0, 1, 0, 0); catCtx.clearRect(0, 0, catCanvas.width, catCanvas.height);
+}
 function drawCats() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (dpr !== catDpr) { catDpr = dpr; catCanvas.width = Math.round(CAT_W * dpr); catCanvas.height = Math.round(CAT_H * dpr); }
+  catsShown = true; clearCats(); catsShown = true;
   const k = clamp(Math.min(VW, VH * 1.6) / 1500, 0.6, 1.05);
   const t = performance.now() / 1000;
-  const groundY = VH - 2 * k; // les chats sont posés sur le bord bas de l'écran
-  ctx.save();
-  drawSleepyCat(70 * k, groundY, k, t);
-  const head = drawAwakeCat(128 * k, groundY, k, t); // collé au chat endormi
-  ctx.restore();
+  const groundY = CAT_H - 2 * k; // les chats sont posés sur le bord bas de l'écran
+  const mainCtx = ctx;
+  ctx = catCtx; // les fonctions de dessin des chats utilisent ctx
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  try {
+    drawSleepyCat(70 * k, groundY, k, t);
+    var head = drawAwakeCat(128 * k, groundY, k, t); // collé au chat endormi
+  } finally { ctx = mainCtx; }
+  head.headTop += VH - CAT_H; // repère du petit canvas -> repère de l'écran
   // La bulle se place au-dessus du chat réveillé
   catBubble.style.left = Math.max(8, head.headX - 28 * k) + 'px';
   catBubble.style.bottom = (VH - head.headTop + 10) + 'px';

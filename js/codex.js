@@ -292,13 +292,14 @@ function renderCodex() {
   for (const c of codexBody.querySelectorAll('canvas[data-hat]')) drawHatIcon(c, hatById(c.dataset.hat), 60);
   for (const c of codexBody.querySelectorAll('canvas[data-outfit]')) drawOutfitIcon(c, outfitById(c.dataset.outfit), 60);
   for (const c of codexBody.querySelectorAll('canvas[data-glasses]')) drawGlassesIcon(c, glassesById(c.dataset.glasses), 60);
-  // Nouveautés : pastille orange sur la carte, retirée au survol
+  // Nouveautés : pastille orange sur la carte, retirée au survol (avec un « blop »)
   for (const card of codexBody.querySelectorAll('[data-nk]')) {
     const { nk, nid } = card.dataset;
     if (!isNew(nk, nid)) continue;
     card.classList.add('has-new');
     card.insertAdjacentHTML('beforeend', '<span class="new-dot" title="Nouveau !"></span>');
     card.addEventListener('mouseenter', () => {
+      playSfx('blop');
       clearNew(nk, nid);
       card.classList.remove('has-new');
       card.querySelector('.new-dot')?.remove();

@@ -132,6 +132,7 @@ function updateOutro(dt) {
 }
 
 function enterLair() {
+  playMusic('lair'); // musique du bureau secret (fondu depuis celle de la partie)
   for (const k of ['enemies', 'bullets', 'wells', 'ebullets', 'orbs', 'pickups', 'particles', 'texts', 'rings', 'bolts', 'drones', 'tacs', 'guards', 'collects']) {
     if (Array.isArray(G[k])) G[k].length = 0;
   }
@@ -460,7 +461,9 @@ function drawLairFloor(T) {
   ctx.fillStyle = '#10142a';
   ctx.fillRect(-cw, LAIR.doorY, cw * 2, -LAIR.doorY + 60);
   ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 2;
-  for (let y = LAIR.doorY; y < 60; y += 80) { ctx.beginPath(); ctx.moveTo(-cw, y); ctx.lineTo(cw, y); ctx.stroke(); }
+  ctx.beginPath();
+  for (let y = LAIR.doorY; y < 60; y += 80) { ctx.moveTo(-cw, y); ctx.lineTo(cw, y); }
+  ctx.stroke();
   for (let k = 0; k < 6; k++) {
     const y = -160 - k * 140 + ((T * 60) % 140);
     if (y < LAIR.doorY + 40) continue;
@@ -472,8 +475,10 @@ function drawLairFloor(T) {
   ctx.fillStyle = '#0c0f24';
   ctx.fillRect(-rw, LAIR.topY, rw * 2, LAIR.doorY - LAIR.topY);
   ctx.strokeStyle = 'rgba(90,110,255,0.07)'; ctx.lineWidth = 2;
-  for (let x = -rw; x <= rw; x += 80) { ctx.beginPath(); ctx.moveTo(x, LAIR.topY); ctx.lineTo(x, LAIR.doorY); ctx.stroke(); }
-  for (let y = LAIR.topY; y <= LAIR.doorY; y += 80) { ctx.beginPath(); ctx.moveTo(-rw, y); ctx.lineTo(rw, y); ctx.stroke(); }
+  ctx.beginPath(); // tout le quadrillage en un seul tracé (beaucoup moins de travail qu'une ligne à la fois)
+  for (let x = -rw; x <= rw; x += 80) { ctx.moveTo(x, LAIR.topY); ctx.lineTo(x, LAIR.doorY); }
+  for (let y = LAIR.topY; y <= LAIR.doorY; y += 80) { ctx.moveTo(-rw, y); ctx.lineTo(rw, y); }
+  ctx.stroke();
   // Halo violet au centre de la pièce
   const g = ctx.createRadialGradient(0, -1600, 50, 0, -1600, 900);
   g.addColorStop(0, 'rgba(124,77,255,0.16)');
@@ -482,7 +487,18 @@ function drawLairFloor(T) {
   ctx.fillRect(-rw, LAIR.topY, rw * 2, LAIR.doorY - LAIR.topY);
 }
 
+// Le câble (sa boîte englobante, calculée une fois) touche-t-il la zone visible ?
+function lairOnScreen(c) {
+  if (!c.box) {
+    const xs = [c.x0, c.cx, c.x1], ys = [c.y0, c.cy, c.y1], m = c.w * 2 + 4;
+    c.box = [Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) + m, Math.max(...ys) + m];
+  }
+  const hw = VW / 2 / VIEW_SCALE + 40, hh = VH / 2 / VIEW_SCALE + 40, [x0, y0, x1, y1] = c.box;
+  return x1 > G.cam.x - hw && x0 < G.cam.x + hw && y1 > G.cam.y - hh && y0 < G.cam.y + hh;
+}
+
 function drawLairCable(c, T) {
+  if (!lairOnScreen(c)) return; // hors de l'écran : rien à dessiner
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#05060d'; ctx.lineWidth = c.w + 4;
   ctx.beginPath(); ctx.moveTo(c.x0, c.y0); ctx.quadraticCurveTo(c.cx, c.cy, c.x1, c.y1); ctx.stroke();
@@ -493,10 +509,9 @@ function drawLairCable(c, T) {
     const k = (T * 0.4 + c.ph) % 1;
     const x = (1 - k) * (1 - k) * c.x0 + 2 * (1 - k) * k * c.cx + k * k * c.x1;
     const y = (1 - k) * (1 - k) * c.y0 + 2 * (1 - k) * k * c.cy + k * k * c.y1;
-    ctx.fillStyle = c.glow;
-    ctx.shadowColor = c.glow; ctx.shadowBlur = 12;
-    circle(x, y, c.w * 0.45); ctx.fill();
-    ctx.shadowBlur = 0;
+    ctx.fillStyle = c.glow; // lueur sans flou : un grand disque pâle sous le point lumineux
+    ctx.globalAlpha = 0.25; circle(x, y, c.w * 1.6); ctx.fill();
+    ctx.globalAlpha = 1; circle(x, y, c.w * 0.45); ctx.fill();
   }
   ctx.lineCap = 'butt';
 }
@@ -514,13 +529,15 @@ function drawLairWalls(T) {
   ctx.fillRect(-rw, LAIR.doorY, rw - cw, t);
   ctx.fillRect(cw, LAIR.doorY, rw - cw, t);
   // Liserés néon
-  const p = 0.6 + 0.4 * Math.sin(T * 2);
-  ctx.shadowBlur = 10;
-  ctx.strokeStyle = ctx.shadowColor = `rgba(34,228,255,${0.5 * p + 0.2})`; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(-cw, 60); ctx.lineTo(-cw, LAIR.doorY + t); ctx.moveTo(cw, 60); ctx.lineTo(cw, LAIR.doorY + t); ctx.stroke();
-  ctx.strokeStyle = ctx.shadowColor = `rgba(255,46,136,${0.5 * p + 0.2})`;
+  // (lueur sans flou : un trait large et pâle sous le trait fin ; le flou coûtait très cher sur toute la pièce)
+  const p = 0.6 + 0.4 * Math.sin(T * 2), al = 0.5 * p + 0.2;
+  ctx.beginPath(); ctx.moveTo(-cw, 60); ctx.lineTo(-cw, LAIR.doorY + t); ctx.moveTo(cw, 60); ctx.lineTo(cw, LAIR.doorY + t);
+  ctx.strokeStyle = `rgba(34,228,255,${al * 0.3})`; ctx.lineWidth = 10; ctx.stroke();
+  ctx.strokeStyle = `rgba(34,228,255,${al})`; ctx.lineWidth = 3; ctx.stroke();
+  ctx.strokeStyle = `rgba(255,46,136,${al * 0.3})`; ctx.lineWidth = 10;
   ctx.strokeRect(-rw, LAIR.topY, rw * 2, LAIR.doorY - LAIR.topY);
-  ctx.shadowBlur = 0;
+  ctx.strokeStyle = `rgba(255,46,136,${al})`; ctx.lineWidth = 3;
+  ctx.strokeRect(-rw, LAIR.topY, rw * 2, LAIR.doorY - LAIR.topY);
   // Grands écrans au mur du fond (données qui défilent)
   for (let i = -3; i <= 3; i++) {
     if (i === 0) continue;
@@ -545,13 +562,13 @@ function drawLairConverter(T) {
     ctx.translate(x, y);
     ctx.rotate(T * (0.6 + k * 0.4) * (k % 2 ? -1 : 1));
     ctx.strokeStyle = k === 1 ? '#ff2e88' : '#22e4ff';
-    ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 14;
-    ctx.lineWidth = 6;
     ctx.setLineDash([40, 22]);
-    circle(0, 0, 92 - k * 24); ctx.stroke();
+    circle(0, 0, 92 - k * 24);
+    ctx.globalAlpha = 0.3; ctx.lineWidth = 14; ctx.stroke(); // lueur sans flou
+    ctx.globalAlpha = 1; ctx.lineWidth = 6; ctx.stroke();
     ctx.restore();
   }
-  ctx.setLineDash([]); ctx.shadowBlur = 0;
+  ctx.setLineDash([]);
   const p = 0.5 + 0.5 * Math.sin(T * 5);
   ctx.fillStyle = `rgba(255,255,255,${0.6 + 0.4 * p})`;
   circle(x, y, 12 + 4 * p); ctx.fill();
@@ -621,10 +638,12 @@ function drawLairButton(T) {
   const by = b.y - h / 2 + 13;
   ctx.fillStyle = '#05060d'; circle(b.x - 10, by, b.r + 3); ctx.fill();
   ctx.fillStyle = '#5a5f7c'; circle(b.x - 10, by, b.r + 1); ctx.fill();
-  if (!pressed) { ctx.shadowColor = '#ff1744'; ctx.shadowBlur = 10 + 8 * p; }
+  if (!pressed) { // lueur sans flou, qui pulse
+    ctx.fillStyle = `rgba(255,23,68,${0.18 + 0.14 * p})`;
+    circle(b.x - 10, by - 2, b.r * (1.6 + 0.4 * p)); ctx.fill();
+  }
   ctx.fillStyle = pressed ? '#7a0b1e' : '#ff1744';
   circle(b.x - 10, by - (pressed ? 0 : 2), b.r * 0.8); ctx.fill();
-  ctx.shadowBlur = 0;
   ctx.fillStyle = 'rgba(255,255,255,0.5)';
   ellipse(b.x - 13, by - (pressed ? 2 : 5), b.r * 0.28, b.r * 0.16); ctx.fill();
 }
@@ -655,10 +674,10 @@ function drawLairCapsule(i, T) {
       circle(x - w / 3 + ((k * 23 + i * 11) % (w * 0.66)), by, 2 + (k % 3)); ctx.fill();
     }
     ctx.restore();
-    ctx.strokeStyle = '#22e4ff'; ctx.lineWidth = 3;
-    ctx.shadowColor = '#22e4ff'; ctx.shadowBlur = 10;
+    ctx.strokeStyle = 'rgba(34,228,255,0.3)'; ctx.lineWidth = 9; // lueur sans flou
     ctx.strokeRect(x - w / 2, y - h / 2, w, gh);
-    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#22e4ff'; ctx.lineWidth = 3;
+    ctx.strokeRect(x - w / 2, y - h / 2, w, gh);
     ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x - w / 2 + 8, y - h / 2 + 8, 8, Math.max(0, gh - 16));
   }
   // Voyant
@@ -697,13 +716,13 @@ function drawLairTeleporter(T) {
   ctx.fillStyle = '#05060d'; circle(tp.x, tp.y, tp.r + 8); ctx.fill();
   ctx.fillStyle = '#1b2040'; circle(tp.x, tp.y, tp.r); ctx.fill();
   const col = on ? '#22e4ff' : '#3a4166';
-  ctx.strokeStyle = col; ctx.lineWidth = 4;
-  if (on) { ctx.shadowColor = col; ctx.shadowBlur = 18; }
+  ctx.strokeStyle = col;
   for (let k = 0; k < 3; k++) {
     const rr = tp.r * (0.35 + 0.3 * k) + (on ? Math.sin(T * 4 + k) * 3 : 0);
-    circle(tp.x, tp.y, rr); ctx.stroke();
+    circle(tp.x, tp.y, rr);
+    if (on) { ctx.globalAlpha = 0.3; ctx.lineWidth = 12; ctx.stroke(); ctx.globalAlpha = 1; } // lueur sans flou
+    ctx.lineWidth = 4; ctx.stroke();
   }
-  ctx.shadowBlur = 0;
   if (on) {
     // Colonne de lumière
     const g = ctx.createLinearGradient(0, tp.y - 220, 0, tp.y);
@@ -739,9 +758,8 @@ function drawLairDoor(T) {
   }
   // Voyant au-dessus : rouge fermé, vert ouvert
   ctx.fillStyle = L.door >= 1 ? '#7dff6a' : '#ff1744';
-  ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12;
-  circle(0, y - 14, 7); ctx.fill();
-  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 0.3; circle(0, y - 14, 15); ctx.fill(); // lueur sans flou
+  ctx.globalAlpha = 1; circle(0, y - 14, 7); ctx.fill();
 }
 
 /* Portrait d'un membre de la famille pour le dialogue (taille normale, sans les accessoires des clones) */

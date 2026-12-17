@@ -16,6 +16,7 @@ const DEATH = {
   fall: 0.45,     // s : Tatoune commence à tomber
   fade: 0.55,     // s : fondu final
   music: 0.45,    // vitesse finale de la musique
+  musicVol: 0.15, // volume final de la musique (part de son volume normal), atteint progressivement pendant la scène
 };
 const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const easeOut = (k, p = 3) => 1 - Math.pow(1 - clamp(k, 0, 1), p);
@@ -34,6 +35,7 @@ function startDeath() {
   G.shake = calm ? 0 : 30;
   ui.hud.classList.add('dying');
   playSfx('boss');
+  fadeMusicOut(DEATH.musicVol, G.death.dur); // la musique s'éloigne pendant toute la scène (audio.js)
 }
 
 // Éclats qui partent de Tatoune
@@ -94,6 +96,7 @@ function endDeath() {
   G.time = G.death.time;   // le ralenti ne compte pas dans le temps de jeu
   G.shake = 0;
   musicSpeed(1);
+  duckMusic(false); // écran de score : la musique revient en fondu
   gameOver();
 }
 // Onglet fermé pendant la scène : la partie est quand même enregistrée

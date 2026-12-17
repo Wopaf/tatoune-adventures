@@ -39,6 +39,7 @@ const COIL_BASE = 34;       // côté du socle (collisions)
 const COIL_H = 54;          // hauteur de la bobine (dessin)
 const COIL_BALL = 17;       // rayon de la grosse boule au sommet (les éclairs en partent)
 const coilBallY = o => o.cy - COIL_H - COIL_BALL + 6; // centre de la boule
+const COIL_HEAR = 900;      // distance (pixels du monde) à laquelle on n'entend plus une décharge ; plein volume dans son cercle
 
 /* crates : état des caisses abîmées et des murs détruits (clé = position), gardé à part car les zones
    sont régénérées à l'identique quand on y revient : { hits, cracks } */
@@ -280,21 +281,30 @@ function coilState(o) {
   const c = (G ? G.time : 0) / COIL_EVERY + o.phase, n = Math.floor(c), f = (c - n) * COIL_EVERY;
   return { n, k: f < COIL_ON ? f / COIL_ON : -1 };
 }
-// Appelé à chaque image de jeu : une décharge blesse le joueur une seule fois s'il est dans le cercle
+// Appelé à chaque image de jeu : une décharge blesse le joueur une seule fois s'il est dans le cercle,
+// et fait entendre ElectricShot, d'autant plus faible que la bobine est loin (un seul son par image : la plus proche)
 function updateCoils() {
   if (WORLD.empty) return;
+  let vol = 0;
   const pcx = Math.floor(player.x / CHUNK), pcy = Math.floor(player.y / CHUNK);
   for (let cx = pcx - 1; cx <= pcx + 1; cx++) {
     for (let cy = pcy - 1; cy <= pcy + 1; cy++) {
       for (const o of getChunk(cx, cy).obstacles) {
         if (o.kind !== 'coil') continue;
         const { n, k } = coilState(o);
-        if (k < 0 || o.hitN === n) continue;
+        if (k < 0) continue;
+        if (o.sndN !== n) { // début de la décharge
+          o.sndN = n;
+          const far = (Math.sqrt(dist2(player.x, player.y, o.cx, o.cy)) - COIL_RANGE) / (COIL_HEAR - COIL_RANGE);
+          vol = Math.max(vol, (1 - Math.min(1, Math.max(0, far))) ** 2); // baisse vite en s'éloignant
+        }
+        if (o.hitN === n) continue;
         const R = COIL_RANGE + player.r;
         if (dist2(player.x, player.y, o.cx, o.cy) < R * R) { o.hitN = n; damagePlayer(COIL_DMG * dmgScale()); }
       }
     }
   }
+  if (vol > 0.03) playSfx('electric', vol);
 }
 // Éclairs d'une décharge : tirés au hasard une fois par décharge (lignes brisées du sommet vers le sol)
 function coilBolts(o, n) {

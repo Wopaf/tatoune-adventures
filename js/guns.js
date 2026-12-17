@@ -263,10 +263,11 @@ function weaponIcon(w) {
 }
 
 /* Arme tenue en jeu : (x, y) = main, a = angle de visée, r = taille du personnage */
+const HELD_GUN_SCALE = 0.95; // taille des armes en main (Tatoune, Loane), par rapport au rayon du personnage (avant : 1.1)
 function drawHeldGun(w, x, y, a, r) {
   const d = GUN_DRAW[w.id];
   if (!d) return;
-  const k = r * 1.1 * d.scale;
+  const k = r * HELD_GUN_SCALE * d.scale;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(a);

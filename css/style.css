@@ -1248,12 +1248,13 @@ button:hover .ico, button:not(.secondary):not(.tab):not(.cat):not(.hat-tile) .ic
     linear-gradient(180deg, color-mix(in srgb, var(--gc) 20%, #0a0e22), #0a0e22 75%);
   box-shadow: 0 0 14px color-mix(in srgb, var(--gc) 28%, transparent), inset 0 -4px 0 var(--gc);
   transform: none;
-  transition: transform .2s var(--pop), border-color .2s, box-shadow .2s;
+  transition: scale .2s var(--pop), rotate .2s var(--pop), translate .2s var(--pop), border-color .2s, box-shadow .2s;
   animation: cardIn .4s var(--pop) backwards;
 }
-#hat-grid .gadget-card:is(:hover, :focus-visible, .pad-focus) { transform: translateY(-6px); box-shadow: 0 0 30px color-mix(in srgb, var(--gc) 55%, transparent), inset 0 -4px 0 var(--gc); }
-#hat-grid .gadget-card.on { --s-border: color-mix(in srgb, var(--gc) 45%, #fff); box-shadow: 0 0 0 1px var(--s-border), 0 0 26px color-mix(in srgb, var(--gc) 60%, transparent), inset 0 -4px 0 var(--gc); }
-#hat-grid .gadget-card:active { transform: translateY(1px); }
+/* Survol : même animation que les autres cartes (.hat-tile, .shop-item) : se soulève, penche un peu, grossit avec un rebond */
+#hat-grid .gadget-card:is(:hover, :focus-visible, .pad-focus) { transform: none; scale: 1.03; rotate: -1.5deg; translate: 0 -6px; box-shadow: 0 0 30px color-mix(in srgb, var(--gc) 55%, transparent), inset 0 -4px 0 var(--gc); }
+#hat-grid .gadget-card.on { scale: 1.04; z-index: 1; --s-border: color-mix(in srgb, var(--gc) 45%, #fff); box-shadow: 0 0 0 1px var(--s-border), 0 0 26px color-mix(in srgb, var(--gc) 60%, transparent), inset 0 -4px 0 var(--gc); }
+#hat-grid .gadget-card:active { transform: none; scale: .98; }
 .gadget-card:nth-child(2) { animation-delay: .04s; } .gadget-card:nth-child(3) { animation-delay: .08s; }
 .gadget-card:nth-child(4) { animation-delay: .12s; } .gadget-card:nth-child(5) { animation-delay: .16s; }
 .gadget-card:nth-child(6) { animation-delay: .2s; }  .gadget-card:nth-child(n+7) { animation-delay: .24s; }
@@ -1319,6 +1320,7 @@ button:hover .ico, button:not(.secondary):not(.tab):not(.cat):not(.hat-tile) .ic
 
 .hat-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 10px;
+  grid-auto-rows: max-content; /* les cartes (overflow: hidden) ne sont jamais écrasées : la liste défile */
   overflow-y: auto; padding: 4px 10px 10px 4px;
   scrollbar-width: thin; scrollbar-color: var(--accent) transparent;
 }
@@ -1460,6 +1462,8 @@ button:hover .ico, button:not(.secondary):not(.tab):not(.cat):not(.hat-tile) .ic
 .pu-empty { font: italic 600 13px var(--font); color: var(--mute); }
 
 /* Bulle de dialogue du chat (en bas à gauche, au-dessus du chat réveillé) */
+/* Petit canvas des chats, en bas à gauche : au-dessus du vignetage, sous le reste du HUD */
+#cats-canvas { position: fixed; left: 0; bottom: 0; width: 300px; height: 230px; pointer-events: none; }
 .cat-bubble {
   position: fixed; z-index: 6; max-width: 230px; padding: 7px 12px;
   font: 700 13px/1.35 var(--font); color: #fff; pointer-events: none;
@@ -3997,8 +4001,8 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 }
 
 /* Gadget pas encore débloqué (boss à battre en mode Histoire) */
-#hat-grid .gadget-card.locked { --gc: #8790b5 !important; cursor: var(--cur-no); opacity: 1; transform: none; box-shadow: none; filter: none; }
-.gadget-card.locked :is(.gc-emblem, .gc-name, .gc-desc, .gc-special) { opacity: .5; }
+#hat-grid .gadget-card.locked { --gc: #4c5373 !important; /* gris sombre (avant : #8790b5) */ cursor: var(--cur-no); opacity: 1; transform: none; scale: 1; rotate: none; translate: none; box-shadow: none; filter: none; }
+.gadget-card.locked :is(.gc-emblem, .gc-name, .gc-desc, .gc-special) { opacity: .35; }
 .gadget-card.locked .gc-emblem { transform: rotate(45deg) !important; box-shadow: none !important; }
 .gadget-card.locked .gc-emblem .ico { transform: rotate(-45deg) !important; }
 .gadget-card.locked .gc-emblem::after { display: none; }
