@@ -17,9 +17,9 @@ const DUCK_DELAY = 2;     // la musique reste basse encore 2 s après le choix d
 
 // volume : volume normal de chaque musique (0 à 1)
 const MUSIC_TRACKS = {
-  menu: { audio: new Audio('assets/Soundesign/Music-Menu.mp3'),     volume: 0.05 },
-  game: { audio: new Audio('assets/Soundesign/Tatoune%20Loop.mp3'), volume: 0.0375 },
-  lair: { audio: new Audio('assets/Soundesign/Shadow%20Arpeggio.mp3'), volume: 0.02 }, // bureau secret de Valentin (lair.js)
+  menu: { audio: new Audio('assets/Soundesign/Musiques/Music-Menu.mp3'),     volume: 0.05 },
+  game: { audio: new Audio('assets/Soundesign/Musiques/Tatoune%20Loop.mp3'), volume: 0.0375 },
+  lair: { audio: new Audio('assets/Soundesign/Musiques/Shadow%20Arpeggio.mp3'), volume: 0.02 }, // bureau secret de Valentin (lair.js)
 };
 for (const t of Object.values(MUSIC_TRACKS)) {
   t.audio.loop = true;

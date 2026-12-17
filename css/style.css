@@ -4327,3 +4327,67 @@ body .card.weapon.picked { animation: weaponPicked .35s var(--pop) forwards; z-i
 #choices:has(.card:is(:hover, :focus-visible, .pad-focus)) > :not(:has(.card:is(:hover, :focus-visible, .pad-focus))):not(.card:is(:hover, :focus-visible, .pad-focus)) {
   filter: brightness(.68) saturate(.85);
 }
+
+/* =====================================================================
+ *  Cinématique d'introduction (cinematic.js)
+ *  Format cinéma : bandes noires en haut et en bas, narration dans la bande du bas.
+ * ===================================================================== */
+.overlay.cine {
+  z-index: 85; padding: 0; gap: 0; display: block; overflow: hidden; background: #000;
+  animation: fadeIn .5s ease-out;
+}
+.overlay.cine::before, .overlay.cine::after { display: none; }
+#cine-canvas { position: absolute; inset: 0; display: block; }
+.cine-bar { position: absolute; left: 0; right: 0; background: #000; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.cine-bar.top { top: 0; height: 9vh; justify-content: flex-start; padding: 0 4vw; animation: cineBarTop .9s var(--snap, ease-out) both; }
+.cine-bar.bottom { bottom: 0; min-height: 19vh; padding: 14px 6vw 18px; animation: cineBarBot .9s var(--snap, ease-out) both; }
+@keyframes cineBarTop { from { transform: translateY(-100%); } }
+@keyframes cineBarBot { from { transform: translateY(100%); } }
+.cine-text {
+  margin: 0; max-width: 980px; min-height: 2.9em; text-align: center;
+  font: 600 clamp(16px, 2vw, 24px)/1.45 var(--font); color: #e6e1d6;
+}
+.cine-text.show { animation: fadeIn .45s ease-out; } /* phrase entière, en fondu (cinematic.js) */
+.cine-skip {
+  position: absolute; right: 3vw; top: 4.5vh; translate: 0 -50%; z-index: 2;
+  display: flex; align-items: center; gap: 8px; padding: 7px 14px;
+  font: italic 800 14px var(--font); color: #fff; background: rgba(255,255,255,.08);
+  border: 1.5px solid rgba(255,255,255,.35); border-radius: 8px; cursor: pointer;
+}
+.cine-skip:hover { background: rgba(255,255,255,.18); }
+.cine-skip { color: rgba(230,225,214,.85); border-color: rgba(230,225,214,.3); }
+.cine-skip kbd { font: 700 11px var(--font); padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,.18); }
+.replay-cine { margin: 0 auto 18px; display: flex; }
+@media (prefers-reduced-motion: reduce) {
+  .cine-bar.top, .cine-bar.bottom { animation: none; }
+}
+
+/* Premier lancement : Boutique, Succès et Encyclopédie verrouillés (menu.js, refreshMenuLocks) */
+.mainmenu button.locked,
+.mainmenu button.locked:hover,
+.mainmenu button.locked:active {
+  --edge: #2a2f4a; --fill: rgba(5, 6, 15, .94);
+  color: rgba(170, 180, 210, .4); text-shadow: none; cursor: not-allowed;
+  transform: translateX(var(--dx)) skewX(-10deg);
+  filter: drop-shadow(5px 5px 0 var(--black));
+}
+.mainmenu button.locked .new-dot { display: none; }
+.lock-badge {
+  position: absolute; right: 22px; top: 50%; translate: 0 -50%; transform: skewX(10deg);
+  display: grid; place-items: center; color: rgba(200, 210, 240, .75);
+}
+.lock-badge .ico { width: 20px; height: 20px; }
+.mainmenu button:not(.locked) .lock-badge { display: none; }
+.mainmenu button.locked.shake { animation: lockShake .35s ease-in-out; }
+@keyframes lockShake {
+  20%, 60% { transform: translateX(calc(var(--dx) - 6px)) skewX(-10deg); }
+  40%, 80% { transform: translateX(calc(var(--dx) + 6px)) skewX(-10deg); }
+}
+@media (prefers-reduced-motion: reduce) { .mainmenu button.locked.shake { animation: none; } }
+/* Bouton « Passer » de la cinématique : sobre, sans néon (comme le reste du film) */
+#cine .cine-skip, #cine .cine-skip:hover {
+  box-shadow: none; text-shadow: none; filter: none; transform: none;
+  color: rgba(230, 225, 214, .85); border: 1.5px solid rgba(230, 225, 214, .3); background: rgba(255, 255, 255, .05);
+}
+#cine .cine-skip:hover { background: rgba(255, 255, 255, .12); }
+#cine .cine-skip kbd { color: inherit; background: rgba(230, 225, 214, .14); border: none; box-shadow: none; }

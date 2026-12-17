@@ -35,6 +35,7 @@ Ouvre `index.html` dans un navigateur récent (Chrome, Edge, Firefox). Aucune in
 - **73 atouts** proposés à chaque niveau (3 au choix, même chance pour tous), classés et colorés par type : feu, glace, électrique, puissance de feu, projectiles, munitions, escouade (drones, lames orbitales), survie, mobilité. Tous les 3 niveaux, on choisit d'abord une catégorie parmi 3, puis un de ses atouts. Un seul élément par partie : le premier atout de feu, de glace ou électrique choisi écarte les deux autres.
 - **Pièces et points d'amélioration** : en fin de partie on gagne des pièces et des points d'amélioration (flèche verte). La boutique vend armes, chapeaux et tenues contre des pièces ; les points achètent les améliorations permanentes dans la page Personnage. Les coffres de boss donnent un chapeau, une tenue ou des lunettes, et des pièces. La boutique vend 12 chapeaux, 12 tenues et 12 paires de lunettes, ainsi que des coffres ; les autres sont secrets et ne se trouvent que dans les coffres.
 - **Tableau des scores** (menu principal) : tes 10 meilleures parties et un classement mondial en ligne (Firebase), où chaque joueur apparaît avec son pseudo et son meilleur score. Mise en place : voir FIREBASE.md.
+- **Cinématique d'introduction** : à la première partie en mode Histoire, un petit film raconte l'histoire (Valentin qui complote, la famille dans les capsules, le hangar des clones, Tatoune et Loane qui se préparent). Espace : plan suivant ; Échap ou bouton « Passer » : passer. On peut la revoir dans Aide › Histoire.
 - **Histoire** : un dialogue entre Tatoune et Valentin au début de chaque partie, et le lore complet dans l'onglet Histoire de la page Aide.
 - **Encyclopédie**, fiche **Personnage** avec l'historique de toutes les parties, page **Aide** (contrôles et explications du jeu).
 
@@ -65,6 +66,7 @@ js/death.js       Scène de mort de Tatoune (ralenti, zoom, écran rouge) avant 
 js/cats.js        Les deux chats en bas à gauche (dessin, yeux qui suivent la souris, commentaires)
 js/chest.js       Fenêtre animée d'ouverture des coffres de boss
 js/story.js       Lore et dialogues
+js/cinematic.js   Cinématique d'introduction (plans, caméra, narration)
 js/codex.js       Encyclopédie
 js/menu.js        Menu principal, boutique, fiche personnage
 js/modes.js       Choix du mode de jeu et mode Survivor

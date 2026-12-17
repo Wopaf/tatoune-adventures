@@ -40,12 +40,34 @@ function applyGiftLink() {
   toast(`${ico('gift')} ${gift.text}`, 'ok');
 }
 
+/* ---------- Premier lancement : Boutique, Succès et Encyclopédie verrouillés ----------
+ * Tant que la cinématique d'introduction n'a pas été regardée en entier (cinematic.js), ces boutons du menu
+ * sont assombris avec un cadenas, et leurs pages ne s'ouvrent pas. */
+const LOCKED_PAGES = { shop: 'btn-shop', achievements: 'btn-achievements', codex: 'opencodex' };
+const pagesLocked = () => !SAVE.introSeen && !SAVE.pagesOpen;
+function refreshMenuLocks() {
+  const on = pagesLocked();
+  for (const id of Object.values(LOCKED_PAGES)) {
+    const b = $(id);
+    b.classList.toggle('locked', on);
+    b.setAttribute('aria-disabled', on);
+    b.title = on ? 'Verrouillé : lance une partie en mode Histoire et regarde la cinématique jusqu\'au bout' : '';
+    if (on && !b.querySelector('.lock-badge')) b.insertAdjacentHTML('beforeend', `<span class="lock-badge">${ico('lock')}</span>`);
+  }
+}
+
 function openScreen(name) {
+  if (LOCKED_PAGES[name] && pagesLocked()) { // premier lancement : page verrouillée
+    toast(`${ico('lock')} Lance une partie en mode Histoire et regarde la cinématique jusqu'au bout pour débloquer cette page.`);
+    const b = $(LOCKED_PAGES[name]);
+    b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+    return;
+  }
   if (name !== 'menu' || state !== 'menu') $('test-tools').classList.add('hidden'); // outils de test : cachés en quittant le menu
   if (state === 'character' && name !== 'character') charMode = 'story'; // en quittant la page Personnages : retour à l'onglet Mode Histoire
   state = name;
   playMusic('menu'); // tous les écrans ouverts ici font partie du menu
-  if (name === 'menu') { fullscreenHintOnce(); applyGiftLink(); refreshCoins(); refreshMenuChest(); refreshNewDots(); renderScoreboard(); if (typeof refreshAchDot === 'function') refreshAchDot(); }
+  if (name === 'menu') { refreshMenuLocks(); fullscreenHintOnce(); applyGiftLink(); refreshCoins(); refreshMenuChest(); refreshNewDots(); renderScoreboard(); if (typeof refreshAchDot === 'function') refreshAchDot(); }
   if (name === 'modeselect') { buildModeMenu(); $('tc-done').classList.toggle('hidden', !SAVE.tutorialDone); } // modes.js, tutorial.js
   if (name === 'weaponselect') { const m = modeById(gameMode); $('ws-mode').innerHTML = `${ico(m.icon)} ${m.name}`; $('ws-mode').style.setProperty('--mc', m.color); }
   if (name === 'weaponselect') { buildWeaponMenu(); $('weapons').scrollLeft = 0; requestAnimationFrame(refreshWeaponNav); } // après l'affichage de l'écran
@@ -1200,7 +1222,11 @@ $('btn-achievements').onclick = () => openScreen('achievements');
 /* ---------- Aide : onglets Contrôles / Comment jouer / Histoire ---------- */
 let helpTab = 'controls';
 function renderHelp() {
-  if (helpTab === 'story') $('help-story').innerHTML = LORE.map(s => `<section><h3>${s.title}</h3><p>${s.text}</p></section>`).join('');
+  if (helpTab === 'story') {
+    $('help-story').innerHTML = `<button id="replay-cine" class="replay-cine" type="button">${ico('play')} Revoir la cinématique</button>` +
+      LORE.map(s => `<section><h3>${s.title}</h3><p>${s.text}</p></section>`).join('');
+    $('replay-cine').onclick = () => playCinematic(() => openScreen('help')); // cinematic.js
+  }
   for (const t of document.querySelectorAll('[data-help]')) t.classList.toggle('active', t.dataset.help === helpTab);
   for (const p of document.querySelectorAll('[data-help-panel]')) p.classList.toggle('hidden', p.dataset.helpPanel !== helpTab);
 }
@@ -1230,7 +1256,7 @@ openScreen('start');
 
 // Ouverture du jeu : écran noir (déjà affiché par la page) pendant SPLASH_MS, à compter du début du chargement de la page,
 // puis l'écran « Jouer » derrière lui apparaît
-const SPLASH_MS = 500;
+const SPLASH_MS = 5000;
 $('start').inert = true; // ni clic, ni clavier, ni manette sur « Jouer » tant qu'il est caché
 $('start').classList.add('wait'); // ses animations d'entrée attendent la fin du chargement (style.css)
 

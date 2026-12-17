@@ -46,6 +46,8 @@ function defaultSave() {
     converterOff: false, // convertisseur désactivé : le jeu est terminé
     sandboxUnlocked: false, // mode Bac à sable débloqué (programme de l'ordinateur de Valentin)
     tutorialDone: false,    // didacticiel terminé au moins une fois (tutorial.js)
+    introSeen: false,       // cinématique d'introduction regardée jusqu'au bout (cinematic.js) ; sinon : « premier lancement »
+    pagesOpen: false,       // Boutique, Succès, Encyclopédie ouverts même sans la cinématique (joueur d'avant la cinématique, voir normalizeSave)
     lairVisits: 0, // visites du repère de Valentin (le dialogue change à chaque fois)
     clues: 0, // indices de l'énigme récupérés dans le repère de Valentin (0 à 4)
     scores: [],           // meilleurs scores personnels (voir leaderboard.js)
@@ -91,6 +93,8 @@ function normalizeSave(raw) {
   raw = { ...rest, loane: raw.loane || oldLoane };
   const out = {
     ...def, ...raw,
+    // Sauvegarde d'avant la cinématique, avec des parties déjà jouées : ce n'est pas un premier lancement, rien n'est verrouillé
+    pagesOpen: !!raw.pagesOpen || (raw.introSeen === undefined && (raw.stats?.runs || 0) > 0),
     weapons: Array.isArray(raw.weapons) ? renameWeapons(raw.weapons) : [],
     passives: { ...(raw.passives || {}) },
     hats: Array.isArray(raw.hats) ? raw.hats : [],
@@ -185,7 +189,7 @@ function normalizeSave(raw) {
  * - dans les menus : celui de l'onglet choisi dans la page Personnages (charMode), sinon celui du mode Histoire
  *   (boutique, coffres, repère…). Les getters equippedHat(), loaneHat()… passent tous par gearOf(). */
 let charMode = 'story'; // onglet de la page Personnages : 'story' ou 'survivor'
-const GEAR_MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'help', 'achievements', 'login', 'start']);
+const GEAR_MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'help', 'achievements', 'login', 'start', 'cinematic']); // cinematic : équipement du mode Histoire
 function gearCtx() {
   if (GEAR_MENU_STATES.has(state)) return state === 'character' && charMode === 'survivor' ? 'survivor' : 'story';
   return G?.mode === 'survivor' ? 'survivor' : 'story';

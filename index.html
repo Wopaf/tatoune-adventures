@@ -488,6 +488,14 @@
     </div>
   </div>
 
+  <!-- Cinématique d'introduction (première partie en mode Histoire, cinematic.js) -->
+  <div id="cine" class="overlay cine hidden">
+    <canvas id="cine-canvas"></canvas>
+    <div class="cine-bar top"></div>
+    <div class="cine-bar bottom"><p id="cine-text" class="cine-text"></p></div>
+    <button id="cine-skip" class="cine-skip" type="button">Passer <kbd>Échap</kbd></button>
+  </div>
+
   <!-- Dialogue de début de partie -->
   <div id="dialogue" class="overlay dialogue hidden">
     <div class="dlg-stage">
@@ -777,6 +785,7 @@
   <script src="js/lair.js"></script>
   <script src="js/computer.js"></script>
   <script src="js/story.js"></script>
+  <script src="js/cinematic.js"></script>
   <script src="js/codex.js"></script>
   <script src="js/chest.js"></script>
   <script src="js/menu.js"></script>

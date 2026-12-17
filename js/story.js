@@ -42,9 +42,10 @@ const LORE = [
   },
   {
     title: '<svg class="ico i-top-hat"><use href="#i-top-hat"/></svg> Valentin le Techno-Sorcier',
-    text: `On l'appelle <b>Valentin le Techno-Sorcier</b>. Autrefois inventeur brillant et solitaire, mi-ingénieur mi-magicien, il a passé sa vie enfermé dans son laboratoire sous la colline,
-    à regarder par la fenêtre cette famille qui riait sans lui. Sa jalousie est devenue une obsession :
-    <i>« Si je ne peux pas avoir de famille, alors j'en fabriquerai une. Une famille parfaite. Une famille qui obéit. »</i>`,
+    text: `On l'appelle <b>Valentin le Techno-Sorcier</b>. Inventeur brillant, mi-ingénieur mi-magicien, il vit enfermé dans son laboratoire sous la colline.
+    De sa fenêtre, il observe la famille de Tatoune : chacun y excelle dans un domaine, et tous sont heureux.
+    Pour Valentin, c'est à la fois une aubaine et une insulte : des originaux parfaits pour ses clones… et des rires qu'il ne supporte plus d'entendre.
+    <i>« Je les copierai encore et encore. Et plus personne ne rira dans cette maison. »</i>`,
   },
   {
     title: '<svg class="ico i-flask-conical"><use href="#i-flask-conical"/></svg> La Fabrique',
@@ -77,7 +78,7 @@ const LORE = [
     title: '<svg class="ico i-target"><use href="#i-target"/></svg> La quête',
     text: `Chaque copie détruite affaiblit le Duplicateur. Si Tatoune tient assez longtemps face aux vagues,
     la Fabrique finira par s'enrayer… et le chemin vers les capsules, sous la colline, s'ouvrira.
-    Une famille, ça ne se fabrique pas. <b>Ça se protège.</b>`,
+    Tatoune et Loane sont prêts : <b>toujours partants pour l'aventure !</b>`,
   },
   {
     title: '<svg class="ico i-zap"><use href="#i-zap"/></svg> Le combat final',
@@ -146,10 +147,10 @@ const DIALOGUES = [
     cond: s => s.runs >= 2,
     lines: [
       ['tatoune', 'Pourquoi tu fais tout ça ?'],
-      ['mechant', 'Parce que toi, tu as une famille qui t\'aime. Moi, je n\'avais que mes machines.'],
-      ['mechant', 'Alors j\'ai décidé de fabriquer la mienne. Plus grande. Plus obéissante. Meilleure.'],
-      ['tatoune', 'Une famille, ça ne se fabrique pas. Ça se protège.'],
-      ['loane', 'Et la nôtre se défend. Tu vas t\'en rendre compte.'],
+      ['mechant', 'Parce que ta famille est exceptionnelle. Chacun est le meilleur dans son domaine : des originaux parfaits pour mes clones.'],
+      ['mechant', 'Et puis vous êtes tous tellement… heureux. Ça m\'insupporte. Mes copies, elles, ne rient jamais.'],
+      ['tatoune', 'Nous, on rit. Et on est toujours partants pour l\'aventure !'],
+      ['loane', 'Même quand l\'aventure, c\'est te battre. Tu vas t\'en rendre compte.'],
       ['mechant', 'Belles paroles. Voyons combien de vagues elles tiennent.'],
     ],
   },

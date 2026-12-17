@@ -182,6 +182,11 @@ function onKey(code) {
     if (code === 'Escape' || code === 'Enter' || code === 'NumpadEnter') endDeath();
     return;
   }
+  if (state === 'cinematic') { // cinématique d'introduction : Échap / Entrée pour la passer, Espace pour le plan suivant (cinematic.js)
+    if (code === 'Escape' || code === 'Enter' || code === 'NumpadEnter') endCinematic();
+    else if (code === 'Space') cineSkipShot();
+    return;
+  }
   if (state === 'clues') { // repère : panneau des énigmes
     if (code === 'KeyF' || code === 'Escape') toggleCluePanel(false);
     return;
@@ -483,7 +488,9 @@ function startGame(w) {
     state = 'playing';
     showBanner('Vague 1');
   };
-  startDialogue(pickDialogue(), begin);
+  const talk = () => { playMusic('game'); startDialogue(pickDialogue(), begin); };
+  if (G.mode === 'story' && shouldPlayIntro()) playCinematic(talk); // cinematic.js : une seule fois
+  else talk();
 }
 
 function gameOver(abandoned = false) {
@@ -3759,7 +3766,7 @@ function drawAmmoRing(R, reloading) {
 
 // Derrière ces écrans, le terrain ne bouge pas : inutile de le redessiner 60 fois par seconde.
 // Menus : un seul dessin à l'ouverture. Partie figée : 4 par seconde suffisent.
-const MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'help', 'achievements', 'login', 'start']);
+const MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'help', 'achievements', 'login', 'start', 'cinematic']);
 const FROZEN_STATES = new Set(['paused', 'levelup', 'gameover']);
 const FROZEN_REDRAW_MS = 250;
 let drawnAt = 0;

@@ -97,6 +97,7 @@ function padPoll(now) {
 
   if (state === 'playing') padGame(p, L, R, dx, dy, pressed, down);
   else if (state === 'dying') { if (pressed(PAD.START)) onKey('Escape'); } // passe la scène de mort
+  else if (state === 'cinematic') { if (pressed(PAD.START)) onKey('Escape'); else if (pressed(PAD.A)) onKey('Space'); } // cinématique : passer / plan suivant
   else padMenu(dt, L, R, dx, dy, pressed);
 
   for (let i = 0; i < p.buttons.length; i++) padPrev[i] = down(i);
