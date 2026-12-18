@@ -169,7 +169,8 @@ function normalizeSave(raw) {
   // Équipement du mode Survivor. Première fois : copie de l'équipement actuel (et du personnage choisi avant, s'il y en avait un)
   const gear = (g, slot, story) => {
     const str = v => (typeof v === 'string' ? v : null);
-    if (g && typeof g === 'object') return { hero: str(g.hero) || slot, hat: hatId(str(g.hat)), outfit: outfitId(str(g.outfit)), glass: str(g.glass) };
+    // Le Minion n'est plus jouable : une sauvegarde qui l'avait choisi reprend la tête du personnage
+    if (g && typeof g === 'object') return { hero: (g.hero !== 'minion' && str(g.hero)) || slot, hat: hatId(str(g.hat)), outfit: outfitId(str(g.outfit)), glass: str(g.glass) };
     return { hero: str(raw.survivorHeroes?.[slot]) || slot, hat: story.hat, outfit: story.outfit, glass: story.glass };
   };
   out.survivorGear = {

@@ -34,15 +34,25 @@ function buildModeMenu() {
       <div class="icon">${ico(m.icon)}</div>
       <div class="name">${m.name}</div>
       <div class="desc">${m.desc}</div>
+      ${m.id === 'story' ? storyDifficultyHtml() : ''}
       <div class="special">${firstRun ? `${ico('lock')} Regarde d'abord la cinématique du mode Histoire` : locked ? `${ico('lock')} À débloquer sur l'ordinateur de Valentin` : modeRecord(m.id)}</div>
       <div class="mode-go">${locked ? `${ico('lock')} Verrouillé` : `Jouer ${ico('chevron-right')}`}</div>`;
-    card.onclick = () => {
-      if (firstRun) { playSfx('click'); toast(`${ico('lock')} Le mode Survivor est verrouillé : lance une partie en mode Histoire et regarde la cinématique jusqu'au bout.`); return; }
-      if (locked) { playSfx('click'); toast(`${ico('lock')} Le Bac à sable est verrouillé : trouve le programme « Débloqué Bac à sable » sur l'ordinateur de Valentin.`); return; }
+    card.onclick = () => { // le clic est joué par audio.js (CLICKABLE), comme pour les autres cartes
+      if (firstRun) { toast(`${ico('lock')} Le mode Survivor est verrouillé : lance une partie en mode Histoire et regarde la cinématique jusqu'au bout.`); return; }
+      if (locked) { toast(`${ico('lock')} Le Bac à sable est verrouillé : trouve le programme « Débloqué Bac à sable » sur l'ordinateur de Valentin.`); return; }
       chooseMode(m.id);
     };
     box.appendChild(card);
   }
+}
+
+/* Carte Histoire : jauge de difficulté en 5 segments, un de plus par partie terminée (victoire contre Valentin),
+ * comme la difficulté réelle (G.ramp, STORY_RAMP_* dans game.js) */
+function storyDifficultyHtml() {
+  const n = Math.min(SAVE.stats.wins || 0, STORY_RAMP_MAX_WINS);
+  const segs = Array.from({ length: STORY_RAMP_MAX_WINS }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('');
+  return `<div class="mode-diff" title="La difficulté augmente à chaque partie terminée (${STORY_RAMP_MAX_WINS} fois au plus) : plus d'ennemis, boss plus résistants">
+    <span class="md-label">Difficulté</span><span class="md-gauge">${segs}</span><b class="md-val">${n} / ${STORY_RAMP_MAX_WINS}</b></div>`;
 }
 
 // Petite ligne de record en bas de chaque carte
@@ -119,7 +129,7 @@ function updateSurvivor(dt) {
     const key = pick(['therese', 'jeje']);
     spawnAtEdge(key);
     playSfx('boss');
-    showBanner(`${ENEMY_TYPES[key].name} débarque !`);
+    showBanner(`${ENEMY_TYPES[key].name} débarque !`, true);
     catEvent('boss');
   }
 }

@@ -24,8 +24,12 @@
  * singularity : sphère qui s'arrête sur le premier ennemi touché (ou en fin de portée) et devient un trou noir
  *             qui aspire les ennemis et les blesse pendant 2 s, puis implose (game.js : updateWells)
  *
+ * duck      : Lance Canard Robotisé : les projectiles sont des canards robots (dessin : drawDuckBullet, guns.js)
+ * seek      : distance (px) à laquelle un projectile à tête chercheuse repère un ennemi (300 par défaut)
+ *
  * starter   : true = disponible dès le départ
  * price     : prix en pièces dans la boutique (armes non starter)
+ * secret    : arme secrète, absente de la boutique : elle se trouve sur l'établi du repère de Valentin (lair.js)
  * (les id ne changent pas : ils sont enregistrés dans les sauvegardes)
  */
 const WEAPONS = [
@@ -54,7 +58,7 @@ const WEAPONS = [
     mag: 35, reload: 1.8,
   },
   {
-    id: 'sniper', name: 'Sniper à Plasma', icon: 'target', price: 700,
+    id: 'sniper', name: 'Sniper à Plasma', icon: 'target', price: 800,
     desc: 'Un seul tir de plasma surchargé, puis il faut recharger. Chaque coup compte : il transperce tout.',
     special: '1 munition · Traverse 3 ennemis · Critique +20%',
     damage: 55, fireRate: 1, speed: 1900, // dégâts : 80 avant (DPS bien au-dessus des autres armes une fois le rechargement accéléré)
@@ -63,7 +67,7 @@ const WEAPONS = [
     mag: 1, reload: 1.1, // (avant : 1.5)
   },
   {
-    id: 'grenade', name: 'Lance-Plasma', icon: 'bomb', price: 1000,
+    id: 'grenade', name: 'Lance-Plasma', icon: 'bomb', price: 1600,
     desc: 'De grosses boules de plasma lentes qui explosent sur une très large zone à l\'impact ou en fin de course.',
     special: 'Très grande explosion',
     damage: 34, fireRate: 0.6, speed: 600, spread: 0.06, pellets: 1, pierce: 0,
@@ -71,7 +75,15 @@ const WEAPONS = [
     mag: 5, reload: 2.2,
   },
   {
-    id: 'tesla', name: 'Arc Tesla', icon: 'zap', price: 1300,
+    id: 'seeker', name: 'Lance Missile Téléguidé', icon: 'rocket', price: 1600,
+    desc: 'Une salve de missiles téléguidés qui foncent seuls sur l\'ennemi le plus proche.',
+    special: 'Téléguidé · 3 missiles',
+    damage: 11, fireRate: 1.5, speed: 620, spread: 0.8, pellets: 3, pierce: 0, homing: 5, seek: 600,
+    range: 1100, size: 5, crit: 0, knock: 50, explosion: 35, color: '#ffe23f',
+    mag: 10, reload: 1.8,
+  },
+  {
+    id: 'tesla', name: 'Arc Tesla', icon: 'zap', price: 2400,
     desc: 'Un arc électrique qui frappe instantanément l\'ennemi visé puis saute d\'ennemi en ennemi. Idéal contre les groupes.',
     special: 'Arc instantané · 3 sauts',
     damage: 11, fireRate: 2.5, speed: 0, spread: 0, pellets: 1, pierce: 0,
@@ -81,7 +93,7 @@ const WEAPONS = [
   },
   {
     // id 'disc' gardé : c'était le Disque Boomerang, les sauvegardes qui l'ont achetée récupèrent ce canon
-    id: 'disc', name: 'Canon à Singularité', icon: 'orbit', price: 1500,
+    id: 'disc', name: 'Canon à Singularité', icon: 'orbit', price: 2400,
     desc: 'Tire une sphère lente qui s\'arrête sur le premier ennemi touché et devient un mini trou noir : pendant 2 s, il aspire les ennemis proches et les blesse, puis il implose.',
     special: 'Trou noir · Aspire les ennemis',
     damage: 12, fireRate: 0.9, speed: 430, spread: 0, pellets: 1, pierce: 0, singularity: true,
@@ -89,11 +101,16 @@ const WEAPONS = [
     mag: 3, reload: 1.8,
   },
   {
-    id: 'seeker', name: 'Lance Missile Téléguidé', icon: 'rocket', price: 1800,
-    desc: 'Une salve de missiles téléguidés qui foncent seuls sur l\'ennemi le plus proche.',
-    special: 'Téléguidé · 3 missiles',
-    damage: 11, fireRate: 1.5, speed: 620, spread: 0.8, pellets: 3, pierce: 0, homing: 5,
-    range: 700, size: 5, crit: 0, knock: 50, explosion: 35, color: '#ffe23f',
-    mag: 10, reload: 1.8,
+    // Arme secrète : sur l'établi du repère de Valentin (lair.js). Les canards sont des balles comme les autres :
+    // tous les atouts s'appliquent (dégâts, taille, projectiles en plus, perforation, ricochets…)
+    id: 'duck', name: 'Lance Canard Robotisé', icon: 'sparkles', secret: true,
+    desc: 'Le prototype secret de Valentin : une rafale de canards robots jaunes qui se dandinent tout seuls jusqu\'à l\'ennemi le plus proche et le percutent.',
+    special: 'Canards autoguidés · Cadence élevée',
+    damage: 18, fireRate: 3, speed: 330, spread: 0.35, pellets: 1, pierce: 0, homing: 6, seek: 650, duck: true,
+    range: 900, size: 9, crit: 0, knock: 70, explosion: 0, color: '#ffd23f', // pas d'explosion : seulement les dégâts du coup (avant : 1,3 tir/s, explosion 120)
+    mag: 20, reload: 1.8, // chargeur : 6 puis 12 avant
   },
 ];
+
+// Comment obtenir une arme verrouillée (choix de l'arme, râtelier, encyclopédie)
+const weaponUnlockHint = w => (w.secret ? `${ico('sparkles')} Arme secrète` : `${ico('shopping-cart')} Boutique : ${w.price} pièces`);

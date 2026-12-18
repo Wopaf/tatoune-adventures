@@ -55,7 +55,7 @@ const RETICLES = [
     },
   },
   {
-    id: 'dot', name: 'Point laser', price: 150,
+    id: 'dot', name: 'Point laser', price: 200,
     desc: 'Un gros point lumineux entouré d\'un fin cercle. Minimaliste, il ne cache rien.',
     draw(g, o) {
       retStroke(g, o.color, () => { g.beginPath(); g.arc(0, 0, o.gap * 0.6 + 5, 0, TAU); }, 1.6);
@@ -71,7 +71,7 @@ const RETICLES = [
     },
   },
   {
-    id: 'chevrons', name: 'Chevrons', price: 250,
+    id: 'chevrons', name: 'Chevrons', price: 200,
     desc: 'Quatre chevrons en diagonale pointés vers la cible.',
     draw(g, o) {
       retStroke(g, o.color, () => {
@@ -87,7 +87,7 @@ const RETICLES = [
     },
   },
   {
-    id: 'brackets', name: 'Crochets', price: 250,
+    id: 'brackets', name: 'Crochets', price: 200,
     desc: 'Quatre coins de cadre, comme un viseur de caméra qui fait la mise au point.',
     draw(g, o) {
       const h = o.gap + 5, l = o.arm * 0.7;
@@ -101,7 +101,7 @@ const RETICLES = [
     },
   },
   {
-    id: 'diamond', name: 'Losange', price: 300,
+    id: 'diamond', name: 'Losange', price: 200,
     desc: 'Un losange néon, dans le style des gadgets. Il s\'ouvre à chaque tir.',
     draw(g, o) {
       retStroke(g, o.color, () => retPoly(g, 4, o.gap + 7, -Math.PI / 2));
@@ -109,7 +109,7 @@ const RETICLES = [
     },
   },
   {
-    id: 'trident', name: 'Trident', price: 300,
+    id: 'trident', name: 'Trident', price: 200,
     desc: 'Trois branches seulement, dont une vers le haut : la cible reste bien dégagée.',
     draw(g, o) {
       const angles = [-Math.PI / 2, Math.PI / 6, Math.PI * 5 / 6];
@@ -118,7 +118,7 @@ const RETICLES = [
     },
   },
   {
-    id: 'scope', name: 'Lunette', price: 400,
+    id: 'scope', name: 'Lunette', price: 200,
     desc: 'Un viseur de sniper : grand cercle, croix fine à l\'intérieur et repères à l\'extérieur.',
     draw(g, o) {
       const R = o.gap + o.arm + 2;
@@ -129,7 +129,7 @@ const RETICLES = [
     },
   },
   {
-    id: 'star', name: 'Étoile', price: 450,
+    id: 'star', name: 'Étoile', price: 200,
     desc: 'Une étoile à quatre branches autour du point de visée.',
     draw(g, o) {
       const R = o.gap + o.arm, r = o.gap * 0.45 + 3, rot = -Math.PI / 2; // pointe vers le haut, fixe
@@ -145,7 +145,7 @@ const RETICLES = [
     },
   },
   {
-    id: 'hex', name: 'Hexagone', price: 500,
+    id: 'hex', name: 'Hexagone', price: 200,
     desc: 'Un hexagone tech autour du point de visée.',
     draw(g, o) {
       retStroke(g, o.color, () => retPoly(g, 6, o.gap + 7, 0), 2.6);
@@ -154,7 +154,7 @@ const RETICLES = [
     },
   },
   {
-    id: 'bullseye', name: 'Cible', price: 600,
+    id: 'bullseye', name: 'Cible', price: 200,
     desc: 'Deux anneaux concentriques et un point rouge au centre, comme une vraie cible.',
     draw(g, o) {
       retStroke(g, o.color, () => { g.beginPath(); g.arc(0, 0, o.gap + 3, 0, TAU); }, 2.2);
@@ -163,7 +163,7 @@ const RETICLES = [
     },
   },
   {
-    id: 'holo', name: 'Viseur holo', price: 550,
+    id: 'holo', name: 'Viseur holo', price: 200,
     desc: 'Un viseur de pilote futuriste : deux arcs latéraux, des graduations en haut et en bas, un losange au centre.',
     draw(g, o) {
       const R = o.gap + 5;

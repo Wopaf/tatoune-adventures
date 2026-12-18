@@ -55,7 +55,7 @@ const HATS = [
     },
   },
   {
-    id: 'beanie', name: 'Bonnet', price: 200,
+    id: 'beanie', name: 'Bonnet', price: 160,
     desc: 'Un bonnet tricoté par Thérèse (l\'originale), avec un gros pompon. Chaud, doux et très stylé.',
     draw(u, white) {
       hatStroke(u);
@@ -79,7 +79,7 @@ const HATS = [
     },
   },
   {
-    id: 'cowboy', name: 'Chapeau de cowboy', price: 350,
+    id: 'cowboy', name: 'Chapeau de cowboy', price: 190,
     desc: 'Le shérif de la famille est arrivé. Les copies n\'ont qu\'à bien se tenir.',
     draw(u, white) {
       hatStroke(u);
@@ -107,7 +107,7 @@ const HATS = [
     },
   },
   {
-    id: 'pirate', name: 'Chapeau de pirate', price: 450,
+    id: 'pirate', name: 'Chapeau de pirate', price: 210,
     desc: 'Un tricorne noir à liseré doré, avec une tête de mort. À l\'abordage des clones !',
     draw(u, white) {
       hatStroke(u);
@@ -141,7 +141,7 @@ const HATS = [
     },
   },
   {
-    id: 'viking', name: 'Casque viking', price: 600, iconScale: 0.85,
+    id: 'viking', name: 'Casque viking', price: 240, iconScale: 0.85,
     desc: 'Un casque en acier avec deux grandes cornes. Jéjé (le vrai) le prête pour les grandes occasions.',
     draw(u, white) {
       hatStroke(u);
@@ -168,7 +168,7 @@ const HATS = [
     },
   },
   {
-    id: 'crown', name: 'Couronne', price: 900,
+    id: 'crown', name: 'Couronne', price: 300,
     desc: 'La couronne du roi (ou de la reine) de l\'arène. Réservée aux plus grands chasseurs de clones.',
     draw(u, white) {
       hatStroke(u);
@@ -198,7 +198,7 @@ const HATS = [
     },
   },
   {
-    id: 'beret', name: 'Béret', price: 180,
+    id: 'beret', name: 'Béret', price: 160,
     desc: 'Le béret bordeaux de l\'artiste. Parfait pour peindre l\'arène aux couleurs de la victoire.',
     draw(u, white) {
       hatStroke(u);
@@ -212,7 +212,7 @@ const HATS = [
     },
   },
   {
-    id: 'party', name: 'Chapeau de fête', price: 220,
+    id: 'party', name: 'Chapeau de fête', price: 160,
     desc: 'Un cône rayé avec un pompon, sorti tout droit d\'un anniversaire. Chaque vague est une fête !',
     draw(u, white) {
       hatStroke(u);
@@ -237,7 +237,7 @@ const HATS = [
     },
   },
   {
-    id: 'straw', name: 'Chapeau de paille', price: 250,
+    id: 'straw', name: 'Chapeau de paille', price: 170,
     desc: 'Un grand chapeau de paille avec un ruban rouge. Idéal pour survivre sous le soleil (et sous les balles).',
     draw(u, white) {
       hatStroke(u);
@@ -258,7 +258,7 @@ const HATS = [
     },
   },
   {
-    id: 'chef', name: 'Toque de chef', price: 300,
+    id: 'chef', name: 'Toque de chef', price: 180,
     desc: 'La toque du grand chef. Au menu ce soir : de la purée de clones.',
     draw(u, white) {
       hatStroke(u);
@@ -279,32 +279,49 @@ const HATS = [
     },
   },
   {
-    id: 'hardhat', name: 'Casque de chantier', price: 400,
-    desc: 'Casque jaune homologué. Protège des chutes de briques… et donne un air très sérieux.',
+    // id 'hardhat' gardé (c'était le Casque de chantier) : les sauvegardes qui l'ont acheté récupèrent ce masque
+    id: 'hardhat', name: 'Masque de fantôme', price: 200, iconScale: 0.8, iconY: -0.45,
+    desc: 'Un drap blanc sur la tête, deux grands yeux noirs et une petite bouche ronde. Bouh ! Va avec la Tenue de fantôme.',
     draw(u, white) {
-      hatStroke(u);
-      // Visière
-      ctx.fillStyle = white || '#f9a825';
-      ctx.beginPath(); ctx.ellipse(0, -u * 0.55, u * 0.98, u * 0.14, 0, 0, TAU); ctx.fill(); ctx.stroke();
-      // Dôme
-      ctx.fillStyle = white || '#fdd835';
-      ctx.beginPath(); ctx.ellipse(0, -u * 0.6, u * 0.78, u * 0.62, 0, Math.PI, TAU); ctx.closePath(); ctx.fill(); ctx.stroke();
-      // Arête centrale
-      ctx.fillStyle = white || '#f9a825';
-      roundRectPath(-u * 0.13, -u * 1.2, u * 0.26, u * 0.6, u * 0.1); ctx.fill(); ctx.stroke();
+      // Drap : couvre toute la tête et retombe en vagues sur les épaules
+      const sheet = () => {
+        ctx.beginPath();
+        ctx.moveTo(-u * 0.98, u * 0.95);
+        ctx.quadraticCurveTo(-u * 1.0, -u * 0.2, -u * 0.8, -u * 0.62);
+        ctx.quadraticCurveTo(0, -u * 1.42, u * 0.8, -u * 0.62);
+        ctx.quadraticCurveTo(u * 1.0, -u * 0.2, u * 0.98, u * 0.95);
+        const ph = ANIM_T * 3;
+        for (let i = 0; i < 4; i++) { // bord ondulé
+          const x0 = u * 0.98 - (u * 1.96 * i) / 4, x1 = x0 - (u * 1.96) / 4;
+          ctx.quadraticCurveTo((x0 + x1) / 2, u * (1.12 + 0.04 * Math.sin(ph + i * 1.7)), x1, u * 0.95);
+        }
+        ctx.closePath();
+      };
+      sheet(); ctx.fillStyle = white || '#eef2ff'; ctx.fill();
       if (!white) {
-        ctx.fillStyle = 'rgba(255,255,255,.5)';
-        ctx.beginPath(); ctx.ellipse(-u * 0.42, -u * 0.9, u * 0.12, u * 0.06, -0.6, 0, TAU); ctx.fill();
+        ctx.save(); sheet(); ctx.clip();
+        ctx.fillStyle = 'rgba(160, 190, 255, 0.35)'; ctx.beginPath(); ctx.ellipse(u * 0.55, u * 0.3, u * 0.2, u * 0.45, 0.15, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)'; ctx.beginPath(); ctx.ellipse(-u * 0.45, -u * 0.6, u * 0.16, u * 0.08, -0.5, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+      hatStroke(u); sheet(); ctx.stroke();
+      // Grands yeux noirs et bouche ronde
+      if (!white) {
+        ctx.fillStyle = '#1a1a1a';
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * u * 0.3, -u * 0.08, u * 0.14, u * 0.21, 0, 0, TAU); ctx.fill(); }
+        ctx.beginPath(); ctx.ellipse(0, u * 0.38, u * 0.1, u * 0.13, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * u * 0.3 - u * 0.04, -u * 0.16, u * 0.045, 0, TAU); ctx.fill(); }
       }
     },
   },
   {
-    id: 'wizard', name: 'Chapeau de sorcier', price: 700,
+    id: 'wizard', name: 'Chapeau de sorcier', price: 260,
     desc: 'Un chapeau pointu étoilé. Valentin n\'est pas le seul à connaître la magie !',
     draw(u, white) {
       hatStroke(u);
       // Cône à pointe tombante
-      ctx.fillStyle = white || '#3949ab';
+      ctx.fillStyle = white || '#123a4a'; // bleu nuit de la Robe d'académie de magie
       ctx.beginPath();
       ctx.moveTo(-u * 0.6, -u * 0.6);
       ctx.quadraticCurveTo(-u * 0.25, -u * 1.3, u * 0.1, -u * 1.85);
@@ -312,11 +329,15 @@ const HATS = [
       ctx.quadraticCurveTo(u * 0.3, -u * 1.45, u * 0.6, -u * 0.6);
       ctx.closePath(); ctx.fill(); ctx.stroke();
       // Bord
-      ctx.fillStyle = white || '#283593';
+      ctx.fillStyle = white || '#0b2330';
       ctx.beginPath(); ctx.ellipse(0, -u * 0.58, u * 1.1, u * 0.2, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      if (!white) { // ruban violet, comme le liseré de la robe
+        ctx.fillStyle = '#b48cff';
+        ctx.beginPath(); ctx.moveTo(-u * 0.57, -u * 0.66); ctx.lineTo(u * 0.57, -u * 0.66); ctx.lineTo(u * 0.53, -u * 0.8); ctx.lineTo(-u * 0.5, -u * 0.8); ctx.closePath(); ctx.fill();
+      }
       if (!white) {
         // Étoiles
-        ctx.fillStyle = '#ffe23f';
+        ctx.fillStyle = '#ffe9a3'; // étoiles de la robe
         const star = (sx, sy, sr) => {
           ctx.beginPath();
           for (let k = 0; k < 10; k++) {
@@ -332,7 +353,7 @@ const HATS = [
     },
   },
   {
-    id: 'bucket', name: 'Bob', price: 160,
+    id: 'bucket', name: 'Bob', price: 150,
     desc: 'Le bob beige des vacances au camping. Discret, confortable, increvable.',
     draw(u, white) {
       hatStroke(u);
@@ -356,7 +377,7 @@ const HATS = [
     },
   },
   {
-    id: 'ninja', name: 'Bandeau de ninja', price: 170,
+    id: 'ninja', name: 'Bandeau de ninja', price: 150,
     desc: 'Un bandeau rouge noué derrière la tête. Rapide, silencieux… enfin, sauf quand il tire.',
     draw(u, white) {
       hatStroke(u);
@@ -381,7 +402,7 @@ const HATS = [
     },
   },
   {
-    id: 'flowers', name: 'Couronne de fleurs', price: 280,
+    id: 'flowers', name: 'Couronne de fleurs', price: 180,
     desc: 'Une couronne de fleurs fraîches cueillies dans le jardin de Thérèse. Le printemps en pleine bataille.',
     draw(u, white) {
       hatStroke(u);
@@ -405,7 +426,7 @@ const HATS = [
     },
   },
   {
-    id: 'cat', name: 'Oreilles de chat', price: 240,
+    id: 'cat', name: 'Oreilles de chat', price: 170, iconScale: 0.88,
     desc: 'Un serre-tête avec deux oreilles de chat. Miaou… et feu à volonté.',
     draw(u, white) {
       hatStroke(u);
@@ -418,19 +439,19 @@ const HATS = [
       for (const sx of [-1, 1]) {
         ctx.fillStyle = white || '#424242';
         ctx.beginPath();
-        ctx.moveTo(sx * u * 0.62, -u * 0.72); ctx.lineTo(sx * u * 0.6, -u * 1.38); ctx.lineTo(sx * u * 0.18, -u * 0.95);
+        ctx.moveTo(sx * u * 0.74, -u * 0.6); ctx.lineTo(sx * u * 0.72, -u * 1.7); ctx.lineTo(sx * u * 0.08, -u * 0.98); // grandes oreilles
         ctx.closePath(); ctx.fill(); ctx.stroke();
         if (!white) {
           ctx.fillStyle = '#f48fb1';
           ctx.beginPath();
-          ctx.moveTo(sx * u * 0.55, -u * 0.82); ctx.lineTo(sx * u * 0.55, -u * 1.2); ctx.lineTo(sx * u * 0.3, -u * 0.96);
+          ctx.moveTo(sx * u * 0.62, -u * 0.78); ctx.lineTo(sx * u * 0.62, -u * 1.42); ctx.lineTo(sx * u * 0.26, -u * 1.0);
           ctx.closePath(); ctx.fill();
         }
       }
     },
   },
   {
-    id: 'propeller', name: 'Casquette à hélice', price: 360,
+    id: 'propeller', name: 'Casquette à hélice', price: 190,
     desc: 'Une casquette multicolore avec une hélice qui tourne pour de vrai. Ne fait pas voler, malheureusement.',
     draw(u, white) {
       hatStroke(u);
@@ -458,7 +479,7 @@ const HATS = [
     },
   },
   {
-    id: 'santa', name: 'Bonnet de Noël', price: 380,
+    id: 'santa', name: 'Bonnet de Noël', price: 200,
     desc: 'Le bonnet rouge et blanc des fêtes. Les clones reçoivent du plomb en cadeau.',
     draw(u, white) {
       hatStroke(u);
@@ -475,29 +496,47 @@ const HATS = [
     },
   },
   {
-    id: 'firefighter', name: 'Casque de pompier', price: 420,
-    desc: 'Le casque rouge des pompiers, avec son insigne doré. Pour éteindre l\'incendie… de clones.',
+    // id 'firefighter' gardé (c'était le Casque de pompier) : les sauvegardes qui l'ont acheté récupèrent ce masque
+    id: 'firefighter', name: 'Masque du petit cyclope jaune', price: 200, iconScale: 0.8, iconY: -0.45,
+    desc: 'Une grosse tête jaune toute ronde et un seul œil derrière une énorme lunette. Banane ?',
     draw(u, white) {
-      hatStroke(u);
-      // Large bord (plus long à l'arrière)
-      ctx.fillStyle = white || '#b71c1c';
-      ctx.beginPath(); ctx.ellipse(0, -u * 0.55, u * 1.05, u * 0.17, 0, 0, TAU); ctx.fill(); ctx.stroke();
-      // Dôme
-      ctx.fillStyle = white || '#e53935';
-      ctx.beginPath(); ctx.ellipse(0, -u * 0.62, u * 0.78, u * 0.6, 0, Math.PI, TAU); ctx.closePath(); ctx.fill(); ctx.stroke();
-      // Crête
-      ctx.fillStyle = white || '#c62828';
-      roundRectPath(-u * 0.08, -u * 1.26, u * 0.16, u * 0.5, u * 0.07); ctx.fill(); ctx.stroke();
-      // Insigne
-      ctx.fillStyle = white || '#ffca28';
-      ctx.beginPath();
-      ctx.moveTo(-u * 0.2, -u * 1.02); ctx.lineTo(u * 0.2, -u * 1.02); ctx.lineTo(u * 0.2, -u * 0.8);
-      ctx.lineTo(0, -u * 0.66); ctx.lineTo(-u * 0.2, -u * 0.8);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+      const Y = '#ffd83a';
+      ctx.save(); // un peu moins gros (92 %), réduit autour de l'œil
+      ctx.translate(0, -u * 0.22); ctx.scale(0.92, 0.92); ctx.translate(0, u * 0.22);
+      // Tête ronde qui recouvre tout le visage
+      const head = () => { ctx.beginPath(); ctx.arc(0, -u * 0.02, u * 1.05, 0, TAU); }; // cercle parfait (cache toute la tête une fois réduit)
+      head(); ctx.fillStyle = white || Y; ctx.fill();
+      if (!white) {
+        ctx.save(); head(); ctx.clip();
+        ctx.fillStyle = '#f0b800'; ctx.beginPath(); ctx.ellipse(u * 0.35, u * 0.75, u * 1.0, u * 0.45, 0, 0, TAU); ctx.fill(); // ombre du menton
+        ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.ellipse(-u * 0.5, -u * 0.8, u * 0.2, u * 0.09, -0.6, 0, TAU); ctx.fill(); // reflet
+        // Sangle de la lunette, d'un bord à l'autre
+        ofRect(-u * 1.1, -u * 0.32, u * 2.2, u * 0.2, '#2b2b2b'); // sangle
+        ctx.restore();
+      }
+      hatStroke(u); head(); ctx.stroke();
+      // Grosse lunette : monture argentée, verre, un seul œil qui regarde un peu partout
+      const ey = -u * 0.22, R = u * 0.42;
+      ctx.fillStyle = white || '#b9c2cc'; ctx.beginPath(); ctx.arc(0, ey, R, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = white || '#ffffff'; ctx.beginPath(); ctx.arc(0, ey, R * 0.72, 0, TAU); ctx.fill(); ctx.stroke();
+      if (!white) {
+        const lx = Math.sin(ANIM_T * 1.3) * R * 0.18, blink = Math.sin(ANIM_T * 1.9) > 0.97;
+        if (blink) ofRect(-R * 0.5, ey - u * 0.02, R, u * 0.05, '#5a3a14');
+        else {
+          ofDot(lx, ey, R * 0.34, '#7a4f1e');
+          ofDot(lx, ey, R * 0.18, '#1a1a1a');
+          ofDot(lx - R * 0.1, ey - R * 0.12, R * 0.08, '#ffffff');
+        }
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; ofDot(Math.cos(a) * R * 0.86, ey + Math.sin(a) * R * 0.86, u * 0.025, '#7d8794'); } // rivets
+        // Petit sourire
+        ctx.strokeStyle = '#5a3a14'; ctx.lineWidth = u * 0.06; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(0, u * 0.42, u * 0.2, 0.25, Math.PI - 0.25); ctx.stroke();
+      }
+      ctx.restore();
     },
   },
   {
-    id: 'sombrero', name: 'Sombrero', price: 480, iconScale: 0.72,
+    id: 'sombrero', name: 'Sombrero', price: 220, iconScale: 0.72,
     desc: 'Un immense sombrero brodé. Il fait de l\'ombre à toute l\'arène.',
     draw(u, white) {
       hatStroke(u);
@@ -524,7 +563,7 @@ const HATS = [
     },
   },
   {
-    id: 'tophat', name: 'Haut-de-forme', price: 500,
+    id: 'tophat', name: 'Haut-de-forme', price: 220,
     desc: 'Un haut-de-forme noir à ruban rouge. Très chic pour un gala… ou pour une bataille.',
     draw(u, white) {
       hatStroke(u);
@@ -544,7 +583,7 @@ const HATS = [
     },
   },
   {
-    id: 'halo', name: 'Auréole', price: 650,
+    id: 'halo', name: 'Auréole', price: 250,
     desc: 'Une auréole dorée qui flotte au-dessus de la tête. Un vrai petit ange… armé jusqu\'aux dents.',
     draw(u, white) {
       const y = -u * 1.28 + Math.sin(ANIM_T * 3) * u * 0.05; // flotte doucement
@@ -560,67 +599,95 @@ const HATS = [
   },
   /* ---------- Chapeaux futuristes ---------- */
   {
-    id: 'cyberhelm', name: 'Casque cyber', price: 550,
-    desc: 'Un casque bleu nuit avec une bande lumineuse, des écouteurs intégrés et une antenne qui clignote.',
+    // id 'cyberhelm' gardé (c'était le Casque cyber) : les sauvegardes qui l'ont acheté récupèrent ces oreilles
+    id: 'cyberhelm', name: 'Oreilles d\'elfe', price: 230, iconScale: 0.8, iconY: -0.55,
+    desc: 'Deux longues oreilles pointues de la forêt enchantée. On entend les clones arriver de très loin.',
     draw(u, white) {
-      hatStroke(u);
-      // Antenne (derrière le dôme) et sa diode rose
-      ctx.beginPath(); ctx.moveTo(u * 0.3, -u * 0.95); ctx.lineTo(u * 0.48, -u * 1.42); ctx.stroke();
-      const blink = 0.5 + 0.5 * Math.sin(ANIM_T * 5);
-      if (!white) { ctx.save(); ctx.shadowColor = '#ff2e88'; ctx.shadowBlur = u * 0.5 * blink; }
-      ctx.fillStyle = white || '#ff2e88';
-      ctx.beginPath(); ctx.arc(u * 0.48, -u * 1.45, u * 0.1, 0, TAU); ctx.fill(); ctx.stroke();
-      if (!white) ctx.restore();
-      // Dôme
-      ctx.fillStyle = white || '#26305a';
-      ctx.beginPath(); ctx.ellipse(0, -u * 0.5, u * 0.86, u * 0.62, 0, Math.PI, TAU); ctx.closePath(); ctx.fill(); ctx.stroke();
-      // Arête centrale
-      ctx.fillStyle = white || '#3a4780';
-      ctx.beginPath(); ctx.moveTo(-u * 0.12, -u * 0.52); ctx.lineTo(-u * 0.06, -u * 1.1); ctx.lineTo(u * 0.06, -u * 1.1); ctx.lineTo(u * 0.12, -u * 0.52); ctx.closePath(); ctx.fill();
-      // Bande lumineuse cyan à la base
-      if (!white) { ctx.save(); ctx.shadowColor = '#22e4ff'; ctx.shadowBlur = u * 0.4; }
-      ctx.fillStyle = white || '#22e4ff';
-      roundRectPath(-u * 0.84, -u * 0.66, u * 1.68, u * 0.14, u * 0.07); ctx.fill();
-      if (!white) ctx.restore();
-      roundRectPath(-u * 0.84, -u * 0.66, u * 1.68, u * 0.14, u * 0.07); ctx.stroke();
-      // Écouteurs sur les côtés
-      for (const sx of [-1, 1]) {
-        ctx.fillStyle = white || '#1a2142';
-        ctx.beginPath(); ctx.ellipse(sx * u * 0.84, -u * 0.5, u * 0.16, u * 0.22, 0, 0, TAU); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = white || '#22e4ff';
-        ctx.beginPath(); ctx.arc(sx * u * 0.84, -u * 0.5, u * 0.06, 0, TAU); ctx.fill();
+      // Oreilles pointues qui sortent des côtés de la tête, à hauteur des yeux ; elles frémissent un peu
+      for (const s of [-1, 1]) {
+        const wig = Math.sin(ANIM_T * 3 + (s > 0 ? 1.5 : 0)) * 0.04;
+        ctx.save();
+        ctx.translate(s * u * 0.72, u * 0.04); // un peu plus resserrées et plus basses (0.78 / -0.05 avant)
+        ctx.rotate(s * (-0.12 + wig));
+        ctx.scale(s * 0.72, 0.72); // taille des oreilles
+        const ear = () => {
+          ctx.beginPath();
+          ctx.moveTo(-u * 0.05, -u * 0.2);
+          ctx.quadraticCurveTo(u * 0.3, -u * 0.32, u * 0.78, -u * 0.5);   // bord du haut jusqu'à la pointe
+          ctx.quadraticCurveTo(u * 0.48, -u * 0.02, u * 0.18, u * 0.26);  // bord du bas
+          ctx.quadraticCurveTo(u * 0.02, u * 0.3, -u * 0.05, u * 0.16);   // lobe
+          ctx.closePath();
+        };
+        ear(); ctx.fillStyle = white || '#f3c9a6'; ctx.fill();
+        hatStroke(u); ear(); ctx.stroke();
+        if (!white) { // creux de l'oreille
+          ctx.fillStyle = '#e8a58a';
+          ctx.beginPath(); ctx.moveTo(u * 0.06, -u * 0.12); ctx.quadraticCurveTo(u * 0.34, -u * 0.22, u * 0.58, -u * 0.38);
+          ctx.quadraticCurveTo(u * 0.34, -u * 0.04, u * 0.12, u * 0.14); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
       }
     },
   },
   {
-    id: 'visor', name: 'Visière néon', price: 750,
-    desc: 'Un bandeau high-tech et sa visière holographique relevée sur le front. Le look des pilotes du futur.',
+    // id 'visor' gardé (c'était la Visière néon) : les sauvegardes qui l'ont achetée récupèrent ce casque
+    id: 'visor', name: 'Casque de petit robot', price: 270, iconScale: 0.78, iconY: -0.45,
+    desc: 'Un dôme de robot qui recouvre toute la tête, avec un gros œil-caméra. Va parfaitement avec la Tenue de petit robot.',
     draw(u, white) {
+      const W = '#eef1f6', B = '#2f6fd6', G = '#c7cfdc';
       hatStroke(u);
-      // Visière translucide relevée, inclinée vers l'avant
-      const vis = [[-u * 0.82, -u * 0.74], [u * 0.82, -u * 0.74], [u * 0.98, -u * 1.08], [-u * 0.7, -u * 1.2]];
-      ctx.fillStyle = white || 'rgba(34, 228, 255, .45)';
-      ctx.beginPath(); vis.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath();
-      ctx.fill(); ctx.stroke();
+      // Corps du casque : dôme + cylindre qui descend jusqu'au corps
+      const body = () => {
+        ctx.beginPath();
+        ctx.moveTo(-u * 0.95, u * 0.98);
+        ctx.lineTo(-u * 0.95, -u * 0.12);
+        ctx.arc(0, -u * 0.12, u * 0.95, Math.PI, 0);
+        ctx.lineTo(u * 0.95, u * 0.98);
+        ctx.closePath();
+      };
+      body(); ctx.fillStyle = white || W; ctx.fill();
       if (!white) {
-        // Reflet et arête lumineuse rose
-        ctx.fillStyle = 'rgba(255, 255, 255, .35)';
-        ctx.beginPath(); ctx.moveTo(-u * 0.45, -u * 0.8); ctx.lineTo(-u * 0.2, -u * 0.8); ctx.lineTo(-u * 0.1, -u * 1.12); ctx.lineTo(-u * 0.35, -u * 1.15); ctx.closePath(); ctx.fill();
-        ctx.save(); ctx.shadowColor = '#ff2e88'; ctx.shadowBlur = u * 0.4;
-        ctx.strokeStyle = '#ff2e88'; ctx.lineWidth = u * 0.07;
-        ctx.beginPath(); ctx.moveTo(-u * 0.7, -u * 1.2); ctx.lineTo(u * 0.98, -u * 1.08); ctx.stroke();
+        ctx.save(); body(); ctx.clip();
+        ofRect(-u, -u * 0.18, u * 2, u * 0.12, '#8792a6');                       // jointure dôme / corps
+        for (const s of [-1, 1]) {                                               // panneaux bleus du dôme
+          ctx.fillStyle = B; ctx.beginPath(); ctx.moveTo(s * u * 0.25, -u * 0.22); ctx.lineTo(s * u * 0.4, -u * 0.8); ctx.lineTo(s * u * 0.78, -u * 0.55); ctx.lineTo(s * u * 0.88, -u * 0.22); ctx.closePath(); ctx.fill();
+        }
+        ctx.fillStyle = B; ctx.beginPath(); ctx.moveTo(-u * 0.14, -u * 0.22); ctx.lineTo(-u * 0.1, -u * 0.98); ctx.lineTo(u * 0.1, -u * 0.98); ctx.lineTo(u * 0.14, -u * 0.22); ctx.closePath(); ctx.fill();
+        ofRect(-u, u * 0.1, u * 2, u * 0.1, B);                                   // bande bleue du bas
+        for (const s of [-1, 1]) { ctx.fillStyle = G; ctx.beginPath(); ctx.roundRect(s * u * 0.6 - u * 0.2, u * 0.32, u * 0.4, u * 0.5, u * 0.05); ctx.fill(); } // trappes
+        for (let i = 0; i < 3; i++) ofRect(-u * 0.2, u * (0.36 + i * 0.14), u * 0.4, u * 0.06, '#8792a6'); // grille
+        ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-u * 0.5, -u * 0.62, u * 0.14, u * 0.06, -0.6, 0, TAU); ctx.fill(); // reflet
         ctx.restore();
-        hatStroke(u);
       }
-      // Bandeau
-      ctx.fillStyle = white || '#1c2242';
-      roundRectPath(-u * 0.88, -u * 0.8, u * 1.76, u * 0.22, u * 0.1); ctx.fill(); ctx.stroke();
-      // Diodes sur le bandeau
-      const seq = Math.floor(ANIM_T * 6) % 3;
-      [-0.45, 0, 0.45].forEach((dx, i) => {
-        ctx.fillStyle = white || (i === seq ? '#7dff6a' : '#2f6b3a');
-        ctx.beginPath(); ctx.arc(dx * u, -u * 0.69, u * 0.05, 0, TAU); ctx.fill();
-      });
+      hatStroke(u); body(); ctx.stroke();
+      // Gros œil-caméra + petit voyant qui clignote
+      ctx.fillStyle = white || '#1c2230'; ctx.beginPath(); ctx.arc(-u * 0.12, -u * 0.48, u * 0.2, 0, TAU); ctx.fill(); ctx.stroke();
+      if (!white) {
+        ctx.fillStyle = '#3b6cff'; ctx.beginPath(); ctx.arc(-u * 0.12, -u * 0.48, u * 0.11, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-u * 0.17, -u * 0.53, u * 0.04, 0, TAU); ctx.fill();
+        ofDot(u * 0.36, -u * 0.36, u * 0.07, Math.floor(ANIM_T * 2) % 2 ? '#ff4f5e' : '#5b6577');
+      }
+    },
+  },
+  {
+    id: 'moustache', name: 'Grosse moustache', price: 200, iconScale: 1.2, iconY: -1.24, // icône : moustache (sous le nez) centrée et agrandie
+    desc: 'Une énorme moustache brune aux pointes recourbées. Distinguée, élégante, et un peu chatouilleuse.',
+    draw(u, white) {
+      // Sous le nez : deux grosses touffes qui partent du milieu et se recourbent vers le haut ; elle frémit un peu
+      const y = u * 0.34, wig = Math.sin(ANIM_T * 3) * 0.03;
+      for (const s of [-1, 1]) {
+        ctx.save(); ctx.scale(s, 1); ctx.rotate(-wig);
+        ctx.beginPath();
+        ctx.moveTo(0, y - u * 0.06);
+        ctx.bezierCurveTo(u * 0.2, y - u * 0.2, u * 0.5, y - u * 0.12, u * 0.62, y - u * 0.02);
+        ctx.bezierCurveTo(u * 0.74, y + u * 0.06, u * 0.86, y - u * 0.06, u * 0.84, y - u * 0.22); // pointe recourbée
+        ctx.bezierCurveTo(u * 0.96, y - u * 0.04, u * 0.84, y + u * 0.2, u * 0.6, y + u * 0.14);
+        ctx.bezierCurveTo(u * 0.4, y + u * 0.1, u * 0.2, y + u * 0.18, 0, y + u * 0.06);
+        ctx.closePath();
+        ctx.fillStyle = white || '#5a3a22'; ctx.fill(); hatStroke(u); ctx.stroke();
+        if (!white) { ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.ellipse(u * 0.32, y - u * 0.07, u * 0.14, u * 0.03, -0.15, 0, TAU); ctx.fill(); }
+        ctx.restore();
+      }
     },
   },
 ];
@@ -629,7 +696,7 @@ HATS.sort((a, b) => a.price - b.price); // boutique et page Personnages : du moi
 /* Les chapeaux vendus en boutique. Tous les autres sont « secrets » :
    on ne peut les obtenir que dans les coffres de boss. */
 const SHOP_HAT_IDS = ['xmas-hat', 'beanie', 'straw', 'chef', 'cowboy', 'cyberhelm',
-  'pop-creatureears', 'pop-pixelcap', 'pop-feather', 'pop-mohawk', 'pop-wings', 'pop-hood']; // 12 ; les « pop- » : popculture.js
+  'pop-creatureears', 'pop-pixelcap', 'pop-feather', 'pop-mohawk', 'pop-wings', 'pop-hood']; // liste remplacée dans popculture.js : les 20 dessins les plus simples (SHOP_COUNT)
 for (const h of HATS) h.shop = SHOP_HAT_IDS.includes(h.id);
 
 const hatById = id => HATS.find(h => h.id === id) || null;
@@ -720,7 +787,7 @@ function drawHatIcon(canvas, h, size) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, size, size);
     const u = size * 0.4 * (h.iconScale || 1); // iconScale : chapeaux très larges réduits pour tenir dans l'icône
-    g.translate(size / 2, size / 2 + u * 0.92); // le chapeau (de -1,45 u à -0,4 u) est centré dans le cadre
+    g.translate(size / 2, size / 2 + u * (0.92 + (h.iconY || 0))); // le chapeau (de -1,45 u à -0,4 u) est centré dans le cadre ; iconY : masques qui descendent sur le visage
     drawHat(h, u, false);
   } finally {
     ctx = saved;

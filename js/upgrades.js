@@ -266,7 +266,7 @@ const UPGRADE_TYPES = {
                ids: ['chain', 'overload', 'highVoltage', 'storm', 'pulse', 'reloadNova', 'chargedBlades'] },
   attack:    { label: 'Puissance de feu', desc: 'Dégâts, cadence et coups critiques.',  icon: 'crosshair', color: '#ff5252',
                ids: ['dmg', 'tungsten', 'rate', 'velocity', 'crit', 'critdmg', 'bossSlayer', 'execute'] },
-  projectile: { label: 'Projectiles', desc: 'Nombre, taille et trajectoire des balles.', icon: 'split', color: '#ffc21f',
+  projectile: { label: 'Projectiles', desc: 'Nombre, taille et trajectoire des balles.', icon: 'split', color: '#ffd966', // #ffc21f avant
                ids: ['multishot', 'pierce', 'size', 'back', 'bounce', 'shards', 'laserSight'] },
   ammo:      { label: 'Munitions', desc: 'Chargeur et rechargement.',         icon: 'package', color: '#1fe0c4',
                ids: ['mag', 'shortMag', 'reload', 'lastShot', 'freshMag', 'ammoSave', 'scavenger'] },

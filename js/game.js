@@ -82,6 +82,11 @@ const SPAWN_DECAY = 0.95;        // les apparitions s'accélèrent de 5 % par va
 const SPAWN_GROUP_EVERY = 6;     // un ennemi de plus par apparition toutes les 6 vagues (avant : 4)
 const HORDE_MAX = 12;            // taille maximum des cercles d'ennemis (avant : 22 puis 18)
 const HORDE_BASE = 2;            // cercle d'ennemis : HORDE_BASE + numéro de vague (avant : 4)
+/* Mode Histoire : un peu plus dur après chaque partie gagnée (victoire contre Valentin, SAVE.stats.wins ; G.ramp) */
+const STORY_RAMP_ENEMIES = 0.06;   // +6 % d'ennemis par victoire (renforts plus fréquents, cercles plus grands)
+const STORY_RAMP_BOSS_HP = 0.08;   // +8 % de PV pour les boss (Thérèse, Jéjé… et Valentin) par victoire
+const STORY_RAMP_MAX_WINS = 5;     // 5 paliers au plus (jauge de difficulté de la carte Histoire, modes.js) : +30 % d'ennemis, +40 % de PV des boss
+const rampEnemies = () => 1 + STORY_RAMP_ENEMIES * (G.ramp || 0);
 
 // Dégâts fixes (indépendants de l'arme) des sources secondaires, multipliés par S.dmg
 const DRONE_DAMAGE = 10;   // par tir de drone
@@ -270,7 +275,7 @@ function buildWeaponMenu() {
         <div class="icon"><svg class="ico i-lock"><use href="#i-lock"/></svg></div>
         <div class="name">${w.name}</div>
         <div class="desc">Arme verrouillée.</div>
-        <div class="special"><svg class="ico i-shopping-cart"><use href="#i-shopping-cart"/></svg> Boutique : ${w.price} pièces</div>
+        <div class="special">${weaponUnlockHint(w)}</div>
         <div class="mode-go">${ico('lock')} Verrouillée</div>`;
       ui.weapons.appendChild(card);
       continue;
@@ -413,8 +418,10 @@ function renderStatGrid(el, lines) {
   el.innerHTML = lines.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
 }
 
-function showBanner(text) {
+// danger : cadre rouge (arrivée d'un boss, surcharge de Valentin)
+function showBanner(text, danger = false) {
   ui.banner.textContent = text;
+  ui.banner.classList.toggle('danger', danger);
   ui.banner.classList.remove('show');
   void ui.banner.offsetWidth; // relance l'animation
   ui.banner.classList.add('show');
@@ -443,7 +450,7 @@ function newRun(w) {
   };
   mouse.down = false;
   G = {
-    time: 0, wave: 1, waveTime: 0, waveDuration: 30, spawnTimer: 1, kills: 0, bossKills: 0,
+    time: 0, wave: 1, waveTime: 0, waveDuration: 20, spawnTimer: 1, kills: 0, bossKills: 0,
     enemies: [], bullets: [], ebullets: [], orbs: [], pickups: [],
     particles: [], texts: [], rings: [], bolts: [], wells: [], drones: [], tacs: [], guards: [], collects: [], flames: [],
     upgrades: {}, rerolls: BASE_REROLLS + passiveLvl('reroll'), pendingLevels: 0, boxes: 0,
@@ -454,6 +461,7 @@ function newRun(w) {
     finalStarted: false, won: false, victoryT: 0,
     cam: { x: 0, y: 0 },
     mode: gameMode, // story | survivor | sandbox (modes.js) | tutorial (tutorial.js)
+    ramp: gameMode === 'story' ? Math.min(SAVE.stats.wins || 0, STORY_RAMP_MAX_WINS) : 0, // victoires déjà remportées (difficulté, voir STORY_RAMP_*)
   };
   refreshUpgList();
   catReset();
@@ -759,15 +767,16 @@ function renderChoices(list) {
 function pickChoice(c) {
   if (!c.cat) { chooseUpgrade(c); return; }
   if (state !== 'levelup' || performance.now() < levelUpLockUntil) return;
-  playSfx('card');
+  playSfx('card', UPGRADE_PICK_VOL); // les cartes d'atouts de la catégorie apparaissent : son plus discret
   levelUpCat = c.cat;
   renderChoices(getChoices(CHOICE_COUNT, c.cat));
 }
 
+const UPGRADE_PICK_VOL = 0.5; // atout choisi : son « Amelioration » à moitié moins fort (le même son reste plein dans la page Personnages)
 function chooseUpgrade(u) {
   if (state !== 'levelup') return;
   if (performance.now() < levelUpLockUntil) return; // délai de sécurité pas encore écoulé
-  playSfx('upgrade');
+  playSfx('upgrade', UPGRADE_PICK_VOL);
   G.upgrades[u.id] = (G.upgrades[u.id] || 0) + 1;
   u.apply();
   G.pendingLevels--;
@@ -1123,7 +1132,7 @@ function fire(isLast) {
         bounce: S.bounce + (weapon.bounce || 0),
         slow: weapon.slow || 0, homing: weapon.homing || 0, arc: !!weapon.bounce,
         life: (weapon.range * S.range) / sp,
-        sing: !!weapon.singularity,
+        sing: !!weapon.singularity, duck: !!weapon.duck, seek: weapon.seek,
         knock: weapon.knock, critBonus: weapon.crit,
         expl, explodeOnEnd: !!weapon.explosion,
         plasma: weapon.id === 'grenade', // Lance-Plasma : son d'explosion plasma à l'impact
@@ -1169,7 +1178,9 @@ function fireArc(dirs, gx, gy, dmg, expl, bigBoom, ally = false) {
       G.bolts.push({ x1: x, y1: y, x2: cur.x, y2: cur.y, t: 0.14, dur: 0.14, color: weapon.color, w: j ? 3 : 4, alpha, tesla: true });
       if (j === 0) { playSfx(allySfx('miniHit', ally)); if (!ally) G.reticleHit = 1; } // l'arc de Tatoune touche : réticule rouge un instant
       const cx = cur.x, cy = cur.y;
-      dealDamage(cur, k, { proc: true, electric: true, knock: weapon.knock, kx: cx - x, ky: cy - y, critBonus: weapon.crit, color: weapon.color });
+      const hd = Math.hypot(cx - x, cy - y) || 1; // point d'impact : bord de l'ennemi, côté d'où vient l'arc
+      dealDamage(cur, k, { proc: true, electric: true, knock: weapon.knock, kx: cx - x, ky: cy - y, critBonus: weapon.crit, color: weapon.color,
+        hx: cx - (cx - x) / hd * cur.r * 0.7, hy: cy - (cy - y) / hd * cur.r * 0.7 });
       if (expl) explode(cx, cy, expl.r, k * expl.mult, { burn: S.combustion && S.burn > 0 });
       if (bigBoom && j === 0) lastBulletBoom(cx, cy, k);
       burst(cx, cy, weapon.color, 3, 120, 2, 0.2);
@@ -1190,6 +1201,7 @@ function spawnBullet(o) {
     proc: !!o.proc, drone: !!o.drone, color: o.color || '#fff', bigBoom: !!o.bigBoom,
     slow: o.slow || 0, homing: o.homing || 0, arc: !!o.arc,
     sing: !!o.sing, // Canon à Singularité : devient un trou noir (spawnWell)
+    duck: !!o.duck, seek: o.seek || 300, ph: Math.random() * TAU, // canard robot (Lance Canard Robotisé) : repère les ennemis jusqu'à seek px
     hit: o.hit || new Set(), dead: false, own: !!o.own, alpha: o.alpha || 1,
   });
 }
@@ -1218,6 +1230,7 @@ function spawnEnemy(key, x, y) {
   let hp = T.hp * (T.dummy ? 1 : hpScale());
   // Les boss gagnent +15% de PV à chaque apparition (en plus de la progression normale)
   if (T.boss && !T.final && G.mode === 'story') hp *= 1 + (G.wave / 5 - 1) * 0.15;
+  if (T.boss && G.mode === 'story') hp *= 1 + STORY_RAMP_BOSS_HP * (G.ramp || 0); // plus résistants après chaque victoire
   const e = {
     id: nextId++, type: T, key, x, y, r: T.r * CHAR_SCALE,
     hp, maxHp: hp,
@@ -1263,13 +1276,13 @@ function startWave() {
     spawnAtEdge('valentin');
     G.shake = 16;
     playSfx('boss');
-    showBanner(`Vague ${G.wave} — ${ENEMY_TYPES.valentin.name} entre en scène !`);
+    showBanner(`Vague ${G.wave} — ${ENEMY_TYPES.valentin.name} entre en scène !`, true);
     catEvent('final');
   } else if (G.wave % 5 === 0) {
     const key = bossForWave(G.wave);
     spawnAtEdge(key);
     playSfx('boss');
-    showBanner(`Vague ${G.wave} — ${ENEMY_TYPES[key].name} arrive !`);
+    showBanner(`Vague ${G.wave} — ${ENEMY_TYPES[key].name} arrive !`, true);
     catEvent('boss');
   } else {
     showBanner('Vague ' + G.wave);
@@ -1278,7 +1291,7 @@ function startWave() {
   // Horde : un cercle d'ennemis qui se referme
   if (G.wave >= 3) {
     const key = pick(['minival', 'runner']);
-    const n = Math.min(HORDE_MAX, HORDE_BASE + G.wave);
+    const n = Math.round(Math.min(HORDE_MAX, HORDE_BASE + G.wave) * rampEnemies()); // plus grands après chaque victoire
     const R = Math.hypot(WW, WH) / 2 + 40;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU;
@@ -1305,7 +1318,8 @@ function updateWaves(dt) {
   G.spawnTimer -= dt;
   if (G.spawnTimer <= 0) {
     // Renforts plus espacés pendant le combat final (Valentin invoque déjà ses clones)
-    G.spawnTimer += Math.max(SPAWN_MIN_INTERVAL, 1.1 * Math.pow(SPAWN_DECAY, G.wave - 1)) * (G.finalStarted ? 2 : 1);
+    // Après chaque victoire en Histoire, renforts un peu plus fréquents (rampEnemies)
+    G.spawnTimer += Math.max(SPAWN_MIN_INTERVAL, 1.1 * Math.pow(SPAWN_DECAY, G.wave - 1)) * (G.finalStarted ? 2 : 1) / rampEnemies();
     if (G.enemies.length < MAX_ENEMIES) {
       const count = Math.min(SPAWN_MAX_PER_TICK, 1 + Math.floor((G.wave - 1) / SPAWN_GROUP_EVERY));
       for (let i = 0; i < count; i++) spawnAtEdge(pickEnemyType());
@@ -1342,7 +1356,7 @@ function updateFinalBoss(e, dt, nx, ny, d, dmgScale) {
     e.overload = true;
     e.speed *= 1.3;
     G.shake = 16;
-    showBanner('Valentin passe en surcharge !');
+    showBanner('Valentin passe en surcharge !', true);
     burst(e.x, e.y, '#22e4ff', 40, 380, 4, 0.6);
   }
   const fast = e.overload ? 0.65 : 1;
@@ -1641,6 +1655,13 @@ function dealDamage(e, amount, o) {
 
   e.hp -= amount;
   e.flash = 0.07;
+  // Écrasement (drawEnemy) : relancé à chaque coup, sauf en plein milieu du précédent (tirs très rapides : il garde son rythme)
+  if (!(G.time - (e.hitT ?? -9) < HIT_SQUASH_DUR * 0.6)) {
+    e.hitT = G.time; e.hitRot = Math.random() * TAU; // hitRot : orientation de l'étoile d'impact
+    e.starT = boomSlot() ? G.time : null; // étoile seulement s'il reste de la place (MAX_BOOMS) ; l'écrasement, lui, a toujours lieu
+    // Point touché (balles, arcs), gardé par rapport à l'ennemi : sur un boss, l'étoile apparaît là (drawBossHitStar)
+    if (o.hx != null) { e.hitDx = (o.hx - e.x) * 0.8; e.hitDy = (o.hy - e.y) * 0.8; } else e.hitDx = null;
+  }
   if (e.type.dummy) trainingHit(e, amount, crit); // compteur de DPS (sandbox.js)
   if (crit) addDmgText(e.x, e.y - e.r, Math.round(amount), '#ffeb3b', 26);
   else addDmgText(e.x, e.y - e.r, Math.round(amount), o.color || '#ffffff', 19);
@@ -1762,6 +1783,7 @@ function killEnemy(e) {
   dropXp(e.x, e.y, e.xp);
   if (G.kills % 150 === 0) catEvent('kills');
   burst(e.x, e.y, T.accent || T.color, T.boss ? 40 : 8, T.boss ? 400 : 170, 3, 0.5);
+  addDeathStar(e); // étoile « BOOM » à l'endroit où il est tombé
 
   if (Math.random() < (T.boss ? 1 : 0.012)) pushPickup({ x: e.x + rand(-20, 20), y: e.y, kind: 'heart', t: 0 });
   if (Math.random() < (T.boss ? 1 : 0.004)) pushPickup({ x: e.x + rand(-20, 20), y: e.y, kind: 'magnet', t: 0 });
@@ -1978,7 +2000,7 @@ function drawSingOrb(b) {
 
 /* Missile à tête chercheuse : tourne peu à peu vers l'ennemi le plus proche */
 function steerHoming(b, dt) {
-  const t = nearestEnemy(b.x, b.y, 300, b.hit);
+  const t = nearestEnemy(b.x, b.y, b.seek || 300, b.hit);
   if (!t) return;
   const cur = Math.atan2(b.vy, b.vx), want = Math.atan2(t.y - b.y, t.x - b.x);
   let d = want - cur;
@@ -1992,7 +2014,7 @@ function onBulletHit(b, e) {
   playSfx(allySfx('miniHit', b.ally));
   if (b.own) G.reticleHit = 1; // réticule rouge un instant (balles de l'arme seulement, pas des drones)
   b.hit.add(e);
-  dealDamage(e, b.dmg, { proc: b.proc, knock: b.knock, kx: b.vx, ky: b.vy, critBonus: b.critBonus });
+  dealDamage(e, b.dmg, { proc: b.proc, knock: b.knock, kx: b.vx, ky: b.vy, critBonus: b.critBonus, hx: b.x, hy: b.y }); // hx, hy : point d'impact
   if (b.drone) droneEffects(e);
   if (b.expl) { explode(b.x, b.y, b.expl.r, b.dmg * b.expl.mult, { burn: S.combustion && S.burn > 0, sfx: allySfx(b.plasma ? 'plasmaBoom' : 'explosion', b.ally) }); }
   if (b.bigBoom) {
@@ -2489,7 +2511,8 @@ function updateOrbs(dt) {
     if (d2 < pickR2) {
       o.dead = true;
       playSfx('xp');
-      gainXp(o.v);
+      if (G.tuto) tutoOrb(o); // didacticiel : les orbes ne donnent pas d'XP (tutorial.js)
+      else gainXp(o.v);
       if (S.harvest) heal(0.1 * o.n); // une orbe fusionnée soigne autant que les orbes qu'elle contient
     }
   }
@@ -2759,7 +2782,6 @@ const LOOKS = {
   therese:  { skin: '#f5cba7', hair: '#e0e0e0', head: 'assets/Therese.PNG', glassesY: 0.06 },  // Thérèse : ses yeux sont plus bas, les lunettes aussi
   jeje:     { skin: '#e0ac69', hair: '#37474f', head: 'assets/Jeje.PNG' },     // Jéjé
   valentin: { skin: '#e8d5c4', hair: '#1a1a1a', head: 'assets/Valentin.PNG', hands: '#1b1b1b' }, // Valentin le Techno-Sorcier (gants de cuir noirs)
-  minion:   { skin: '#ffd54f', hair: '#ffd54f', head: 'assets/Minion.png' }, // Minion : seulement comme personnage du mode Survivor (HEROES)
 };
 
 /* Chargement des têtes : l'image normale + une silhouette blanche pour le flash de dégâts */
@@ -2797,7 +2819,6 @@ const HEROES = [
   { id: 'therese',  name: 'Thérèse',  look: 'therese',  color: '#bdbdbd' },
   { id: 'jeje',     name: 'Jéjé',     look: 'jeje',     color: '#90a4ae' },
   { id: 'valentin', name: 'Valentin', look: 'valentin', color: '#b388ff' },
-  { id: 'minion',   name: 'Minion',   look: 'minion',   color: '#ffd740' },
 ];
 const heroById = id => HEROES.find(h => h.id === id);
 const heroLookCache = {};
@@ -2962,12 +2983,19 @@ function drawCharacter(x, y, r, o) {
     ctx.fill();
   }
 
+  // Arrière de la tenue (o.outfit.back : une cape, par exemple), dessiné derrière les pieds et le corps, sans découpe
+  if (o.outfit?.back && !(o.outfit.id === DEFAULT_OUTFIT && o.body)) {
+    ctx.save();
+    o.outfit.back({ x, t: bodyTop, b: bodyBot, h: bodyBot - bodyTop, w: bw, r, walk, moving: !!o.moving, solid, line: o.outline || 'rgba(0,0,0,0.45)', lw: o.lineW || 2 });
+    ctx.restore();
+  }
+
   // Pieds ronds (alternent quand le personnage marche)
   // Avec un contour clair (Tatoune), les pieds sont cernés pour rester visibles sur le sol sombre
   ctx.fillStyle = solid || o.feet || '#263238';
   ctx.lineWidth = o.lineW || 2;
   ctx.strokeStyle = o.outline || 'rgba(0,0,0,0)';
-  for (const [fx, fy] of [[x - bw * 0.64, bodyBot + step], [x + bw * 0.64, bodyBot - step]]) {
+  if (!o.outfit?.hideFeet) for (const [fx, fy] of [[x - bw * 0.64, bodyBot + step], [x + bw * 0.64, bodyBot - step]]) { // robe longue : pieds cachés
     circle(fx, fy, r * 0.2); ctx.fill();
     if (o.outline) ctx.stroke();
   }
@@ -2998,6 +3026,12 @@ function drawCharacter(x, y, r, o) {
     roundRectPath(x - bw, bodyTop, bw * 2, bodyBot - bodyTop, r * 0.38); // le contour se retrace par-dessus
   }
   ctx.stroke();
+  // Devant de la tenue (o.outfit.over : robe ouverte, cape portée par-dessus…), dessiné sur le corps, sans découpe
+  if (o.outfit?.over && !(o.outfit.id === DEFAULT_OUTFIT && o.body)) {
+    ctx.save(); // les réglages de trait de la tenue ne débordent pas sur la suite (tête, mains)
+    o.outfit.over({ x, t: bodyTop, b: bodyBot, h: bodyBot - bodyTop, w: bw, r, walk, moving: !!o.moving, solid, line: o.outline || 'rgba(0,0,0,0.45)', lw: o.lineW || 2 });
+    ctx.restore();
+  }
   if (o.bodyOnly) return null;
 
   // Mains flottantes de chaque côté du corps, balancées à l'opposé des pieds.
@@ -3017,9 +3051,10 @@ function drawCharacter(x, y, r, o) {
     const ih = r * HEAD_SIZE;
     const iw = ih * L.headImg.naturalWidth / L.headImg.naturalHeight;
     const iy = y - r * 0.55;
-    const tilt = o.moving ? Math.sin(walk) * 0.07 : 0;
+    // o.sway : la tête suit le déplacement (décalage + inclinaison, voir headSway)
+    const tilt = (o.moving ? Math.sin(walk) * 0.07 : 0) + (o.sway ? o.sway.rot : 0);
     ctx.save();
-    ctx.translate(x, iy);
+    ctx.translate(x + (o.sway ? o.sway.dx * r : 0), iy + (o.sway ? o.sway.dy * r : 0));
     if (tilt) ctx.rotate(tilt);
     // o.headSX : tête qui se retourne (face <-> dos, voir headTurn) : elle s'aplatit puis reprend sa largeur, chapeau compris
     if (o.headSX != null && o.headSX !== 1) ctx.scale(o.headSX, 1 + 0.08 * (1 - o.headSX)); // > 1 pendant le rebond : un peu plus large et plus basse
@@ -3028,12 +3063,12 @@ function drawCharacter(x, y, r, o) {
     const plain = useBack ? L.backImg : L.headImg;
     const himg = o.flash ? (useBack ? L.backFlash : L.headFlash) : o.tint ? tintedHead(plain, o.tint) : plain;
     ctx.drawImage(himg, -iw / 2, -ih / 2, iw, ih);
-    if (o.glasses && !useBack) { // lunettes : sur les yeux (pas vues de dos), plus bas pour certaines têtes (L.glassesY)
+    if (o.hat) drawHat(o.hat, ih / 2, gearFlash); // chapeau : suit l'inclinaison de la tête
+    if (o.glasses && !useBack) { // lunettes : sur les yeux (pas vues de dos), toujours devant le chapeau ; plus bas pour certaines têtes (L.glassesY)
       if (L.glassesY) { ctx.save(); ctx.translate(0, ih * L.glassesY); }
       drawGlasses(o.glasses, ih / 2, gearFlash);
       if (L.glassesY) ctx.restore();
     }
-    if (o.hat) drawHat(o.hat, ih / 2, gearFlash); // chapeau : suit l'inclinaison de la tête
     ctx.restore();
     drawHands();
     return { hy: iy, hr: ih / 2, bodyTop, bodyBot, bw };
@@ -3098,6 +3133,85 @@ function drawEnemyGun(e, ey, side, lineW, flash, tint) { // ey : hauteur du dess
   drawHand(gx, gy, r, tint || HAND_SKIN, flash, ENEMY_OUTLINE, lineW);
 }
 
+/* Écrasement quand un boss est touché : très rapide, il s'aplatit d'un coup puis reprend sa hauteur
+ * avec un petit rebond (il s'étire un instant). Renvoie la part de hauteur perdue (négative pendant l'étirement). */
+const HIT_SQUASH_DUR = 0.2;    // durée totale (s)
+const HIT_SQUASH_BOSS = 0.14;  // écrasement maximal (part de la hauteur) : seulement les boss
+function hitSquash(e) {
+  if (e.hitT == null || e.preview || !e.type.boss) return 0; // seulement les boss (sur les petits clones, ça ne se voyait pas)
+  const k = (G.time - e.hitT) / HIT_SQUASH_DUR;
+  if (k < 0 || k >= 1 || calmMotion()) return 0;
+  return HIT_SQUASH_BOSS * (1 - k) * (1 - k) * Math.cos(k * Math.PI * 1.6);
+}
+
+/* Étoile d'impact « BOOM » derrière un ennemi touché, façon bande dessinée : elle jaillit d'un coup
+ * (un peu trop grande, puis se cale) et s'efface. Pointes irrégulières, différentes à chaque coup (e.hitRot).
+ * Aplats de couleur (boomColor : jaune, ou couleur de l'arme) et blanc, contour sombre, sans flou. */
+const HIT_STAR_DUR = 0.09;     // durée (s)
+const HIT_STAR_SIZE = 1.0;     // rayon de l'étoile (× rayon de l'ennemi)
+const HIT_STAR_POINTS = 9;     // nombre de pointes
+const DEATH_STAR_DUR = 0.13;   // à la mort : plus longue…
+const DEATH_STAR_SIZE = 1.25;  // …et plus grande
+function drawHitStar(e) {
+  if (e.starT == null || e.preview) return;
+  if (e.type.boss && e.hitDx != null) return; // boss touché par une balle : étoile au point d'impact, devant lui (drawBossHitStar)
+  const k = (G.time - e.starT) / HIT_STAR_DUR;
+  if (k < 0 || k >= 1) return;
+  drawBoomStar(e.x, e.y - e.r * 0.15, e.r * HIT_STAR_SIZE, k, e.hitRot, Math.max(2, e.r * 0.07));
+}
+// Boss : petite étoile à l'endroit précis où la balle (ou l'arc) l'a touché, dessinée par-dessus le boss
+const BOSS_HIT_STAR_R = 14;    // rayon (px)
+function drawBossHitStar(e) {
+  if (e.starT == null || e.preview || e.hitDx == null) return;
+  const k = (G.time - e.starT) / HIT_STAR_DUR;
+  if (k < 0 || k >= 1) return;
+  drawBoomStar(e.x + e.hitDx, e.y + e.hitDy, BOSS_HIT_STAR_R, k, e.hitRot, 2);
+}
+/* Nombre d'étoiles à l'écran limité (lisibilité et performance, ex. explosion dans une foule) :
+ * G.booms garde l'heure de début des étoiles encore visibles ; plus de place = pas d'étoile pour ce coup */
+const MAX_BOOMS = 12;
+function boomSlot() {
+  const now = G.time, b = (G.booms ||= []);
+  let n = 0;
+  for (let i = 0; i < b.length; i++) if (now - b[i] < DEATH_STAR_DUR) b[n++] = b[i]; // retire les étoiles terminées
+  b.length = n;
+  if (n >= MAX_BOOMS) return false;
+  b.push(now);
+  return true;
+}
+// Étoile de mort : posée dans G.rings (star: true) par killEnemy, l'ennemi n'étant plus dessiné
+function addDeathStar(e) {
+  if (!boomSlot()) return;
+  G.rings.push({ star: true, x: e.x, y: e.y - e.r * 0.15, r: e.r, rot: Math.random() * TAU, t: 0, dur: DEATH_STAR_DUR });
+}
+/* Couleur des étoiles : jaune pour les 3 premières armes (Pistolet Blaster, Disperseur Ionique, Mitrailleur à Photons),
+ * couleur de l'arme en main pour toutes les autres */
+const BOOM_COLOR = '#ffd23f';
+const BOOM_PLAIN_WEAPONS = 3;
+const boomColor = () => (weapon && WEAPONS.indexOf(weapon) >= BOOM_PLAIN_WEAPONS ? weapon.color : BOOM_COLOR);
+// Étoile au temps k (0 → 1) : centre (cx, cy), rayon R, orientation rot, contour lw
+function drawBoomStar(cx, cy, R0, k, rot, lw) {
+  const grow = k < 0.35 ? 1.15 * (1 - (1 - k / 0.35) ** 3) : 1.15 - 0.15 * (k - 0.35) / 0.65;
+  const R = R0 * grow;
+  const star = (ro, ri) => {
+    ctx.beginPath();
+    for (let i = 0; i < HIT_STAR_POINTS * 2; i++) {
+      const a = rot + (i / (HIT_STAR_POINTS * 2)) * TAU;
+      const j = 0.82 + 0.36 * ((Math.sin(rot * 7 + i * 2.3) + 1) / 2); // longueur irrégulière des pointes
+      const rr = i % 2 ? ri : ro * j;
+      i ? ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    ctx.closePath();
+  };
+  ctx.globalAlpha = k > 0.55 ? 1 - (k - 0.55) / 0.45 : 1;
+  star(R, R * 0.55);
+  ctx.fillStyle = boomColor(); ctx.fill();
+  ctx.strokeStyle = ENEMY_OUTLINE; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke();
+  star(R * 0.62, R * 0.36);
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
 function drawEnemy(e) {
   const T = e.type;
   if (T.dummy) { drawDummy(e); return; } // mannequin d'entraînement (sandbox.js)
@@ -3120,6 +3234,16 @@ function drawEnemy(e) {
     ctx.lineTo(e.x + e.cdx * T.chargeSpeed * T.chargeTime, e.y + e.cdy * T.chargeSpeed * T.chargeTime);
     ctx.stroke();
     ctx.lineCap = 'butt';
+  }
+
+  drawHitStar(e); // étoile « BOOM » derrière l'ennemi touché
+
+  // Coup reçu : le personnage s'écrase en hauteur (et s'élargit un peu) depuis ses pieds, puis rebondit
+  const sq = hitSquash(e);
+  if (sq) {
+    const fy = e.y + e.r * 0.92; // sol, sous les pieds
+    ctx.save();
+    ctx.translate(e.x, fy); ctx.scale(1 + sq * 0.5, 1 - sq); ctx.translate(-e.x, -fy);
   }
 
   // Valentin : anneau néon (aplat, sans dégradé) + cape (dessinés derrière le personnage)
@@ -3161,6 +3285,8 @@ function drawEnemy(e) {
   });
   hatLineOverride = 0;
   if (gunSide) drawEnemyGun(e, ey, gunSide, lineW, flash, tint);
+  if (sq) ctx.restore();
+  if (T.boss) drawBossHitStar(e);
 
   // Valentin : cubes de données en orbite
   if (T.final) {
@@ -3292,28 +3418,45 @@ function drawMoveArrow() {
 }
 
 /* Tête qui se retourne quand la visée passe au-dessus ou en dessous du personnage (face <-> dos) :
- * comme une carte qu'on retourne, l'image change au milieu. ent garde l'état (côté affiché, début du demi-tour).
+ * l'image change aussitôt, suivie d'un petit rebond. ent garde l'état (côté affiché, début du rebond).
  * ay : sinus de l'angle de visée. Petite marge autour de l'horizontale : pas de demi-tours en rafale. */
-const HEAD_TURN_DUR = 0.06;    // durée du demi-tour (s)
-const HEAD_TURN_BOUNCE = 0.16; // rebond après le demi-tour (s)
+const HEAD_TURN_BOUNCE = 0.16; // rebond quand la tête passe de face à dos (s)
 const HEAD_TURN_DEAD = 0.08;   // marge autour de l'horizontale
-// Tête qui se retourne : elle s'aplatit, passe de face à dos (ou l'inverse), puis rebondit un peu en reprenant sa largeur
+// Tête qui se retourne : l'image passe tout de suite de face à dos (ou l'inverse), puis la tête rebondit un peu
+// (plus d'aplatissement « carte qu'on retourne » avant le changement)
 function headTurn(ent, ay) {
-  if (ent.hbShown === undefined) { ent.hbShown = ay < 0; ent.hbTo = ent.hbShown; ent.hbT0 = -1; ent.hbB0 = -1; }
-  const want = ay < -HEAD_TURN_DEAD ? true : ay > HEAD_TURN_DEAD ? false : ent.hbTo;
-  if (calmMotion()) { ent.hbShown = ent.hbTo = want; ent.hbT0 = ent.hbB0 = -1; return { back: want, sx: 1 }; }
+  if (ent.hbShown === undefined) { ent.hbShown = ay < 0; ent.hbB0 = -1; }
+  const want = ay < -HEAD_TURN_DEAD ? true : ay > HEAD_TURN_DEAD ? false : ent.hbShown;
+  if (calmMotion()) { ent.hbShown = want; ent.hbB0 = -1; return { back: want, sx: 1 }; }
   const now = performance.now() / 1000;
-  if (ent.hbT0 < 0) {
-    if (want !== ent.hbShown) { ent.hbT0 = now; ent.hbTo = want; ent.hbB0 = -1; } // début du demi-tour (coupe un rebond en cours)
-    else if (ent.hbB0 >= 0) { // rebond : la tête dépasse sa largeur puis se stabilise
-      const b = (now - ent.hbB0) / HEAD_TURN_BOUNCE;
-      if (b >= 1) { ent.hbB0 = -1; return { back: ent.hbShown, sx: 1 }; }
-      return { back: ent.hbShown, sx: 1 + 0.2 * Math.sin(b * Math.PI * 2.5) * (1 - b) * (1 - b) };
-    } else return { back: ent.hbShown, sx: 1 };
+  if (want !== ent.hbShown) { ent.hbShown = want; ent.hbB0 = now; } // changement de côté : rebond (relancé s'il y en avait un)
+  if (ent.hbB0 < 0) return { back: ent.hbShown, sx: 1 };
+  const b = (now - ent.hbB0) / HEAD_TURN_BOUNCE;
+  if (b >= 1) { ent.hbB0 = -1; return { back: ent.hbShown, sx: 1 }; }
+  return { back: ent.hbShown, sx: 1 + 0.2 * Math.sin(b * Math.PI * 2.5) * (1 - b) * (1 - b) };
+}
+
+/* Tête qui suit le mouvement (Tatoune, Loane) : elle part un peu en avant dans le sens de la marche
+ * et s'incline de ce côté, avec un léger retard (lissage) : elle se penche en douceur au départ et se redresse à l'arrêt.
+ * La vitesse est mesurée d'une image à l'autre et gardée sur le personnage (ent). Résultat en part du rayon r. */
+const HEAD_SWAY_X = 0.17;    // décalage horizontal max (× r, environ 4,4 px en jeu)
+const HEAD_SWAY_Y = 0.085;   // décalage vertical max (× r, environ 2,2 px en jeu)
+const HEAD_SWAY_ROT = 0.11;  // inclinaison max (radians, environ 6°)
+const HEAD_SWAY_EASE = 9;    // vitesse du lissage (plus haut : la tête réagit plus vite)
+function headSway(ent) {
+  const now = performance.now() / 1000;
+  const dt = ent.hsT == null ? 0 : clamp(now - ent.hsT, 0, 0.05);
+  const dx = ent.x - (ent.hsX ?? ent.x), dy = ent.y - (ent.hsY ?? ent.y);
+  ent.hsT = now; ent.hsX = ent.x; ent.hsY = ent.y;
+  let tx = 0, ty = 0;
+  if (dt > 0 && Math.abs(dx) < 80 && Math.abs(dy) < 80) { // un saut de position (téléporteur, retour au couloir) ne compte pas
+    tx = clamp(dx / dt / PLAYER_SPEED, -1.4, 1.4); // 1 = marche normale, plus pendant un dash
+    ty = clamp(dy / dt / PLAYER_SPEED, -1.4, 1.4);
   }
-  const k = (now - ent.hbT0) / HEAD_TURN_DUR;
-  if (k >= 1) { ent.hbShown = ent.hbTo; ent.hbT0 = -1; ent.hbB0 = now; return { back: ent.hbShown, sx: 1 }; }
-  return { back: k < 0.5 ? ent.hbShown : ent.hbTo, sx: Math.max(0.1, Math.abs(1 - 2 * k)) };
+  const k = Math.min(1, dt * HEAD_SWAY_EASE);
+  ent.hsVx = (ent.hsVx || 0) + (tx - (ent.hsVx || 0)) * k;
+  ent.hsVy = (ent.hsVy || 0) + (ty - (ent.hsVy || 0)) * k;
+  return { dx: ent.hsVx * HEAD_SWAY_X, dy: ent.hsVy * HEAD_SWAY_Y, rot: ent.hsVx * HEAD_SWAY_ROT };
 }
 
 function drawPlayer() {
@@ -3342,7 +3485,7 @@ function drawPlayer() {
     lookX: ax, lookY: ay, walk, groundY: player.y,
     gripSide: ax < 0 ? -1 : 1, // main qui tient l'arme
     back: head.back, headSX: head.sx, // vise plus haut que le personnage : on voit l'arrière de sa tête (avec un demi-tour)
-    moving,
+    moving, sway: headSway(player),
   });
   if (ay >= -0.3) drawGun();
   ctx.globalAlpha = 1;
@@ -3580,6 +3723,7 @@ function render() {
   for (const b of G.bullets) {
     if (!onScreen(b.x, b.y, 30)) continue;
     if (b.sing) { drawSingOrb(b); continue; }
+    if (b.duck) { drawDuckBullet(b); continue; } // canard robot (guns.js)
     const sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp;
     const tail = Math.min(34, 8 + sp * 0.018) * (b.r / 5 + 0.4);
     ctx.globalAlpha = 0.35 * b.alpha; // tirs de Loane : plus transparents
@@ -3625,6 +3769,7 @@ function render() {
   for (const b of G.bolts) drawBolt(b);
   for (const r of G.rings) {
     const k = r.t / r.dur;
+    if (r.star) { drawBoomStar(r.x, r.y, r.r * HIT_STAR_SIZE * DEATH_STAR_SIZE, k, r.rot, Math.max(2, r.r * 0.08)); continue; } // mort d'un ennemi
     circle(r.x, r.y, r.maxR * (0.3 + 0.7 * k));
     ctx.globalAlpha = 1 - k;
     ctx.fillStyle = r.color; ctx.globalAlpha = (1 - k) * 0.25; ctx.fill();

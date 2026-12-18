@@ -8,6 +8,11 @@
  *  color : couleur de fond du corps · feet : couleur des pieds (facultatif)
  *  fill(b) : remplissage spécial (dégradé), à la place de color (facultatif)
  *  draw(b) : motifs dessinés par-dessus, déjà découpés à la forme du corps.
+ *  back(b) : partie dessinée derrière le corps et les pieds, sans découpe (cape…) (facultatif).
+ *            b reçoit en plus walk, moving, solid (couleur unique pendant un flash), line et lw (contour).
+ *  over(b) : partie dessinée par-dessus le corps, sans découpe (robe ouverte, cape portée devant…) (facultatif),
+ *            mêmes champs que back.
+ *  hideFeet : true pour une robe longue qui recouvre les pieds (le bas de la robe se dessine alors dans back).
  *  b = { x, t, b, h, w, r } : centre x, haut, bas, hauteur, demi-largeur du corps, taille du personnage.
  * ===================================================================== */
 const OUTFIT_LINE = '#1a1a1a';
@@ -36,13 +41,36 @@ function ofStar(x, y, s, fill) {
   ofPoly(pts, fill);
 }
 
+/* Grande cape derrière le personnage (calque back) : dépasse sur les côtés et sous les pieds, ondule en marchant.
+ * fill : couleur de la cape · lining : doublure visible au bas */
+function ofCape({ x, t, b, w, r, walk, moving, solid, line, lw }, fill, lining) {
+  const wave = moving ? Math.sin(walk * 2) * r * 0.05 : Math.sin(ANIM_T * 2) * r * 0.015;
+  const top = t + r * 0.02, bot = b + r * 0.24;
+  ctx.beginPath();
+  ctx.moveTo(x - w * 0.86, top);
+  ctx.quadraticCurveTo(x - w * 1.12, (top + bot) / 2, x - w * 1.18 - wave, bot);
+  for (let i = 1; i <= 4; i++) { // bas de cape festonné
+    const px = x - w * 1.18 + (w * 2.36 * i) / 4 + (i < 4 ? 0 : wave);
+    ctx.quadraticCurveTo(px - w * 0.3, bot - r * 0.1 + (i % 2 ? wave : -wave) * 0.5, px, bot);
+  }
+  ctx.quadraticCurveTo(x + w * 1.12, (top + bot) / 2, x + w * 0.86, top);
+  ctx.closePath();
+  ctx.fillStyle = solid || fill; ctx.fill();
+  ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.stroke();
+  if (!solid) { // doublure qui dépasse au bas
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = lining; ctx.fillRect(x - w * 1.3, bot - r * 0.07, w * 2.6, r * 0.1);
+    ctx.restore();
+  }
+}
+
 const OUTFITS = [
   {
     id: 'cyan', name: 'Tenue simple', price: 0, color: '#2f7bff', // en jeu : couleur du personnage (game.js, drawCharacter)
     desc: 'La tenue de départ (« Pas de tenue ») : bleue pour Tatoune, turquoise pour Loane. Simple, confortable, prête pour l\'aventure.',
   },
   {
-    id: 'santa-suit', name: 'Tenue de Père Noël', price: 150, color: '#d32f2f', feet: '#1a1a1a',
+    id: 'santa-suit', name: 'Tenue de Père Noël', price: 150, iconScale: 0.85, color: '#d32f2f', feet: '#1a1a1a',
     desc: 'Manteau rouge bordé de fourrure blanche, grosse ceinture à boucle dorée et bottes noires. Les clones vont recevoir leurs cadeaux.',
     draw(b) {
       const { x, t, h, w } = b;
@@ -53,20 +81,55 @@ const OUTFITS = [
       ofRect(x - w * 0.11, t + h * 0.57, w * 0.22, h * 0.08, '#1a1a1a');
       ofRect(x - w, t + h * 0.88, w * 2, h * 0.12, '#ffffff');          // bas du manteau en fourrure
     },
-  },
-  {
-    id: 'pyjama', name: 'Pyjama étoilé', price: 150, color: '#9fc5f8',
-    desc: 'Tiré du lit par une armée de clones ? Pas le temps de se changer : on se bat en pyjama.',
-    draw(b) {
-      const { x, t, h, w, r } = b;
-      for (const [dx, dy] of [[-0.55, 0.22], [0.45, 0.3], [-0.2, 0.62], [0.6, 0.78], [-0.7, 0.9], [0.1, 0.12]]) {
-        ofStar(x + dx * w, t + dy * h, r * 0.09, '#ffe23f');
+    // Gros ventre rond par-dessus le corps (déborde sur les côtés), avec la ceinture et la boucle dessus.
+    // Il ballotte un peu en marchant.
+    over({ x, t, b, w, r, walk, moving, solid, line, lw }) {
+      const jig = moving ? Math.sin(walk * 2) * 0.04 : Math.sin(ANIM_T * 2) * 0.01;
+      const h = b - t, cy = t + h * 0.62, rx = w * (1.3 + jig), ry = h * (0.42 - jig * 0.5);
+      const belly = () => { ctx.beginPath(); ctx.ellipse(x, cy, rx, ry, 0, 0, TAU); };
+      belly(); ctx.fillStyle = solid || '#d32f2f'; ctx.fill();
+      if (!solid) {
+        ctx.save(); belly(); ctx.clip();
+        ctx.fillStyle = '#b71c1c'; ctx.beginPath(); ctx.ellipse(x + rx * 0.3, cy + ry * 0.55, rx, ry * 0.55, 0, 0, TAU); ctx.fill(); // ombre
+        ofRect(x - w * 0.12, cy - ry, w * 0.24, ry * 2, '#ffffff');                         // fourrure au milieu
+        ofRect(x - rx, cy - ry * 0.12, rx * 2, ry * 0.3, '#1a1a1a');                         // ceinture
+        ofRect(x - w * 0.24, cy - ry * 0.2, w * 0.48, ry * 0.46, '#ffca28');                 // boucle dorée
+        ofRect(x - w * 0.12, cy - ry * 0.08, w * 0.24, ry * 0.22, '#1a1a1a');
+        ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.ellipse(x - rx * 0.5, cy - ry * 0.5, rx * 0.2, ry * 0.12, -0.5, 0, TAU); ctx.fill(); // reflet
+        ctx.restore();
       }
-      for (const dy of [0.3, 0.5, 0.7]) ofDot(x, t + dy * h, r * 0.035, '#ffffff');
+      ctx.lineWidth = lw; ctx.strokeStyle = line; belly(); ctx.stroke();
     },
   },
   {
-    id: 'stripes', name: 'Marinière', price: 180, color: '#f5f5f5',
+    // id 'pyjama' gardé (c'était le Pyjama étoilé) : les sauvegardes qui l'ont acheté récupèrent cette tenue
+    id: 'pyjama', name: 'Tenue traditionnelle', price: 150, color: '#f5f5f5', feet: '#1a1a1a', iconScale: 0.85,
+    desc: 'Marinière, foulard rouge et baguette fraîche sous le bras. Il ne manque que le fromage.',
+    draw(b) { // marinière à rayures fines + foulard rouge noué au cou
+      const { x, t, h, w, r } = b;
+      for (let y = t + h * 0.2; y < t + h; y += h * 0.13) ofRect(x - w, y, w * 2, h * 0.055, '#1a3d7c');
+      ofPoly([[x - w * 0.5, t], [x + w * 0.5, t], [x, t + h * 0.34]], '#d62828');
+      ofPoly([[x + w * 0.05, t + h * 0.2], [x + w * 0.32, t + h * 0.46], [x + w * 0.14, t + h * 0.5], [x - w * 0.02, t + h * 0.26]], '#b71c1c');
+    },
+    // Baguette tenue sous le bras droit : longue, dorée, avec ses entailles ; elle bouge un peu en marchant
+    over({ x, t, b, w, r, walk, moving, solid, line, lw }) {
+      const sw = moving ? Math.sin(walk) * 0.06 : 0;
+      ctx.save();
+      ctx.translate(x + w * 0.85, t + (b - t) * 0.5);
+      ctx.rotate(-0.55 + sw);
+      const L = r * 0.75, T = r * 0.1;
+      ctx.beginPath(); ctx.roundRect(-L / 2, -T, L, T * 2, T);
+      ctx.fillStyle = solid || '#d99a3c'; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.stroke();
+      if (!solid) {
+        ctx.fillStyle = '#efc070'; ctx.beginPath(); ctx.roundRect(-L / 2 + T * 0.4, -T * 0.7, L - T * 0.8, T * 0.6, T * 0.3); ctx.fill(); // dessus doré
+        ctx.strokeStyle = '#a86a22'; ctx.lineWidth = r * 0.02; ctx.lineCap = 'round';
+        for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * L * 0.17 - T * 0.35, -T * 0.55); ctx.lineTo(i * L * 0.17 + T * 0.35, T * 0.1); ctx.stroke(); } // entailles
+      }
+      ctx.restore();
+    },
+  },
+  {
+    id: 'stripes', name: 'Marinière', price: 160, color: '#f5f5f5',
     desc: 'La marinière bleu et blanc, comme un vrai moussaillon. Hissez haut !',
     draw(b) {
       const { x, t, h, w } = b;
@@ -74,7 +137,7 @@ const OUTFITS = [
     },
   },
   {
-    id: 'hoodie', name: 'Sweat à capuche', price: 220, color: '#8e9aa6',
+    id: 'hoodie', name: 'Sweat à capuche', price: 170, color: '#8e9aa6',
     desc: 'Le sweat tout doux, capuche dans le dos et grande poche pour les bonbons.',
     draw(b) {
       const { x, t, h, w, r } = b;
@@ -88,7 +151,7 @@ const OUTFITS = [
     },
   },
   {
-    id: 'football', name: 'Maillot de foot', price: 250, color: '#e53935',
+    id: 'football', name: 'Maillot de foot', price: 170, color: '#e53935',
     desc: 'Le maillot numéro 10, celui du meneur de jeu. Les clones n\'ont qu\'à bien se tenir.',
     draw(b) {
       const { x, t, h, w, r } = b;
@@ -102,7 +165,7 @@ const OUTFITS = [
     },
   },
   {
-    id: 'camo', name: 'Treillis', price: 280, color: '#6b7d3c',
+    id: 'camo', name: 'Treillis', price: 180, color: '#6b7d3c',
     desc: 'Tenue de camouflage pour se fondre dans le décor… sauf que les clones ont un excellent odorat.',
     draw(b) {
       const { x, t, h, w } = b;
@@ -112,10 +175,29 @@ const OUTFITS = [
         ctx.fillStyle = c;
         ctx.beginPath(); ctx.ellipse(x + dx * w, t + dy * h, w * 0.32, h * 0.12, dx, 0, TAU); ctx.fill();
       }
+      // Bretelles du sac à dos, avec boucles
+      for (const s of [-1, 1]) {
+        ofRect(x + s * w * 0.62 - w * 0.13, t, w * 0.26, h * 0.62, '#3a4320');
+        ofRect(x + s * w * 0.62 - w * 0.17, t + h * 0.5, w * 0.34, h * 0.08, '#b9a66a');
+      }
+    },
+    // Gros sac à dos militaire derrière : il dépasse sur les côtés (poches latérales) et au-dessus des épaules
+    // (sac de couchage roulé). Il tressaute un peu en marchant.
+    back({ x, t, b, w, r, walk, moving, solid, line, lw }) {
+      const bob = moving ? Math.abs(Math.sin(walk)) * r * 0.03 : 0;
+      const top = t - r * 0.12 - bob;
+      const box = (bx, by, bw, bh, rr, fill) => {
+        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, rr);
+        ctx.fillStyle = solid || fill; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.stroke();
+      };
+      box(x - w * 1.22, top + r * 0.1, w * 2.44, b - top - r * 0.2, r * 0.16, '#55632e'); // sac
+      for (const s of [-1, 1]) box(x + s * w * 1.22 - (s < 0 ? w * 0.34 : 0) - s * w * 0.1, top + r * 0.32, w * 0.44, r * 0.36, r * 0.08, '#4b5a2a'); // poches latérales
+      box(x - w * 1.32, top - r * 0.08, w * 2.64, r * 0.26, r * 0.13, '#8a7a4a'); // sac de couchage roulé
+      if (!solid) for (const s of [-1, 1]) ofRect(x + s * w * 0.9 - w * 0.06, top - r * 0.08, w * 0.12, r * 0.26, '#3a4320'); // sangles du sac de couchage
     },
   },
   {
-    id: 'overalls', name: 'Salopette', price: 320, color: '#ffca28',
+    id: 'overalls', name: 'Salopette mignonne', price: 190, color: '#ffca28',
     desc: 'Une salopette en jean sur un t-shirt jaune. Parfaite pour bricoler… ou pour démonter des clones.',
     draw(b) {
       const { x, t, h, w, r } = b;
@@ -129,7 +211,7 @@ const OUTFITS = [
     },
   },
   {
-    id: 'hawaii', name: 'Chemise hawaïenne', price: 360, color: '#ff8a3d',
+    id: 'hawaii', name: 'Chemise hawaïenne', price: 200, color: '#ff8a3d',
     desc: 'Une chemise à fleurs, comme en vacances. Le Techno-Sorcier n\'a aucun goût vestimentaire, lui.',
     draw(b) {
       const { x, t, h, w, r } = b;
@@ -145,7 +227,7 @@ const OUTFITS = [
     },
   },
   {
-    id: 'karate', name: 'Kimono de judo', price: 420, color: '#fafafa',
+    id: 'karate', name: 'Kimono de judo', price: 210, color: '#fafafa',
     desc: 'Kimono blanc et ceinture noire. Tatoune a regardé beaucoup de films d\'arts martiaux.',
     draw(b) {
       const { x, t, h, w, r } = b;
@@ -157,7 +239,7 @@ const OUTFITS = [
     },
   },
   {
-    id: 'tuxedo', name: 'Smoking', price: 500, color: '#1f1f24',
+    id: 'tuxedo', name: 'Smoking', price: 230, color: '#1f1f24',
     desc: 'Smoking noir et nœud papillon rouge. On sauve sa famille, mais avec classe.',
     draw(b) {
       const { x, t, h, w, r } = b;
@@ -171,7 +253,7 @@ const OUTFITS = [
   },
   /* ----- Tenues secrètes : uniquement dans les coffres de boss ----- */
   {
-    id: 'hero', name: 'Costume de super-héros', price: 600, color: '#1e5bd8',
+    id: 'hero', name: 'Costume de super-héros', price: 250, color: '#1e5bd8',
     desc: 'Un costume moulant avec un grand T sur la poitrine. Super-Tatoune vole au secours de sa famille !',
     draw(b) {
       const { x, t, h, w, r } = b;
@@ -182,9 +264,10 @@ const OUTFITS = [
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('T', x, t + h * 0.4);
     },
+    back(b) { ofCape(b, '#e53935', '#a31f1c'); }, // grande cape rouge
   },
   {
-    id: 'astronaut', name: 'Combinaison spatiale', price: 600, color: '#eceff1', feet: '#cfd8dc',
+    id: 'astronaut', name: 'Combinaison spatiale', price: 250, iconScale: 0.9, color: '#eceff1', feet: '#cfd8dc',
     desc: 'Une combinaison d\'astronaute, avec son panneau de commande. Prochaine étape : la Lune.',
     draw(b) {
       const { x, t, h, w, r } = b;
@@ -197,67 +280,162 @@ const OUTFITS = [
       ofDot(x, t + h * 0.42, r * 0.05, '#69f0ae');
       ofDot(x + w * 0.22, t + h * 0.42, r * 0.05, '#ffe23f');
     },
-  },
-  {
-    id: 'knight', name: 'Armure de chevalier', price: 600, color: '#b8c4cc', feet: '#78909c',
-    desc: 'Une armure étincelante. Un peu lourde pour courir, mais les clones n\'osent plus approcher.',
-    draw(b) {
-      const { x, t, h, w, r } = b;
-      ofRect(x - w * 0.62, t + h * 0.16, w * 0.22, h, 'rgba(255,255,255,.45)'); // reflet
-      for (const dy of [0.36, 0.62]) ofLine([[x - w, t + h * dy], [x + w, t + h * dy]], '#7d8b94', r * 0.05);
-      ofLine([[x, t + h * 0.05], [x, t + h * 0.95]], '#7d8b94', r * 0.04);
-      for (const [dx, dy] of [[-0.75, 0.25], [0.75, 0.25], [-0.75, 0.5], [0.75, 0.5]]) ofDot(x + dx * w, t + dy * h, r * 0.035, '#5f6b73');
-      ofPoly([[x, t + h * 0.12], [x + w * 0.12, t + h * 0.22], [x, t + h * 0.32], [x - w * 0.12, t + h * 0.22]], '#ffd54f');
-    },
-  },
-  {
-    id: 'neon', name: 'Tenue néon', price: 600, color: '#0d0f1f',
-    desc: 'Une tenue noire parcourue de lignes lumineuses. Volée dans le laboratoire de Valentin, et ça lui va mieux.',
-    draw(b) {
-      const { x, t, h, w, r } = b;
-      const glow = (pts, c) => {
-        ctx.save(); ctx.shadowColor = c; ctx.shadowBlur = r * 0.35;
-        ofLine(pts, c, r * 0.07);
-        ctx.restore();
+    // Gros sac de survie dans le dos : caisson gris qui déborde du corps, deux bouteilles d'oxygène qui
+    // dépassent au-dessus des épaules, petite antenne à voyant. Il tressaute un peu en marchant.
+    back({ x, t, b, w, r, walk, moving, solid, line, lw }) {
+      const bob = moving ? Math.abs(Math.sin(walk)) * r * 0.03 : 0;
+      const top = t - r * 0.08 - bob;
+      const box = (bx, by, bw, bh, rr, fill) => {
+        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, rr);
+        ctx.fillStyle = solid || fill; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.stroke();
       };
-      glow([[x - w, t + h * 0.2], [x, t + h * 0.55], [x + w, t + h * 0.2]], '#22e4ff');
-      glow([[x - w, t + h * 0.8], [x + w, t + h * 0.8]], '#ff2e88');
-      ofDot(x, t + h * 0.55, r * 0.06, '#ffffff');
-    },
-  },
-  {
-    id: 'skeleton', name: 'Déguisement de squelette', price: 600, color: '#151515',
-    desc: 'Le costume d\'Halloween, avec les os qui brillent. Même les clones ont peur dans le noir.',
-    draw(b) {
-      const { x, t, h, w, r } = b;
-      ofRect(x - w * 0.06, t + h * 0.08, w * 0.12, h * 0.72, '#f2f2f2');
-      ctx.strokeStyle = '#f2f2f2'; ctx.lineWidth = r * 0.06;
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath(); ctx.ellipse(x, t + h * (0.18 + i * 0.15), w * 0.6, h * 0.08, 0, 0.1, Math.PI - 0.1); ctx.stroke();
+      // Antenne
+      ctx.lineWidth = lw; ctx.strokeStyle = line;
+      ctx.beginPath(); ctx.moveTo(x + w * 1.3, top + r * 0.1); ctx.lineTo(x + w * 1.48, top - r * 0.5); ctx.stroke();
+      ctx.fillStyle = solid || '#ff5252'; ctx.beginPath(); ctx.arc(x + w * 1.48, top - r * 0.54, r * 0.06, 0, TAU); ctx.fill(); ctx.stroke();
+      // Bouteilles d'oxygène
+      for (const s of [-1, 1]) box(x + s * w * 1.02 - w * 0.28, top - r * 0.3, w * 0.56, r * 0.56, r * 0.13, '#cfd8dc');
+      if (!solid) for (const s of [-1, 1]) ofRect(x + s * w * 1.02 - w * 0.28, top - r * 0.1, w * 0.56, r * 0.07, '#ff7a1a');
+      // Caisson principal et ses côtés
+      box(x - w * 1.42, top, w * 2.84, b - top - r * 0.08, r * 0.16, '#9fb0ba');
+      if (!solid) for (const s of [-1, 1]) {
+        ofRect(x + s * w * 1.24 - w * 0.06, top + r * 0.14, w * 0.12, r * 0.4, '#607d8b'); // aérations latérales
+        ofDot(x + s * w * 1.24, top + r * 0.66, r * 0.035, s < 0 ? '#69f0ae' : '#ffe23f');
       }
-      ctx.fillStyle = '#f2f2f2';
-      ctx.beginPath(); ctx.ellipse(x, t + h * 0.86, w * 0.45, h * 0.1, 0, 0, TAU); ctx.fill();
     },
   },
   {
-    id: 'gold', name: 'Tenue en or massif', price: 600, color: '#f5c518', feet: '#b8860b',
-    desc: 'Une tenue entièrement dorée. Totalement inutile, absolument magnifique.',
-    fill(b) {
-      const g = ctx.createLinearGradient(b.x - b.w, b.t, b.x + b.w, b.b);
-      g.addColorStop(0, '#fff1a8'); g.addColorStop(0.45, '#f5c518'); g.addColorStop(1, '#b8860b');
-      return g;
-    },
+    // id 'knight' gardé (c'était l'Armure de chevalier) : les sauvegardes qui l'ont trouvée récupèrent cette tenue
+    id: 'knight', name: 'Tenue en slip rose', price: 250, color: '#f3c9a6', feet: '#f3c9a6',
+    desc: 'Rien qu\'un slip rose à petits cœurs. Les clones sont tellement gênés qu\'ils visent à côté.',
     draw(b) {
       const { x, t, h, w, r } = b;
-      ofPoly([[x - w * 0.4, t], [x - w * 0.1, t], [x - w * 0.6, t + h], [x - w * 0.9, t + h]], 'rgba(255,255,255,.35)');
-      const tw = 0.5 + 0.5 * Math.sin(ANIM_T * 5);
-      ofStar(x + w * 0.45, t + h * 0.3, r * (0.06 + 0.05 * tw), '#ffffff');
-      ofStar(x - w * 0.3, t + h * 0.7, r * (0.05 + 0.04 * (1 - tw)), '#ffffff');
+      ofDot(x, t + h * 0.5, r * 0.03, '#c98f6e');                                       // nombril
+      // Slip : ceinture élastique, puis échancrure en V vers les jambes
+      ofPoly([[x - w, t + h * 0.6], [x + w, t + h * 0.6], [x + w, t + h * 0.78], [x + w * 0.32, t + h], [x - w * 0.32, t + h], [x - w, t + h * 0.78]], '#ff8fc8');
+      ofRect(x - w, t + h * 0.6, w * 2, h * 0.07, '#e0408f');
+      for (const [dx, dy] of [[-0.6, 0.76], [0.5, 0.74], [-0.08, 0.86], [0.55, 0.88]]) popHeart(x + dx * w, t + dy * h, r * 0.014, '#ffffff');
+    },
+  },
+  {
+    // id 'neon' gardé (c'était la Tenue néon) : les sauvegardes qui l'ont trouvée récupèrent cette robe
+    id: 'neon', name: 'Robe de princesse', price: 250, color: '#ff8fc8', feet: '#d94f9a',
+    desc: 'Une grande robe rose bouffante, avec un nœud et des volants. Parfaite pour un bal… ou pour une bataille.',
+    hideFeet: true,
+    draw(b) { // corsage : lacet et petites perles
+      const { x, t, h, w, r } = b;
+      ofRect(x - w, t, w * 2, h, '#ff8fc8');
+      for (let i = 0; i < 3; i++) ofLine([[x - w * 0.16, t + h * (0.3 + i * 0.07)], [x + w * 0.16, t + h * (0.34 + i * 0.07)]], '#ffffff', r * 0.025);
+      for (const s of [-1, 1]) ofDot(x + s * w * 0.55, t + h * 0.36, r * 0.035, '#ffffff');
+    },
+    // Grande jupe bouffante par-dessus le corps, de la taille jusqu'au sol : volants, nœud, perles.
+    // Elle se balance un peu en marchant.
+    over({ x, t, b, w, r, walk, moving, solid, line, lw }) {
+      const sway = moving ? Math.sin(walk) * r * 0.05 : 0;
+      const waist = t + (b - t) * 0.5, bot = b + r * 0.28, half = w * 1.36;
+      const skirt = (y0, y1, hw0, hw1, fill, n) => { // cloche + bas festonné
+        ctx.beginPath();
+        ctx.moveTo(x - hw0, y0);
+        ctx.lineTo(x + hw0, y0);
+        ctx.quadraticCurveTo(x + hw1 * 0.96 + sway, (y0 + y1) / 2, x + hw1 + sway, y1);
+        for (let i = 1; i <= n; i++) {
+          const px = x + hw1 - (hw1 * 2 * i) / n + sway;
+          ctx.quadraticCurveTo(px + hw1 / n, y1 + r * 0.09, px, y1);
+        }
+        ctx.quadraticCurveTo(x - hw1 * 0.96 + sway, (y0 + y1) / 2, x - hw0, y0);
+        ctx.closePath();
+        ctx.fillStyle = solid || fill; ctx.fill();
+        ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.stroke();
+      };
+      skirt(waist, bot, w * 0.98, half, '#ff7ab8', 6);                          // jupe
+      if (!solid) {
+        skirt(bot - r * 0.2, bot - r * 0.02, half * 0.86, half * 1.0, '#ffc2e0', 7); // volant clair
+        ctx.fillStyle = 'rgba(255,255,255,.3)'; // reflet
+        ctx.beginPath(); ctx.ellipse(x - w * 0.55 + sway, waist + r * 0.25, w * 0.14, r * 0.16, 0.3, 0, TAU); ctx.fill();
+        for (const [dx, dy] of [[-0.5, 0.42], [0.45, 0.5], [0.05, 0.64], [-0.75, 0.66], [0.85, 0.7]]) ofDot(x + dx * w + sway * dy, waist + (bot - waist) * dy, r * 0.03, '#ffffff');
+        // Nœud à la taille
+        ctx.lineWidth = lw; ctx.strokeStyle = line;
+        for (const s of [-1, 1]) {
+          ctx.fillStyle = '#e0408f';
+          ctx.beginPath(); ctx.moveTo(x, waist); ctx.lineTo(x + s * w * 0.42, waist - r * 0.1); ctx.lineTo(x + s * w * 0.42, waist + r * 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.fillStyle = '#ffd1e8'; ctx.beginPath(); ctx.arc(x, waist, r * 0.06, 0, TAU); ctx.fill(); ctx.stroke();
+      }
+    },
+  },
+  {
+    // id 'skeleton' gardé (c'était le Déguisement de squelette) : les sauvegardes qui l'ont trouvé récupèrent cette tenue
+    id: 'skeleton', name: 'Tenue de fantôme', price: 250, color: '#eef2ff', hideFeet: true,
+    desc: 'Un drap blanc tout léger : plus de pieds, on flotte ! Les clones n\'osent plus regarder derrière eux.',
+    draw(b) { // reflets bleutés dans le drap
+      const { x, t, h, w, r } = b;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+      ctx.beginPath(); ctx.ellipse(x - w * 0.52, t + h * 0.4, w * 0.12, h * 0.2, -0.1, 0, TAU); ctx.fill();
+    },
+    // Bas du drap à la place des pieds : traîne ondulée qui flotte et ondoie. Dessinée par-dessus le corps
+    // (over) pour cacher le bas arrondi du corps ; contour seulement sur les côtés et le bas
+    over({ x, t, b, w, r, walk, moving, solid, line, lw }) {
+      const ph = (moving ? walk * 1.5 : 0) + ANIM_T * 3;
+      const top = t + (b - t) * 0.4, bot = b + r * 0.3, n = 4;
+      ctx.beginPath();
+      ctx.moveTo(x - w, top);
+      ctx.lineTo(x - w * 1.04, bot - r * 0.06);
+      for (let i = 0; i < n; i++) { // pointes arrondies du bas, qui ondulent
+        const x0 = x - w * 1.04 + (w * 2.08 * i) / n, x1 = x0 + (w * 2.08) / n;
+        const d = Math.sin(ph + i * 1.6) * r * 0.05;
+        ctx.quadraticCurveTo((x0 + x1) / 2, bot + r * 0.1 + d, x1, bot - r * 0.06);
+      }
+      ctx.lineTo(x + w, top);
+      // Chemin laissé ouvert : fill() le referme, stroke() non (pas de trait en travers du corps)
+      ctx.fillStyle = solid || '#eef2ff'; ctx.fill();
+      ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.stroke();
+      if (!solid) { ctx.fillStyle = 'rgba(160, 190, 255, 0.35)'; ctx.beginPath(); ctx.ellipse(x + w * 0.5, top + (bot - top) * 0.4, w * 0.2, (bot - top) * 0.25, 0.1, 0, TAU); ctx.fill(); }
+    },
+  },
+  {
+    // id 'gold' gardé (c'était la Tenue en or massif) : les sauvegardes qui l'ont trouvée récupèrent cette tenue
+    id: 'gold', name: 'Tenue d\'ange', price: 250, color: '#fbfbff', feet: '#f2e7c4', iconScale: 0.56, // ailes larges : icône réduite
+    desc: 'Une tunique blanche, une ceinture dorée et deux grandes ailes de plumes. Un ange… armé jusqu\'aux dents.',
+    draw(b) { // tunique : plis, col et ceinture dorés
+      const { x, t, h, w, r } = b;
+      for (const dx of [-0.5, 0, 0.5]) ofLine([[x + dx * w, t + h * 0.62], [x + dx * w * 1.15, t + h]], '#dfe3f0', r * 0.03);
+      ofRect(x - w, t + h * 0.5, w * 2, h * 0.09, '#f2c94c');
+      ofDot(x, t + h * 0.545, r * 0.06, '#ffe58a');
+      for (const s of [-1, 1]) ofLine([[x + s * w * 0.75, t], [x + s * w * 0.3, t + h * 0.3]], '#f2c94c', r * 0.04);
+    },
+    // Deux grandes ailes de plumes derrière le dos ; elles battent doucement, plus vite en marchant
+    back({ x, t, b, w, r, walk, moving, solid, line, lw }) {
+      const flap = Math.sin(moving ? walk * 1.2 : ANIM_T * 2.2) * (moving ? 0.16 : 0.08);
+      const sy = t + (b - t) * 0.28; // attache des ailes
+      for (const s of [-1, 1]) {
+        ctx.save();
+        ctx.translate(x + s * w * 0.4, sy);
+        ctx.rotate(s * flap);
+        ctx.scale(s * 0.8, 0.8); // taille des ailes
+        // Trois rangées de plumes (de la plus grande à la plus petite), bords arrondis
+        for (const [k, fill] of [[1, '#e6ecff'], [0.78, '#f4f7ff'], [0.55, '#ffffff']]) {
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.1);
+          ctx.quadraticCurveTo(r * 0.5 * k, -r * 0.62 * k, r * 1.15 * k, -r * 0.5 * k);
+          const tips = 4;
+          for (let i = 0; i < tips; i++) { // bout des plumes, vers le bas
+            const a0 = i / tips, a1 = (i + 1) / tips;
+            const p0 = [r * 1.15 * k * (1 - a0 * 0.45), -r * 0.5 * k + a0 * r * 0.95 * k];
+            const p1 = [r * 1.15 * k * (1 - a1 * 0.45), -r * 0.5 * k + a1 * r * 0.95 * k];
+            ctx.quadraticCurveTo(p0[0] + r * 0.16 * k, (p0[1] + p1[1]) / 2 + r * 0.06 * k, p1[0], p1[1]);
+          }
+          ctx.quadraticCurveTo(r * 0.3 * k, r * 0.4 * k, 0, r * 0.12);
+          ctx.closePath();
+          ctx.fillStyle = solid || fill; ctx.fill();
+          ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.stroke();
+        }
+        ctx.restore();
+      }
     },
   },
   /* ---------- Tenues futuristes ---------- */
   {
-    id: 'cyber', name: 'Combinaison cyber', price: 650, color: '#101631', feet: '#1c2550',
+    id: 'cyber', name: 'Combinaison cyber', price: 270, color: '#101631', feet: '#1c2550',
     desc: 'Une combinaison bleu nuit parcourue de circuits lumineux. Les données circulent, Tatoune fonce.',
     draw(b) {
       const { x, t, h, w, r } = b;
@@ -284,7 +462,7 @@ const OUTFITS = [
     },
   },
   {
-    id: 'mecha', name: 'Armure méca', price: 700, color: '#5d6b8a', feet: '#38425c',
+    id: 'mecha', name: 'Armure méca', price: 280, iconScale: 0.82, color: '#5d6b8a', feet: '#38425c',
     desc: 'Des plaques d\'acier bleuté et un réacteur au milieu du torse. Une armure de robot géant, taille Tatoune.',
     draw(b) {
       const { x, t, h, w, r } = b;
@@ -310,9 +488,46 @@ const OUTFITS = [
       ctx.restore();
       ofDot(x, t + h * 0.5, r * 0.06 * k, '#e0fbff');
     },
+    // Plus massive que les autres tenues : réacteurs dorsaux au-dessus des épaules (back), et par-dessus le corps
+    // (over) d'énormes épaulières, des plaques de hanches et de grosses bottes blindées à la place des pieds.
+    hideFeet: true,
+    back({ x, t, b, w, r, walk, moving, solid, line, lw }) {
+      const bob = moving ? Math.abs(Math.sin(walk)) * r * 0.03 : 0;
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.roundRect(x + s * w * 0.78 - w * 0.24, t - r * 0.3 - bob, w * 0.48, r * 0.6, r * 0.08);
+        ctx.fillStyle = solid || '#46526e'; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.stroke();
+        if (!solid) ofRect(x + s * w * 0.78 - w * 0.16, t - r * 0.24 - bob, w * 0.32, r * 0.06, '#ff8a1f');
+      }
+    },
+    over({ x, t, b, w, r, walk, moving, solid, line, lw }) {
+      const plate = (pts, fill) => {
+        ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath();
+        ctx.fillStyle = solid || fill; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.stroke();
+      };
+      const step = moving ? Math.sin(walk) * r * 0.14 : 0;
+      // Grosses bottes (remplacent les pieds, alternent en marchant)
+      for (const [s, dy] of [[-1, step], [1, -step]]) {
+        const bx = x + s * w * 0.66, by = b + dy;
+        ctx.beginPath(); ctx.roundRect(bx - r * 0.27, by - r * 0.14, r * 0.54, r * 0.34, r * 0.09);
+        ctx.fillStyle = solid || '#38425c'; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.stroke();
+        if (!solid) ofRect(bx - r * 0.2, by - r * 0.1, r * 0.4, r * 0.06, '#7d8bab');
+      }
+      // Plaques de hanches
+      for (const s of [-1, 1]) plate([[x + s * w * 0.72, t + (b - t) * 0.6], [x + s * w * 1.28, t + (b - t) * 0.64],
+        [x + s * w * 1.22, t + (b - t) * 0.92], [x + s * w * 0.78, t + (b - t) * 0.94]], '#5d6b8a');
+      // Énormes épaulières, bande orange et rivet
+      for (const s of [-1, 1]) {
+        plate([[x + s * w * 0.55, t - r * 0.04], [x + s * w * 1.2, t - r * 0.1], [x + s * w * 1.5, t + r * 0.12],
+          [x + s * w * 1.42, t + r * 0.42], [x + s * w * 0.8, t + r * 0.36]], '#7d8bab');
+        if (!solid) {
+          ofPoly([[x + s * w * 1.06, t - r * 0.08], [x + s * w * 1.22, t - r * 0.09], [x + s * w * 1.1, t + r * 0.37], [x + s * w * 0.94, t + r * 0.36]], '#ff8a1f');
+          ofDot(x + s * w * 1.3, t + r * 0.2, r * 0.035, '#2c3448');
+        }
+      }
+    },
   },
   {
-    id: 'holo', name: 'Veste holographique', price: 800, color: '#7a5cff', feet: '#3d2a8a',
+    id: 'holo', name: 'Veste holographique', price: 300, color: '#7a5cff', feet: '#3d2a8a',
     desc: 'Une veste irisée qui change de couleur à chaque mouvement : rose, violet, cyan. Impossible de passer inaperçu.',
     fill(b) {
       // Dégradé irisé qui glisse doucement avec le temps
@@ -339,11 +554,12 @@ const OUTFITS = [
 /* Les tenues vendues en boutique. Les autres sont « secrètes » : uniquement dans les coffres de boss.
    La tenue de base est offerte et ne se vend pas. */
 const SHOP_OUTFIT_IDS = ['santa-suit', 'pyjama', 'hoodie', 'football', 'overalls', 'hawaii', 'karate',
-  'pop-retro', 'pop-sylvan', 'pop-academy', 'pop-dragon', 'pop-midnight']; // 12 ; les « pop- » : popculture.js
+  'pop-retro', 'pop-sylvan', 'pop-academy', 'pop-dragon', 'pop-midnight']; // liste remplacée dans popculture.js : les 20 dessins les plus simples (SHOP_COUNT)
 const DEFAULT_OUTFIT = 'cyan'; // tenue de départ de Tatoune et de Loane (offerte, ne se vend pas)
 for (const o of OUTFITS) o.shop = SHOP_OUTFIT_IDS.includes(o.id);
 
 const outfitById = id => OUTFITS.find(o => o.id === id) || null;
+ENEMY_GEAR.jeje.outfit = outfitById('mecha'); // Jéjé Blindé porte l'armure méca (ENEMY_GEAR : glasses.js)
 const isOutfitOwned = o => o.id === DEFAULT_OUTFIT || SAVE.outfits.includes(o.id);
 const isOutfitKnown = o => o.shop || o.id === DEFAULT_OUTFIT || isOutfitOwned(o); // connue : vendue, de base, ou obtenue
 const equippedOutfit = () => {
@@ -388,7 +604,7 @@ function drawOutfitIcon(canvas, o, size) {
   try {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, size, size);
-    const r = size * 0.78;
+    const r = size * 0.78 * (o.iconScale || 1); // iconScale : tenues qui débordent du corps (épaulières, sac…)
     // Le corps va de -0,15 r à +0,89 r (pieds compris) : on le centre
     drawCharacter(size / 2, size / 2 - r * 0.37, r, {
       body: o.color, outfit: o, feet: o.feet, look: LOOKS.player,

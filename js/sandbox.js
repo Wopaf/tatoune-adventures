@@ -1055,7 +1055,7 @@ function openRack() {
     b.style.setProperty('--wc', w.color);
     b.disabled = !owned;
     b.innerHTML = `<span class="rack-ico">${owned ? weaponIcon(w) : ico('lock')}</span>
-      <span class="rack-txt"><b>${w.name}</b><small>${owned ? (weapon && weapon.id === w.id ? 'En main' : w.special) : `Boutique : ${w.price} pièces`}</small></span>`;
+      <span class="rack-txt"><b>${w.name}</b><small>${owned ? (weapon && weapon.id === w.id ? 'En main' : w.special) : (w.secret ? 'Arme secrète' : `Boutique : ${w.price} pièces`)}</small></span>`;
     if (owned) b.onclick = () => { equipTrainingWeapon(w); closeSbModal(); };
     list.appendChild(b);
   }

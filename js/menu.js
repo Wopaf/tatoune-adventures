@@ -318,7 +318,7 @@ function bumpWallet(which) {
 
 function shopItems() {
   if (shopTab === 'weapons') {
-    return WEAPONS.map(w => {
+    return WEAPONS.filter(w => !w.secret).map(w => { // arme secrète : jamais en vente (établi du repère, lair.js)
       const owned = isWeaponUnlocked(w);
       return {
         id: w.id, iconHtml: weaponIcon(w), name: w.name, owned,
@@ -610,7 +610,12 @@ function renderShopDetail(it, pose = false) {
 }
 
 for (const t of document.querySelectorAll('[data-shoptab]')) {
-  t.onclick = () => { shopTab = t.dataset.shoptab; renderShop(true); };
+  t.onclick = () => {
+    const tabs = document.querySelectorAll('[data-shoptab]'), prev = shopTab;
+    shopTab = t.dataset.shoptab;
+    renderShop(true);
+    tabSlide($('shop-list'), tabs, b => b.dataset.shoptab === prev, b => b === t);
+  };
 }
 
 /* ---------- Personnages (Tatoune ou Loane) ---------- */
@@ -632,7 +637,16 @@ function openEquipModal(who) {
   $('equip-modal').querySelector('.modal-box').style.setProperty('--eqc', isLoane() ? ALLY_BODY : 'var(--accent)');
   showModal('equip-modal');
 }
-for (const b of document.querySelectorAll('.char-custom:not(.char-hero)')) b.onclick = () => { playSfx('click'); openEquipModal(b.dataset.who); };
+// (mode Survivor : d'abord le choix « personnage ou équipement », openCustomize dans heroes.js)
+for (const b of document.querySelectorAll('#character .char-custom')) b.onclick = () => { playSfx('click'); openCustomize(b.dataset.who); };
+/* Cliquer sur le personnage ou le fond de sa vitrine fait comme « Personnaliser ».
+ * Au survol de la vitrine, le bouton « Personnaliser » s'allume comme s'il était survolé (classe .lit, voir style.css). */
+for (const card of document.querySelectorAll('#character .char-card')) {
+  const stage = card.querySelector('.char-stage'), btn = card.querySelector('.char-custom');
+  stage.addEventListener('click', e => { if (!e.target.closest('button')) btn.click(); });
+  stage.addEventListener('pointerenter', () => btn.classList.add('lit'));
+  stage.addEventListener('pointerleave', () => btn.classList.remove('lit'));
+}
 
 // Gadget équipé (bouton de la page Personnages)
 const gadgetIcon = g => ico(g.icon, 'gadget-ico').replace('<svg ', `<svg style="color:${g.color}" `);
@@ -762,7 +776,12 @@ function renderEquipList(fresh = false) {
   grid.scrollTop = fresh ? 0 : top;
   if (hadFocus) grid.querySelector('.on')?.focus({ preventScroll: true });
 }
-for (const t of document.querySelectorAll('[data-equiptab]')) t.onclick = () => { equipTab = t.dataset.equiptab; renderEquipList(true); };
+for (const t of document.querySelectorAll('[data-equiptab]')) t.onclick = () => {
+  const tabs = document.querySelectorAll('[data-equiptab]'), prev = equipTab;
+  equipTab = t.dataset.equiptab;
+  renderEquipList(true);
+  tabSlide($('equip-list'), tabs, b => b.dataset.equiptab === prev, b => b === t); // glissement gauche / droite (utils.js)
+};
 
 /* ---------- Essai d'un réticule (bouton « Tester » de la boutique) ----------
  * Petit stand de tir : des cibles bougent, le réticule suit la souris,

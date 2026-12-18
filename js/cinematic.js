@@ -12,7 +12,8 @@
  *  en cliquant dessus (ou Espace, possible à tout moment).
  *  Échap / Entrée, bouton « Passer » : passer, seulement si elle a déjà été vue en entier (cineCanSkip).
  *  Repère d'un plan : scène de 1280 × 720 unités centrée sur (0, 0), y vers le bas.
- *  Sans flou (aucun filter ni shadowBlur) : les lueurs sont des aplats pâles, comme dans le reste du jeu.
+ *  Sans flou (aucun shadowBlur ni filtre de flou) : les lueurs sont des aplats pâles, comme dans le reste du jeu.
+ *  Seul l'étalonnage des couleurs passe par un filtre CSS (saturate/sepia), fait par la carte graphique.
  * ===================================================================== */
 const CINE_REF_W = 1280, CINE_REF_H = 720;
 const CINE_FADE_END = 0.9;      // s : fondu au noir à la fin du dernier plan
@@ -41,12 +42,15 @@ function cSeed(n) {
 const cineWeapon = () => weapon || WEAPONS.find(w => w.id === 'pistol') || WEAPONS[0];
 
 function cineResize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = window.innerWidth, H = window.innerHeight;
+  // Résolution 1:1 (pas de ×2 sur les écrans haute densité) : la scène est entièrement redessinée à chaque image,
+  // quatre fois moins de pixels sur un écran Retina ; le texte de narration (HTML) reste net.
+  const dpr = 1, W = window.innerWidth, H = window.innerHeight;
   if (W === cine.W && H === cine.H && dpr === cine.dpr) return;
   cine.W = W; cine.H = H; cine.dpr = dpr;
   cine.cv.width = Math.floor(W * dpr); cine.cv.height = Math.floor(H * dpr);
   cine.cv.style.width = W + 'px'; cine.cv.style.height = H + 'px';
   cine.s = Math.min(W / CINE_REF_W, H / CINE_REF_H);
+  cine.vignette = null; // à refaire à la nouvelle taille
 }
 
 // Zone de la scène visible avec la caméra c (marge pour l'inclinaison)
@@ -145,8 +149,8 @@ function cineValentin(x, y, r, t, evil) {
     ctx.rotate(Math.sin(t * (evil ? 7 : 1.3)) * (evil ? 0.05 : 0.03));
     ctx.drawImage(L.headImg, -iw / 2, -ih / 2, iw, ih);
     hatLineOverride = lineW;
-    drawGlasses(ENEMY_GEAR.valentin.glasses, ih / 2, false);
     drawHat(hatById(ENEMY_GEAR.valentin.hat), ih / 2, false);
+    drawGlasses(ENEMY_GEAR.valentin.glasses, ih / 2, false); // lunettes devant le chapeau
     hatLineOverride = 0;
     // Reflet qui passe sur les lunettes
     const u = ih / 2, gk = (t * 0.6) % 1;
@@ -225,46 +229,242 @@ function cineStars(v, t, alpha = 1) {
   }
   ctx.globalAlpha = 1;
 }
-// La colline de Valentin, avec son laboratoire (dôme, antenne, parabole, fenêtres violettes)
+/* La colline de Valentin : une forteresse futuriste. Colline blindée (plaques, néons qui défilent), porte blindée,
+ * tour à œil rouge qui scrute (cornes, flèche, anneau), bunker à radar et cheminées, canon laser, bobine Tesla
+ * (l'éclair du plan 1 la frappe : sommet en (150, -290)), drones en patrouille, bouclier d'énergie.
+ * Repère : pied de la colline en (0, 0), plateau à y = -140. Sans flou : les lueurs sont des aplats pâles. */
+const CINE_HILL_WIN = (() => { const r = cSeed(11); return Array.from({ length: 24 }, () => r()); })(); // fenêtres allumées / qui clignotent
+const CINE_HILL_DARK = '#05060d', CINE_HILL_METAL = '#1a1e38', CINE_HILL_SHADE = '#10132a';
 function cineHill(cx, base, sc, t, light = true) {
   ctx.save();
   ctx.translate(cx, base);
   ctx.scale(sc, sc);
-  // Faisceau du dôme qui balaie le ciel
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+  ctx.lineJoin = 'round';
+  // Deux projecteurs qui balaient le ciel depuis la couronne de la tour
   if (light) {
-    const a = -Math.PI / 2 + Math.sin(t * 0.7) * 0.7;
-    ctx.fillStyle = 'rgba(179,136,255,0.10)';
-    ctx.beginPath(); ctx.moveTo(0, -205);
-    ctx.lineTo(Math.cos(a - 0.12) * 1400, -205 + Math.sin(a - 0.12) * 1400);
-    ctx.lineTo(Math.cos(a + 0.12) * 1400, -205 + Math.sin(a + 0.12) * 1400);
-    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(179,136,255,0.09)';
+    ctx.beginPath();
+    for (const [ox, ph] of [[-46, 0], [46, 2.2]]) {
+      const a = -Math.PI / 2 + Math.sin(t * 0.6 + ph) * 0.8;
+      ctx.moveTo(ox, -372);
+      ctx.lineTo(ox + Math.cos(a - 0.09) * 1500, -372 + Math.sin(a - 0.09) * 1500);
+      ctx.lineTo(ox + Math.cos(a + 0.09) * 1500, -372 + Math.sin(a + 0.09) * 1500);
+      ctx.closePath();
+    }
+    ctx.fill();
   }
-  ctx.fillStyle = '#0a0c22';
-  ctx.beginPath(); ctx.moveTo(-520, 0);
-  ctx.bezierCurveTo(-330, -60, -200, -170, 0, -175); ctx.bezierCurveTo(200, -170, 330, -60, 520, 0);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(124,77,255,0.45)'; ctx.lineWidth = 3; ctx.stroke();
-  // Dôme
-  ctx.fillStyle = '#1a1e38'; ctx.beginPath(); ctx.arc(0, -172, 62, Math.PI, 0); ctx.fill();
-  ctx.strokeStyle = '#05060d'; ctx.lineWidth = 4; ctx.stroke();
-  ctx.fillStyle = `rgba(179,136,255,${0.55 + 0.35 * Math.sin(t * 3)})`;
-  for (let k = -2; k <= 2; k++) ctx.fillRect(k * 20 - 6, -200, 12, 14);
-  // Antenne + voyant rouge
-  ctx.strokeStyle = '#05060d'; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(30, -225); ctx.lineTo(48, -330); ctx.moveTo(48, -330); ctx.lineTo(30, -300); ctx.moveTo(48, -330); ctx.lineTo(66, -300); ctx.stroke();
-  const on = Math.sin(t * 5) > 0;
-  ctx.fillStyle = on ? 'rgba(255,23,68,0.35)' : 'rgba(255,23,68,0.1)'; circle(48, -334, 14); ctx.fill();
-  ctx.fillStyle = on ? '#ff1744' : '#5a0010'; circle(48, -334, 6); ctx.fill();
-  // Parabole
-  ctx.fillStyle = '#2b3152';
-  ctx.beginPath(); ctx.ellipse(-60, -210, 30, 16, -0.6, 0, Math.PI); ctx.fill();
-  ctx.strokeStyle = '#05060d'; ctx.lineWidth = 3; ctx.stroke();
-  // Porte secrète au pied de la colline
-  ctx.fillStyle = `rgba(255,46,136,${0.35 + 0.25 * Math.sin(t * 2.4)})`;
-  ctx.fillRect(-30, -58, 60, 58);
-  ctx.fillStyle = '#05060d'; ctx.fillRect(-24, -52, 48, 52);
-  ctx.fillStyle = 'rgba(255,46,136,0.8)'; ctx.fillRect(-24, -6, 48, 6);
+  // Bouclier d'énergie : lueur derrière la forteresse (son quadrillage est tracé à la fin, devant)
+  ctx.fillStyle = `rgba(120,90,255,${0.05 + 0.03 * pulse})`;
+  ctx.beginPath(); ctx.ellipse(0, -60, 400, 450, 0, Math.PI, 0); ctx.fill();
+  cineHillDrones(t, true);
+
+  // Colline blindée : plateau, plaques de métal, néons
+  cineHillPath();
+  ctx.fillStyle = '#0a0c22'; ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = CINE_HILL_DARK; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const [y0, y1, off] of [[-140, -110, 0], [-110, -75, 35], [-75, -35, 0], [-35, 0, 35]]) {
+    for (let x = -600 + off; x < 600; x += 70) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
+  }
+  ctx.stroke();
+  ctx.strokeStyle = `rgba(124,77,255,${0.3 + 0.15 * pulse})`; ctx.lineWidth = 3;
+  ctx.beginPath(); for (const y of [-110, -75, -35]) { ctx.moveTo(-600, y); ctx.lineTo(600, y); } ctx.stroke();
+  ctx.fillStyle = '#ff2e88'; // lumières qui courent le long des néons
+  for (let k = 0; k < 8; k++) {
+    const y = [-110, -75, -35][k % 3], dir = k % 2 ? 1 : -1;
+    ctx.fillRect((((t * 140 * dir + k * 150) % 1200) + 1200) % 1200 - 600, y - 3, 14, 6);
+  }
   ctx.restore();
+  cineHillPath();
+  ctx.strokeStyle = 'rgba(124,77,255,0.5)'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.strokeStyle = `rgba(34,228,255,${0.5 + 0.25 * pulse})`; ctx.lineWidth = 4; // bord du plateau
+  ctx.beginPath(); ctx.moveTo(-280, -140); ctx.lineTo(280, -140); ctx.stroke();
+  // Gros tuyaux qui descendent dans la colline
+  ctx.lineCap = 'round';
+  for (const [w, c] of [[16, CINE_HILL_DARK], [9, '#2b3152']]) {
+    ctx.strokeStyle = c; ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(-190, -140); ctx.quadraticCurveTo(-250, -60, -110, -8);
+    ctx.moveTo(110, -140); ctx.quadraticCurveTo(170, -70, 100, -8);
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+
+  // Porte blindée, cadre à bandes de danger, gyrophares
+  ctx.fillStyle = `rgba(255,46,136,${0.18 + 0.12 * pulse})`; ctx.fillRect(-76, -104, 152, 104);
+  ctx.fillStyle = CINE_HILL_METAL; ctx.fillRect(-62, -92, 124, 92);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-62, -92, 124, 13); ctx.clip();
+  ctx.fillStyle = '#ffd740'; ctx.fillRect(-62, -92, 124, 13);
+  ctx.fillStyle = CINE_HILL_DARK; ctx.beginPath();
+  for (let x = -70; x < 70; x += 20) { ctx.moveTo(x, -79); ctx.lineTo(x + 10, -79); ctx.lineTo(x + 20, -92); ctx.lineTo(x + 10, -92); ctx.closePath(); }
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = CINE_HILL_DARK; ctx.fillRect(-50, -79, 100, 79);
+  ctx.strokeStyle = '#2b3152'; ctx.lineWidth = 3;
+  ctx.beginPath(); for (let y = -64; y < 0; y += 16) { ctx.moveTo(-46, y); ctx.lineTo(-6, y); ctx.moveTo(6, y); ctx.lineTo(46, y); } ctx.stroke();
+  ctx.fillStyle = `rgba(255,46,136,${0.6 + 0.4 * pulse})`; ctx.fillRect(-2, -79, 4, 79); ctx.fillRect(-58, -4, 116, 4);
+  ctx.strokeStyle = CINE_HILL_DARK; ctx.lineWidth = 4; ctx.strokeRect(-62, -92, 124, 92);
+  const alarm = Math.sin(t * 6) > 0;
+  for (const s of [-1, 1]) {
+    const on = alarm === (s > 0);
+    ctx.fillStyle = on ? 'rgba(255,23,68,0.3)' : 'rgba(255,23,68,0.08)'; circle(s * 78, -76, 16); ctx.fill();
+    ctx.fillStyle = on ? '#ff1744' : '#5a0010'; circle(s * 78, -76, 7); ctx.fill();
+  }
+
+  // Bunker gauche : fenêtres, mât, radar tournant, cheminées
+  ctx.beginPath(); ctx.moveTo(-270, -140); ctx.lineTo(-270, -192); ctx.lineTo(-242, -216); ctx.lineTo(-112, -216); ctx.lineTo(-100, -140); ctx.closePath();
+  ctx.fillStyle = CINE_HILL_SHADE; ctx.fill(); ctx.strokeStyle = CINE_HILL_DARK; ctx.lineWidth = 4; ctx.stroke();
+  for (let k = 0; k < 6; k++) {
+    const w = CINE_HILL_WIN[k], lit = w > 0.2 && (w < 0.85 || Math.sin(t * 9 + k) > 0);
+    ctx.fillStyle = lit ? 'rgba(179,136,255,0.85)' : '#1d1238';
+    ctx.fillRect(-252 + k * 23, -190, 13, 9);
+  }
+  ctx.strokeStyle = '#22e4ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-268, -170); ctx.lineTo(-102, -170); ctx.stroke();
+  for (const [sx, w, top] of [[-258, 18, -275], [-232, 14, -258]]) { // cheminées
+    ctx.fillStyle = CINE_HILL_METAL; ctx.fillRect(sx - w / 2, top, w, -216 - top + 2);
+    ctx.fillStyle = '#ff2e88'; ctx.fillRect(sx - w / 2 - 3, top, w + 6, 5);
+  }
+  ctx.strokeStyle = CINE_HILL_DARK; ctx.lineWidth = 4; // mât d'antenne
+  ctx.beginPath(); ctx.moveTo(-124, -216); ctx.lineTo(-124, -290); ctx.moveTo(-136, -250); ctx.lineTo(-112, -250); ctx.moveTo(-132, -272); ctx.lineTo(-116, -272); ctx.stroke();
+  cineHillBeacon(-124, -294, Math.sin(t * 4 + 1) > 0.3);
+  ctx.beginPath(); ctx.moveTo(-182, -216); ctx.lineTo(-170, -268); ctx.lineTo(-158, -216); ctx.moveTo(-178, -232); ctx.lineTo(-162, -232); ctx.stroke(); // pylône du radar
+  ctx.fillStyle = '#2b3152';
+  ctx.beginPath(); ctx.ellipse(-170, -276, 36, 6 + 16 * Math.abs(Math.cos(t * 0.9)), -0.35, 0, Math.PI); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = CINE_HILL_DARK; ctx.lineWidth = 3; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-170, -276); ctx.lineTo(-170 + 22 * Math.cos(t * 0.9), -306); ctx.stroke();
+  for (const [sx, top, ph] of [[-258, -275, 0], [-232, -258, 0.5]]) { // fumée violette qui monte et part avec le vent
+    for (let k = 0; k < 3; k++) {
+      const p = (t * 0.35 + k / 3 + ph) % 1;
+      ctx.fillStyle = `rgba(90,60,140,${0.4 * (1 - p)})`;
+      circle(sx + p * 50, top - 8 - p * 130, 8 + p * 24); ctx.fill();
+    }
+  }
+
+  // Canon laser à droite, qui vise le ciel en cherchant sa cible
+  const ga = -1.15 + Math.sin(t * 0.5) * 0.18;
+  ctx.save();
+  ctx.translate(232, -158); ctx.rotate(ga);
+  ctx.fillStyle = CINE_HILL_METAL; ctx.fillRect(0, -10, 112, 20); ctx.fillRect(100, -14, 22, 28);
+  ctx.strokeStyle = CINE_HILL_DARK; ctx.lineWidth = 3; ctx.strokeRect(0, -10, 112, 20); ctx.strokeRect(100, -14, 22, 28);
+  ctx.fillStyle = '#22e4ff'; for (let k = 0; k < 4; k++) ctx.fillRect(18 + k * 20, -3, 10, 6); // bobines de charge
+  ctx.fillStyle = `rgba(255,46,136,${0.25 + 0.3 * pulse})`; circle(126, 0, 16); ctx.fill();
+  ctx.fillStyle = '#ff2e88'; circle(126, 0, 6); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = CINE_HILL_METAL; ctx.beginPath(); ctx.arc(232, -140, 34, Math.PI, 0); ctx.fill();
+  ctx.strokeStyle = CINE_HILL_DARK; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = '#ff2e88'; ctx.fillRect(214, -156, 36, 4);
+
+  // Bobine Tesla : anneaux de cuivre, boule, arcs électriques (bien plus forts quand l'éclair tombe)
+  const surge = cine.bolt && cine.bolt.t < 0.7;
+  ctx.fillStyle = CINE_HILL_DARK; ctx.fillRect(122, -162, 56, 22);
+  ctx.fillStyle = '#2b3152'; ctx.fillRect(142, -272, 16, 112);
+  ctx.strokeStyle = '#c77a3a'; ctx.lineWidth = 5;
+  ctx.beginPath(); for (let y = -180; y >= -260; y -= 20) { ctx.moveTo(150 + 22, y); ctx.ellipse(150, y, 22, 6, 0, 0, TAU); } ctx.stroke();
+  ctx.fillStyle = surge ? 'rgba(34,228,255,0.45)' : `rgba(34,228,255,${0.12 + 0.1 * pulse})`; circle(150, -290, surge ? 46 : 32); ctx.fill();
+  ctx.fillStyle = '#3a4170'; circle(150, -290, 18); ctx.fill();
+  ctx.strokeStyle = CINE_HILL_DARK; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = surge ? '#ffffff' : '#22e4ff'; circle(144, -296, 6); ctx.fill();
+  const rnd = cSeed(Math.floor(t * 14) + 1);
+  ctx.beginPath();
+  for (let k = 0; k < (surge ? 7 : 3); k++) {
+    if (!surge && rnd() < 0.45) continue;
+    let a = -Math.PI / 2 + (rnd() - 0.5) * 3.4, len = (surge ? 70 : 34) + rnd() * (surge ? 80 : 40);
+    let x = 150 + Math.cos(a) * 18, y = -290 + Math.sin(a) * 18;
+    ctx.moveTo(x, y);
+    for (let s = 0; s < 4; s++) { a += (rnd() - 0.5) * 1.2; x += Math.cos(a) * len / 4; y += Math.sin(a) * len / 4; ctx.lineTo(x, y); }
+  }
+  ctx.strokeStyle = 'rgba(34,228,255,0.3)'; ctx.lineWidth = 8; ctx.stroke();
+  ctx.strokeStyle = '#e0fbff'; ctx.lineWidth = 2.5; ctx.stroke();
+
+  // Tour centrale : face éclairée et face dans l'ombre, néons, fenêtres, emblème « V »
+  ctx.beginPath(); ctx.moveTo(-70, -140); ctx.lineTo(-44, -352); ctx.lineTo(44, -352); ctx.lineTo(70, -140); ctx.closePath();
+  ctx.fillStyle = '#161a34'; ctx.fill();
+  ctx.fillStyle = CINE_HILL_SHADE; ctx.beginPath(); ctx.moveTo(0, -140); ctx.lineTo(0, -352); ctx.lineTo(44, -352); ctx.lineTo(70, -140); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-70, -140); ctx.lineTo(-44, -352); ctx.lineTo(44, -352); ctx.lineTo(70, -140); ctx.closePath();
+  ctx.strokeStyle = CINE_HILL_DARK; ctx.lineWidth = 4; ctx.stroke();
+  ctx.strokeStyle = `rgba(34,228,255,${0.45 + 0.3 * pulse})`; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-62, -150); ctx.lineTo(-40, -342); ctx.moveTo(62, -150); ctx.lineTo(40, -342); ctx.stroke();
+  for (let r = 0; r < 6; r++) {
+    const y = -168 - r * 30, hw = 70 - ((-140 - y) / 212) * 26;
+    for (const s of [-1, 1]) {
+      if (y < -232 && y > -290) continue; // place de l'emblème
+      const w = CINE_HILL_WIN[6 + r * 2 + (s > 0)], lit = w > 0.18 && (w < 0.82 || Math.sin(t * 7 + r) > 0);
+      ctx.fillStyle = lit ? (s > 0 ? 'rgba(179,136,255,0.6)' : 'rgba(179,136,255,0.9)') : '#1d1238';
+      ctx.fillRect(s * hw * 0.5 - 6, y, 12, 15);
+    }
+  }
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-22, -284); ctx.lineTo(0, -240); ctx.lineTo(22, -284);
+  ctx.strokeStyle = 'rgba(255,46,136,0.3)'; ctx.lineWidth = 16; ctx.stroke();
+  ctx.strokeStyle = '#ff2e88'; ctx.lineWidth = 6; ctx.stroke();
+  ctx.lineCap = 'butt';
+  // Couronne et cornes
+  ctx.fillStyle = CINE_HILL_METAL; ctx.fillRect(-64, -368, 128, 18);
+  ctx.strokeStyle = CINE_HILL_DARK; ctx.lineWidth = 4; ctx.strokeRect(-64, -368, 128, 18);
+  for (const s of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(s * 62, -364); ctx.quadraticCurveTo(s * 104, -392, s * 94, -452); ctx.quadraticCurveTo(s * 80, -402, s * 38, -368); ctx.closePath();
+    ctx.fillStyle = CINE_HILL_METAL; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = `rgba(255,46,136,${0.5 + 0.5 * pulse})`; circle(s * 94, -452, 5); ctx.fill();
+  }
+  // L'œil rouge qui scrute les alentours (et cligne de temps en temps)
+  ctx.fillStyle = `rgba(255,23,68,${0.2 + 0.15 * pulse})`; circle(0, -400, 46); ctx.fill();
+  ctx.fillStyle = CINE_HILL_DARK; circle(0, -400, 30); ctx.fill();
+  ctx.strokeStyle = '#2b3152'; ctx.lineWidth = 4; ctx.stroke();
+  if (t % 4.7 < 0.14) {
+    ctx.strokeStyle = '#ff1744'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-18, -400); ctx.lineTo(18, -400); ctx.stroke();
+  } else {
+    const lx = Math.sin(t * 0.8) * 9, ly = Math.cos(t * 1.3) * 5;
+    ctx.fillStyle = '#ff1744'; circle(lx, -400 + ly, 17); ctx.fill();
+    ctx.fillStyle = CINE_HILL_DARK; ellipse(lx, -400 + ly, 4, 12); ctx.fill();
+    ctx.fillStyle = '#ffd0d8'; circle(lx - 6, -406 + ly, 3.5); ctx.fill();
+  }
+  // Flèche, anneau qui tourne, balise
+  ctx.fillStyle = CINE_HILL_METAL; ctx.beginPath(); ctx.moveTo(-11, -430); ctx.lineTo(11, -430); ctx.lineTo(0, -502); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = CINE_HILL_DARK; ctx.lineWidth = 3; ctx.stroke();
+  ctx.strokeStyle = '#22e4ff'; ctx.lineWidth = 2.5; ellipse(0, -452, 40, 8); ctx.stroke();
+  ctx.fillStyle = '#e0fbff'; circle(Math.cos(t * 3) * 40, -452 + Math.sin(t * 3) * 8, 4); ctx.fill();
+  cineHillBeacon(0, -506, Math.sin(t * 5) > 0);
+
+  cineHillDrones(t, false);
+  // Quadrillage du bouclier, devant tout, mais seulement au-dessus de la colline (il plonge dans le sol)
+  cineHillPath(); ctx.rect(-700, -600, 1400, 600); ctx.clip('evenodd');
+  ctx.strokeStyle = `rgba(160,130,255,${0.14 + 0.1 * pulse})`; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, -60, 400, 450, 0, Math.PI, 0);
+  for (const k of [0.4, 0.75]) { ctx.moveTo(-400 * k, -60); ctx.ellipse(0, -60, 400 * k, 450, 0, Math.PI, 0); }
+  for (const k of [0.45, 0.75, 0.92]) { const hw = 400 * Math.sqrt(1 - k * k); ctx.moveTo(-hw, -60 - 450 * k); ctx.lineTo(hw, -60 - 450 * k); }
+  ctx.stroke();
+  ctx.restore();
+}
+function cineHillPath() {
+  ctx.beginPath(); ctx.moveTo(-600, 0);
+  ctx.bezierCurveTo(-470, -30, -380, -130, -280, -140); ctx.lineTo(280, -140);
+  ctx.bezierCurveTo(380, -130, 470, -30, 600, 0); ctx.closePath();
+}
+// Petite lumière rouge clignotante (haut des mâts)
+function cineHillBeacon(x, y, on) {
+  ctx.fillStyle = on ? 'rgba(255,23,68,0.35)' : 'rgba(255,23,68,0.1)'; circle(x, y, 14); ctx.fill();
+  ctx.fillStyle = on ? '#ff1744' : '#5a0010'; circle(x, y, 6); ctx.fill();
+}
+// Drones en patrouille autour de la tour : ceux de derrière (back) avant la forteresse, les autres après
+function cineHillDrones(t, back) {
+  for (let k = 0; k < 3; k++) {
+    const a = t * 0.7 + (k / 3) * TAU;
+    if ((Math.sin(a) < 0) !== back) continue;
+    const x = Math.cos(a) * 270, y = -300 + Math.sin(a) * 40 + Math.sin(t * 2 + k) * 6;
+    ctx.fillStyle = 'rgba(255,46,136,0.07)';
+    ctx.beginPath(); ctx.moveTo(x - 4, y + 4); ctx.lineTo(x - 26, y + 70); ctx.lineTo(x + 26, y + 70); ctx.lineTo(x + 4, y + 4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = CINE_HILL_DARK; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x - 20, y - 6); ctx.lineTo(x + 20, y - 6); ctx.stroke();
+    const rw = 8 * Math.abs(Math.sin(t * 30 + k)) + 2; // hélices
+    ctx.fillStyle = '#2b3152'; ctx.fillRect(x - 20 - rw, y - 9, rw * 2, 3); ctx.fillRect(x + 20 - rw, y - 9, rw * 2, 3);
+    ctx.fillStyle = CINE_HILL_METAL; ellipse(x, y, 14, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = Math.sin(t * 8 + k * 2) > 0 ? '#ff1744' : '#5a0010'; circle(x, y + 1, 3); ctx.fill();
+  }
 }
 // Maison de la famille : murs, toit, fenêtres chaudes (avec des têtes de la famille qui rient), cheminée
 function cineHouse(x, base, sc, t, heads = true) {
@@ -399,8 +599,9 @@ function cineGrass(v, y, color, t, step = 28) {
 function cineMakeBolt(x, y0, y1) {
   const pts = [[x, y0]];
   let cx = x;
-  for (let y = y0; y < y1; y += rand(30, 60)) { cx += rand(-45, 45); pts.push([cx, y]); }
-  pts.push([cx + rand(-20, 20), y1]);
+  // Zigzag au hasard, ramené peu à peu vers x : l'éclair finit pile sur sa cible (ex. la bobine Tesla de la colline)
+  for (let y = y0; y < y1; y += rand(30, 60)) { const k = (y - y0) / (y1 - y0); cx = cLerp(cx + rand(-45, 45), x, k * k); pts.push([cx, y]); }
+  pts.push([x, y1]);
   return { pts, t: 0 };
 }
 function cineDrawBolt() {
@@ -900,7 +1101,7 @@ function cineShots() {
       dur: 8, slow: 1.95, enter: 'fade',
       text: 'Dans une petite maison vivait une famille bruyante et joyeuse. Mais sous la colline d\'en face, quelqu\'un ne supportait pas de les entendre rire.',
       cam: [[0, -430, -40, 1.8], [2.4, -400, -40, 1.65], [6.8, 330, -70, 1.1], [8, 350, -75, 1.12]],
-      at: [[0, () => playMusic('intro1')], [3.3, () => cineThunder(560, -700, -170)], [6.1, () => cineThunder(180, -700, -40)]],
+      at: [[0, () => playMusic('intro1')], [3.3, () => cineThunder(590, -700, -170)], [6.1, () => cineThunder(180, -700, -40)]],
       draw(t, v) {
         cineSky(v, '#05071a', '#1d1442', 120);
         cineStars(v, t);
@@ -1088,22 +1289,15 @@ function cineTitle(t) {
   ctx.restore();
 }
 
-/* Étalonnage « film », par-dessus toute l'image (sans flou, quelques aplats plein écran) :
- * couleurs ternies de moitié, légère teinte chaude, noirs délavés, grain. */
-const CINE_DESAT = 0.55;  // part de saturation retirée (0 : couleurs d'origine, 1 : noir et blanc)
-const CINE_GRAIN = 0.07;  // opacité du grain
+/* Étalonnage « film » : couleurs ternies, légère teinte chaude, noirs délavés, grain, bord sombre.
+ * Les couleurs passent par le filtre CSS du canvas (classe « graded », voir style.css) : une seule passe faite
+ * par la carte graphique, au lieu de quatre modes de fusion plein écran recalculés à chaque image (très lents
+ * sur un petit portable). Le grain et la vignette sont de simples copies d'images préparées une fois. */
+const CINE_GRAIN = 0.05;  // opacité du grain
 let cineNoise = null;
 function cineGrade(g, vivid = false) {
   const W = cine.W, H = cine.H;
-  g.save();
-  if (!vivid) { // vivid : couleurs d'origine, seul le grain reste
-    g.globalCompositeOperation = 'saturation';
-    g.fillStyle = `rgba(128,128,128,${CINE_DESAT})`; g.fillRect(0, 0, W, H);
-    g.globalCompositeOperation = 'multiply';
-    g.fillStyle = 'rgb(242,232,214)'; g.fillRect(0, 0, W, H);       // teinte chaude, un peu assombrie
-    g.globalCompositeOperation = 'screen';
-    g.fillStyle = 'rgb(24,24,30)'; g.fillRect(0, 0, W, H);          // noirs délavés (contraste plus doux)
-  }
+  cine.cv.classList.toggle('graded', !vivid); // vivid : couleurs d'origine, seul le grain reste
   if (!cineNoise) { // petite texture de bruit, faite une seule fois puis répétée
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const x = c.getContext('2d'), img = x.createImageData(128, 128);
@@ -1111,11 +1305,21 @@ function cineGrade(g, vivid = false) {
     x.putImageData(img, 0, 0);
     cineNoise = g.createPattern(c, 'repeat');
   }
-  g.globalCompositeOperation = 'overlay';
+  g.save();
   g.globalAlpha = CINE_GRAIN;
   g.translate(Math.random() * 128, Math.random() * 128); // le grain bouge à chaque image
   g.fillStyle = cineNoise; g.fillRect(-128, -128, W + 128, H + 128);
   g.restore();
+  // Bord sombre (vignette) : dégradé radial dessiné une fois par taille d'écran, puis recopié
+  if (!cine.vignette) {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    const vg = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+    x.fillStyle = vg; x.fillRect(0, 0, W, H);
+    cine.vignette = c;
+  }
+  g.drawImage(cine.vignette, 0, 0);
 }
 
 // Particules : poussière (course de Loane)
@@ -1280,11 +1484,7 @@ function cineFrame(now) {
     }
     // Fin : fondu au noir, lancé par « Suivant » sur le dernier plan
     if (cine.endT >= 0) { g.fillStyle = `rgba(0,0,0,${clamp(cine.endT / CINE_FADE_END, 0, 1)})`; g.fillRect(0, 0, cine.W, cine.H); }
-    cineGrade(g, !!S.vivid);
-    // Bord sombre (vignette), sans flou : un dégradé radial
-    const vg = g.createRadialGradient(cine.W / 2, cine.H / 2, Math.min(cine.W, cine.H) * 0.35, cine.W / 2, cine.H / 2, Math.max(cine.W, cine.H) * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
-    g.fillStyle = vg; g.fillRect(0, 0, cine.W, cine.H);
+    cineGrade(g, !!S.vivid); // grain + vignette (les couleurs : filtre CSS du canvas)
   } finally {
     ctx = savedCtx;
     ANIM_T = savedT;

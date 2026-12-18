@@ -6,6 +6,17 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
+/* Changement d'onglet : la liste glisse un peu depuis la droite (onglet suivant) ou la gauche (précédent).
+ * tabs : les boutons d'onglets ; isFrom / isTo : reconnaissent l'onglet quitté et l'onglet choisi (voir .tab-slide-* dans style.css) */
+function tabSlide(list, tabs, isFrom, isTo) {
+  const order = [...tabs], from = order.findIndex(isFrom), to = order.findIndex(isTo);
+  if (from === to) return; // même onglet : rien ne bouge
+  const dir = to > from ? 'r' : 'l';
+  list.classList.remove('tab-slide-l', 'tab-slide-r');
+  void list.offsetWidth; // relance l'animation
+  list.classList.add('tab-slide-' + dir);
+}
+
 function dist2(ax, ay, bx, by) {
   const dx = ax - bx, dy = ay - by;
   return dx * dx + dy * dy;

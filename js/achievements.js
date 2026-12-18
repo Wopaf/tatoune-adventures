@@ -162,7 +162,7 @@ achSeries({
   id: 'buy-weapon', cat: 'arsenal', icon: 'shopping-cart',
   name: 'Client fidèle',
   desc: g => g === 1 ? 'Acheter une arme' : `Acheter ${g} armes`,
-  value: () => WEAPONS.filter(w => !w.starter && isWeaponUnlocked(w)).length, // armes de la boutique obtenues
+  value: () => WEAPONS.filter(w => !w.starter && !w.secret && isWeaponUnlocked(w)).length, // armes de la boutique obtenues (pas l'arme secrète)
 }, [[1, 200, 4], [3, 500, 10]]);
 achSeries({
   id: 'weapons', cat: 'arsenal', icon: 'swords',
