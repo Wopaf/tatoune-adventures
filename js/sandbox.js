@@ -8,7 +8,7 @@
  *  2. Salle d'entraînement : une salle ronde, le vrai moteur de tir (game.js), sans
  *     carte ni ennemis. Au centre : l'ascenseur (retour à la salle de jeux) et le
  *     râtelier (armes possédées). Des cibles tournent autour, sur trois anneaux,
- *     et un compteur affiche le DPS. Loane regarde, sans arme.
+ *     et un compteur affiche le DPS. Loane n'est pas là : Tatoune est seul dans le bac à sable.
  *  La salle de jeux tient à l'écran (caméra fixe en 0, 0) ; dans la salle
  *  d'entraînement, la caméra suit le joueur comme en partie.
  * ===================================================================== */
@@ -23,6 +23,9 @@ const SBX = {
   slot: { x: 330, y: -276, w: 160, h: 108 },
   sofa: { x: -360, y: 220, w: 280, h: 70 },
   table: { x: -360, y: 115, w: 150, h: 60 },
+  // Décor de la salle de jeux : plantes en pot dans les coins, lampadaires (r : rayon qui bloque le passage)
+  plants: [{ x: -512, y: -292, r: 30 }, { x: 512, y: -292, r: 30 }, { x: -512, y: 292, r: 30 }, { x: 512, y: 292, r: 30 }],
+  lamps: [{ x: -110, y: -300, r: 20 }, { x: 196, y: -300, r: 20 }, { x: -170, y: 236, r: 20 }, { x: 420, y: 292, r: 20 }],
   door: 180,          // hauteur de la porte entre les deux salles
   exitW: 190,         // largeur de la sortie (bas de la salle de jeux)
   lift: { r: 92 },                           // ascenseur, au centre de la salle d'entraînement
@@ -68,18 +71,17 @@ function sbGo(room, x, y) {
   const sb = G.sandbox;
   if (sb.go) return;
   sb.go = { room, x, y };
-  sb.out = 0;
-  playSfx('levelup');
+  sb.out = 0; // fondu silencieux
 }
 
 function enterSbRoom(room, x, y) {
   const sb = G.sandbox;
   sb.room = room;
+  playMusic(room === 'train' ? 'game' : 'menu'); // salle de jeux : musique du menu ; entraînement : musique de la partie (fondu)
   for (const k of ['enemies', 'bullets', 'ebullets', 'orbs', 'pickups', 'particles', 'texts', 'rings', 'bolts', 'collects']) G[k].length = 0;
   G.boss = null;
   player.x = x; player.y = y;
   player.iframes = 0; player.dashT = 0; player.reloadT = 0;
-  ally.x = x + (x > 0 ? 70 : -70); ally.y = y + 30; ally.moving = false;
   G.cam.x = room === 'train' ? x : 0; G.cam.y = room === 'train' ? y : 0;
   sb.prompt = null;
   mouse.down = false;
@@ -133,6 +135,7 @@ function lobbyWalkable(x, y, r) {
   const R = SBX.lobby;
   if (Math.abs(x) > R.hw - r || Math.abs(y) > R.hh - r) return false;
   for (const a of SBX.arcades) if (inRect(x, y, a, r * 0.8)) return false;
+  for (const o of [...SBX.plants, ...SBX.lamps]) if (Math.hypot(x - o.x, y - o.y) < o.r + r * 0.8) return false;
   return !inRect(x, y, SBX.slot, r * 0.8) && !inRect(x, y, SBX.sofa, r * 0.8) && !inRect(x, y, SBX.table, r * 0.8);
 }
 
@@ -160,9 +163,6 @@ function updateSandboxLobby(dt) {
   if (lobbyWalkable(player.x, ny, player.r)) player.y = ny;
   player.aim = Math.atan2(mouse.y - VH / 2, mouse.x - VW / 2);
 
-  allyFollow(dt, PLAYER_SPEED, lobbyWalkable);
-  ally.aim = Math.atan2(player.y - ally.y, player.x - ally.x);
-  if (ally.sayT > 0) ally.sayT -= dt;
 
   // Interaction possible : on se tient devant l'objet
   const R = SBX.lobby, px = player.x, py = player.y;
@@ -220,9 +220,6 @@ function updateTraining(dt) {
       burst(b.x * m, b.y * m, '#bcaaa4', 2, 110, 2.5, 0.25);
     }
   }
-  allyFollow(dt, S.speed, trainWalkable);
-  ally.aim = Math.atan2(player.y - ally.y, player.x - ally.x);
-  if (ally.sayT > 0) ally.sayT -= dt;
 
   sb.prompt = null;
   if (!sb.go) {
@@ -299,13 +296,13 @@ function renderSandboxLobby() {
 
   drawLobbyFloor(T);
   drawLobbyWalls(T);
+  drawLampLight(T); // flaques de lumière chaude au sol, sous les meubles
   drawSofa();
+  for (const p of SBX.plants) drawPlant(p, T);
+  for (const l of SBX.lamps) drawLamp(l, T);
   for (const a of SBX.arcades) drawArcade(a, T);
   drawSlotMachine(T);
-  const actors = [{ y: player.y, draw: () => sbDrawPlayer(false) }, { y: ally.y, draw: () => drawAlly(true) }];
-  actors.sort((a, b) => a.y - b.y);
-  for (const a of actors) a.draw();
-  drawAllyOverlay();
+  sbDrawPlayer(false); // seul : Loane n'est pas dans le bac à sable
   ctx.restore();
 
   sbVignette();
@@ -372,20 +369,29 @@ function drawLobbyFloor(T) {
   }
 }
 
+const LOBBY_CORNER = 46; // rayon des coins extérieurs des murs de la salle de jeux
 function drawLobbyWalls(T) {
   const R = SBX.lobby, t = SBX.wall, dh = SBX.door / 2, ew = SBX.exitW / 2;
+  // Murs : un anneau aux coins extérieurs arrondis (l'intérieur de la pièce reste rectangulaire),
+  // découpé aux deux ouvertures (porte de l'entraînement à droite, sortie en bas)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-R.hw - t - 10, -R.hh - t - 10, (R.hw + t + 10) * 2, (R.hh + t + 10) * 2);
+  ctx.rect(R.hw - 1, -dh, t + 2, dh * 2);   // porte de droite
+  ctx.rect(-ew, R.hh - 1, ew * 2, t + 2);   // sortie du bas
+  ctx.clip('evenodd');
   ctx.fillStyle = '#1a1e38';
-  ctx.fillRect(-R.hw - t, -R.hh - t, R.hw * 2 + t * 2, t);           // haut
-  ctx.fillRect(-R.hw - t, -R.hh, t, R.hh * 2 + t);                    // gauche
-  ctx.fillRect(R.hw, -R.hh, t, R.hh - dh);                             // droite, au-dessus de la porte
-  ctx.fillRect(R.hw, dh, t, R.hh - dh + t);                            // droite, en dessous
-  ctx.fillRect(-R.hw, R.hh, R.hw - ew, t);                             // bas, à gauche de la sortie
-  ctx.fillRect(ew, R.hh, R.hw - ew, t);                                // bas, à droite
+  ctx.beginPath();
+  ctx.roundRect(-R.hw - t, -R.hh - t, (R.hw + t) * 2, (R.hh + t) * 2, LOBBY_CORNER);
+  ctx.rect(-R.hw, -R.hh, R.hw * 2, R.hh * 2);
+  ctx.fill('evenodd');
+  ctx.restore();
   const p = 0.6 + 0.4 * Math.sin(T * 2);
-  ctx.shadowBlur = 10;
-  ctx.strokeStyle = ctx.shadowColor = `rgba(255,46,136,${0.5 * p + 0.2})`; ctx.lineWidth = 3;
+  // Néon du contour : lueur = trait large et pâle dessous (sans flou)
+  ctx.strokeStyle = `rgba(255,46,136,${0.12 * p + 0.05})`; ctx.lineWidth = 12;
   ctx.strokeRect(-R.hw, -R.hh, R.hw * 2, R.hh * 2);
-  ctx.shadowBlur = 0;
+  ctx.strokeStyle = `rgba(255,46,136,${0.5 * p + 0.2})`; ctx.lineWidth = 3;
+  ctx.strokeRect(-R.hw, -R.hh, R.hw * 2, R.hh * 2);
   // Porte de la salle d'entraînement (mur de droite) et sortie (mur du bas)
   sbDoor(R.hw + t / 2, 0, true, '#ffe23f', 'ENTRAÎNEMENT', T);
   sbDoor(0, R.hh + t / 2, false, '#22e4ff', 'SORTIE', T);
@@ -393,10 +399,9 @@ function drawLobbyWalls(T) {
   const flick = Math.sin(T * 17) > 0.97 ? 0.35 : 1;
   ctx.font = `italic 900 40px ${SB_FONT}`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.shadowColor = '#ff2e88'; ctx.shadowBlur = 22 * flick;
+  sbNeonText('SALLE DE JEUX', 0, -R.hh - t / 2 + 2, `rgba(255,46,136,${0.3 * flick})`, 7);
   ctx.fillStyle = `rgba(255,170,215,${flick})`;
   ctx.fillText('SALLE DE JEUX', 0, -R.hh - t / 2 + 2);
-  ctx.shadowBlur = 0;
 }
 
 // Porte : passage sombre + liseré lumineux + écriteau. vertical : porte dans un mur latéral
@@ -405,11 +410,11 @@ function sbDoor(x, y, vertical, color, label, T) {
   const p = 0.55 + 0.45 * Math.sin(T * 3);
   ctx.fillStyle = '#05060d';
   if (vertical) ctx.fillRect(x - t / 2, y - len / 2, t, len); else ctx.fillRect(x - len / 2, y - t / 2, len, t);
-  ctx.strokeStyle = color; ctx.lineWidth = 4;
-  ctx.shadowColor = color; ctx.shadowBlur = 14 * p;
-  ctx.globalAlpha = 0.5 + 0.5 * p;
-  if (vertical) ctx.strokeRect(x - t / 2, y - len / 2, t, len); else ctx.strokeRect(x - len / 2, y - t / 2, len, t);
-  ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+  ctx.strokeStyle = color;
+  const frame = () => (vertical ? ctx.strokeRect(x - t / 2, y - len / 2, t, len) : ctx.strokeRect(x - len / 2, y - t / 2, len, t));
+  ctx.globalAlpha = 0.2 * p; ctx.lineWidth = 12; frame(); // lueur sans flou
+  ctx.globalAlpha = 0.5 + 0.5 * p; ctx.lineWidth = 4; frame();
+  ctx.globalAlpha = 1;
   ctx.font = `italic 900 15px ${SB_FONT}`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
@@ -428,12 +433,59 @@ function drawSofa() {
   ctx.fillStyle = '#7b3fb0';
   for (let k = 0; k < 3; k++) { roundRectPath(s.x - s.w / 2 + 18 + k * ((s.w - 36) / 3), s.y - s.h / 2 + 8, (s.w - 36) / 3 - 6, s.h - 30, 10); ctx.fill(); }
   ctx.fillStyle = '#46206a'; ctx.fillRect(s.x - s.w / 2 + 6, s.y + s.h / 2 - 20, s.w - 12, 14);
-  // Table basse avec des manettes et des pièces
+  // Table basse
   ctx.fillStyle = '#05060d'; roundRectPath(tb.x - tb.w / 2 - 3, tb.y - tb.h / 2 - 3, tb.w + 6, tb.h + 6, 10); ctx.fill();
   ctx.fillStyle = '#2b3152'; roundRectPath(tb.x - tb.w / 2, tb.y - tb.h / 2, tb.w, tb.h, 8); ctx.fill();
-  ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('🎮', tb.x - 35, tb.y);
-  ctx.fillText('🪙', tb.x + 30, tb.y - 4);
+}
+
+// Lueur d'un texte néon sans flou : un contour épais et pâle sous les lettres (police et alignement déjà choisis)
+function sbNeonText(txt, x, y, color, w) {
+  ctx.lineJoin = 'round'; ctx.strokeStyle = color; ctx.lineWidth = w * 2;
+  ctx.strokeText(txt, x, y);
+  ctx.lineWidth = w; ctx.strokeText(txt, x, y);
+}
+
+// Lampadaires : lumière chaude au sol (aplats pâles, sans flou)
+function drawLampLight(T) {
+  const R = SBX.lobby;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-R.hw, -R.hh, R.hw * 2, R.hh * 2); ctx.clip(); // la lumière reste dans la pièce
+  for (const [i, l] of SBX.lamps.entries()) {
+    const k = 0.92 + 0.08 * Math.sin(T * 2.3 + i * 1.7); // respire doucement
+    for (const [rad, a] of [[170, 0.035], [120, 0.05], [72, 0.07]]) {
+      ctx.fillStyle = `rgba(255,214,140,${a * k})`; circle(l.x, l.y + 8, rad); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+// Lampadaire vu de dessus : abat-jour rond, ampoule au centre
+function drawLamp(l, T) {
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ellipse(l.x + 4, l.y + 8, 24, 10); ctx.fill();
+  ctx.fillStyle = '#05060d'; circle(l.x, l.y, 25); ctx.fill();
+  ctx.fillStyle = '#f2d7a6'; circle(l.x, l.y, 21); ctx.fill();
+  ctx.strokeStyle = 'rgba(160,110,60,0.45)'; ctx.lineWidth = 2;
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; ctx.beginPath(); ctx.moveTo(l.x + Math.cos(a) * 9, l.y + Math.sin(a) * 9); ctx.lineTo(l.x + Math.cos(a) * 20, l.y + Math.sin(a) * 20); ctx.stroke(); }
+  ctx.fillStyle = '#fff6dc'; circle(l.x, l.y, 9); ctx.fill();
+  ctx.fillStyle = '#ffffff'; circle(l.x - 2, l.y - 2, 4); ctx.fill();
+}
+// Plante en pot vue de dessus : pot en terre cuite, grandes feuilles qui bougent un peu
+function drawPlant(p, T) {
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ellipse(p.x + 5, p.y + 10, 30, 12); ctx.fill();
+  ctx.fillStyle = '#05060d'; circle(p.x, p.y, 25); ctx.fill();
+  ctx.fillStyle = '#b8643a'; circle(p.x, p.y, 22); ctx.fill();
+  ctx.fillStyle = '#3a2418'; circle(p.x, p.y, 17); ctx.fill(); // terre
+  const n = 7, sway = Math.sin(T * 1.2 + p.x * 0.01) * 0.06;
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * TAU + sway + p.y * 0.01, len = 34 + (k % 3) * 6;
+    ctx.save();
+    ctx.translate(p.x, p.y); ctx.rotate(a);
+    ctx.fillStyle = '#05060d'; ellipse(len * 0.5, 0, len * 0.55 + 2, 11); ctx.fill();
+    ctx.fillStyle = k % 2 ? '#2f9e57' : '#3fbf6a'; ellipse(len * 0.5, 0, len * 0.55, 9); ctx.fill();
+    ctx.strokeStyle = 'rgba(10,40,20,0.5)'; ctx.lineWidth = 1.5; // nervure
+    ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(len * 0.95, 0); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.fillStyle = '#56d67f'; circle(p.x, p.y, 7); ctx.fill(); // cœur de la plante
 }
 
 // Borne d'arcade vue de face : marquise lumineuse, écran animé, panneau de commandes
@@ -445,9 +497,10 @@ function drawArcade(a, T) {
   ctx.fillStyle = '#05060d'; ctx.fillRect(x - 3, y - 64, w + 6, h + 67);
   ctx.fillStyle = '#26164a'; ctx.fillRect(x, y - 61, w, h + 61);
   // Marquise
-  ctx.fillStyle = a.color; ctx.shadowColor = a.color; ctx.shadowBlur = 14 + 6 * Math.sin(T * 4);
+  ctx.globalAlpha = 0.18 + 0.08 * Math.sin(T * 4); ctx.fillStyle = a.color; // halo sans flou
+  ctx.fillRect(x, y - 62, w, 34);
+  ctx.globalAlpha = 1;
   ctx.fillRect(x + 6, y - 56, w - 12, 22);
-  ctx.shadowBlur = 0;
   ctx.font = `italic 900 13px ${SB_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#05060d'; ctx.fillText(a.name, a.x, y - 45);
   // Écran
@@ -497,9 +550,9 @@ function drawSlotMachine(T) {
   ctx.fillStyle = '#a0124c'; ctx.fillRect(x, y - 51, w, 10);
   // Marquise « JACKPOT » et ampoules
   ctx.font = `italic 900 20px ${SB_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffe23f'; ctx.shadowColor = '#ffe23f'; ctx.shadowBlur = 12;
+  sbNeonText('JACKPOT', s.x, y - 30, 'rgba(255,226,63,0.3)', 5);
+  ctx.fillStyle = '#ffe23f';
   ctx.fillText('JACKPOT', s.x, y - 30);
-  ctx.shadowBlur = 0;
   for (let k = 0; k < 9; k++) {
     ctx.fillStyle = (Math.floor(T * 6) + k) % 2 ? '#fff59d' : '#6b5a10';
     circle(x + 10 + k * ((w - 20) / 8), y - 46, 3); ctx.fill();
@@ -537,7 +590,8 @@ function sbDrawPlayer() {
   drawCharacter(player.x, player.y - hop, r, {
     body: TATOUNE_BODY, look: LOOKS.player, hat: equippedHat(), outfit: equippedOutfit(), glasses: equippedGlasses(),
     feet: equippedOutfit().feet, lineW: 2.5, headShadow: true,
-    lookX: ax, lookY: ay, walk, groundY: player.y, back: ay < 0, moving: player.moving,
+    lookX: ax, lookY: ay, walk, groundY: player.y, moving: player.moving,
+    ...(h => ({ back: h.back, headSX: h.sx }))(headTurn(player, ay)), // dos de la tête quand on vise vers le haut (game.js)
   });
 }
 
@@ -591,9 +645,9 @@ function drawTrainingRoom() {
   ctx.strokeStyle = 'rgba(255,226,63,0.45)'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
   ctx.font = `italic 900 34px ${SB_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffe23f'; ctx.shadowColor = '#ffe23f'; ctx.shadowBlur = 16;
+  sbNeonText("SALLE D'ENTRAÎNEMENT", 0, -R - t / 2 + 2, 'rgba(255,226,63,0.3)', 6);
+  ctx.fillStyle = '#ffe23f';
   ctx.fillText("SALLE D'ENTRAÎNEMENT", 0, -R - t / 2 + 2);
-  ctx.shadowBlur = 0;
   drawLift(T);
   drawRack(T);
 }
@@ -612,12 +666,13 @@ function drawLift(T) {
   ctx.fillRect(-44, L - 22, 44 - gap, 22);
   ctx.fillRect(gap, L - 22, 44 - gap, 22);
   // Néon rose et flèche
-  ctx.strokeStyle = '#ff2e88'; ctx.lineWidth = 4; ctx.shadowColor = '#ff2e88'; ctx.shadowBlur = on ? 22 : 12;
+  ctx.strokeStyle = `rgba(255,46,136,${on ? 0.3 : 0.16})`; ctx.lineWidth = on ? 16 : 11; // lueur sans flou
   ctx.beginPath(); ctx.arc(0, 0, L - 8, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#ff2e88'; ctx.lineWidth = 4;
+  ctx.stroke();
   ctx.fillStyle = '#ff2e88';
   const b = Math.sin(T * 3) * 4;
   ctx.beginPath(); ctx.moveTo(0, -46 + b); ctx.lineTo(22, -18 + b); ctx.lineTo(-22, -18 + b); ctx.closePath(); ctx.fill();
-  ctx.shadowBlur = 0;
   ctx.font = `italic 900 15px ${SB_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffd0e6'; ctx.fillText('ASCENSEUR', 0, 8);
   ctx.font = `700 11px ${SB_FONT}`; ctx.fillStyle = 'rgba(255,208,230,0.7)'; ctx.fillText('SALLE DE JEUX', 0, 28);
@@ -894,7 +949,7 @@ function slotSpin() {
       slot.reels[k] = result[k];
       el.innerHTML = slotSvg(result[k]);
       reel.classList.remove('spin', 'tension');
-      playSfx('hit');
+      playSfx('xp'); // le symbole du rouleau apparaît : son de ramassage d'XP
       if (k === 1 && duo) slotTension(result[0]);
       if (k === 2) slotEnd(bet, result, sb);
     }, slot.stop[k] - now);
@@ -959,7 +1014,7 @@ function playSlotFx(p, win, jack) {
     burst: [x.glow, '#ffe23f', '#ffffff', '#ff2e88'],
     title: `<span class="ufx-gain coins">${ico('coins')} +${fmtScore(win)}</span>`,
     sub: jack ? 'Jackpot de Valentin !' : `Gros gain : mise ×${p.mult}`,
-    cls: 'slotfx', sfx: jack ? 'boss' : 'levelup',
+    cls: 'slotfx', sfx: jack ? 'boss' : 'buy',
   });
 }
 
@@ -981,7 +1036,7 @@ function slotEnd(bet, result, sb) {
     for (let k = 0; k < 3; k++) $('slot-r' + k).parentElement.classList.add(result[k] === p.sym ? 'hit' : 'dim');
     $('slot-box').classList.add(jack ? 'jackpot' : 'win');
     bumpWallet('coins');
-    if (p.mult >= SLOT_BIG && slotOpen()) playSlotFx(p, win, jack); else playSfx('levelup');
+    if (p.mult >= SLOT_BIG && slotOpen()) playSlotFx(p, win, jack); else playSfx('buy'); // gain : son d'achat de la boutique
   } else {
     slotMsg('bad', '−' + fmtScore(bet), pick(['La maison gagne toujours…', 'Raté ! Encore un petit dernier ?', 'Valentin te remercie pour tes pièces.', 'Ce sera pour la prochaine fois.']), true);
   }

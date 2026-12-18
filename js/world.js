@@ -43,7 +43,16 @@ const COIL_HEAR = 900;      // distance (pixels du monde) à laquelle on n'enten
 
 /* crates : état des caisses abîmées et des murs détruits (clé = position), gardé à part car les zones
    sont régénérées à l'identique quand on y revient : { hits, cracks } */
-const WORLD = { seed: 1, chunks: new Map(), frame: 0, crates: new Map() };
+const WORLD = { seed: 1, chunks: new Map(), frame: 0, crates: new Map(), arena: 0 };
+
+/* Arène carrée (modes Histoire et Survivor) : la carte s'arrête à ARENA_HALF du centre, dans chaque direction,
+ * derrière un mur de pierre infranchissable (ni Tatoune, ni les ennemis, ni les balles).
+ * WORLD.arena : demi-côté de l'arène en cours, ou 0 si la carte est infinie (didacticiel). */
+const ARENA_HALF = 2800;    // côté de l'arène : 5600 pixels du monde (≈ 3 écrans de large)
+const ARENA_WALL = 44;      // épaisseur du mur d'enceinte (dessin)
+const ARENA_MARGIN = 260;   // aucun obstacle à moins de cette distance du mur : même le plus gros boss (Valentin, 236 px) passe le long du bord
+const ARENA_BORDER = { kind: 'border', solid: true, x: 0, y: 0, w: 0, h: 0 }; // « obstacle » renvoyé quand une balle touche le mur
+const inArena = (x, y) => !WORLD.arena || (Math.abs(x) <= WORLD.arena && Math.abs(y) <= WORLD.arena);
 
 function resetWorld() {
   WORLD.seed = (Math.random() * 2147483647) | 0;
@@ -85,6 +94,8 @@ function generateChunk(cx, cy) {
   // et rester loin du point de départ
   const fits = p => {
     if (p.x < ox + 30 || p.y < oy + 30 || p.x + p.w > ox + CHUNK - 30 || p.y + p.h > oy + CHUNK - 30) return false;
+    const A = WORLD.arena - ARENA_MARGIN; // arène : rien contre le mur d'enceinte, rien dehors
+    if (WORLD.arena && (p.x < -A || p.y < -A || p.x + p.w > A || p.y + p.h > A)) return false;
     const nx = clamp(0, p.x, p.x + p.w), ny = clamp(0, p.y, p.y + p.h);
     if (nx * nx + ny * ny < SAFE_RADIUS * SAFE_RADIUS) return false;
     for (const o of obstacles) {
@@ -208,11 +219,44 @@ function collideCircle(o, r) {
       }
     }
   }
+  return arenaClamp(o, r) || hit;
+}
+
+/* Mur d'enceinte de l'arène : ramène le cercle à l'intérieur. Renvoie la normale (vers le centre) ou null */
+function arenaClamp(o, r) {
+  if (!WORLD.arena) return null;
+  const L = WORLD.arena - r;
+  let hit = null;
+  if (o.x < -L) { o.x = -L; hit = { x: 1, y: 0 }; } else if (o.x > L) { o.x = L; hit = { x: -1, y: 0 }; }
+  if (o.y < -L) { o.y = -L; hit = { x: 0, y: 1 }; } else if (o.y > L) { o.y = L; hit = { x: 0, y: -1 }; }
   return hit;
+}
+
+/* Le cercle (x, y, r) touche-t-il un obstacle (caisse, mur, ravin, bobine) ou dépasse-t-il de l'arène ? */
+function overlapsObstacle(x, y, r) {
+  if (WORLD.arena && (Math.abs(x) > WORLD.arena - r || Math.abs(y) > WORLD.arena - r)) return true;
+  for (let cx = Math.floor((x - r) / CHUNK); cx <= Math.floor((x + r) / CHUNK); cx++) {
+    for (let cy = Math.floor((y - r) / CHUNK); cy <= Math.floor((y + r) / CHUNK); cy++) {
+      for (const b of getChunk(cx, cy).obstacles) {
+        const cr = b.cr || 0, R2 = r + cr;
+        const nx = clamp(x, b.x + cr, b.x + b.w - cr), ny = clamp(y, b.y + cr, b.y + b.h - cr);
+        if ((x - nx) ** 2 + (y - ny) ** 2 < R2 * R2 - 1) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/* Place libre pour un cercle de rayon r près de (x, y) : dans l'arène, hors des obstacles. null si introuvable */
+function freeSpot(x, y, r) {
+  const p = { x, y };
+  for (let k = 0; k < 4; k++) { collideCircle(p, r); if (!overlapsObstacle(p.x, p.y, r)) return p; }
+  return null;
 }
 
 /* Obstacle qui arrête les balles (caisse, mur) au point (x, y), ou null */
 function blocksBullet(x, y) {
+  if (!inArena(x, y)) return ARENA_BORDER; // le mur d'enceinte arrête les balles
   const obs = getChunk(Math.floor(x / CHUNK), Math.floor(y / CHUNK)).obstacles;
   for (let i = 0; i < obs.length; i++) {
     const b = obs[i];
@@ -379,7 +423,8 @@ function drawWorld(camX, camY) {
   const x0 = Math.floor((camX - WW / 2) / CHUNK), x1 = Math.floor((camX + WW / 2) / CHUNK);
   const y0 = Math.floor((camY - WH / 2) / CHUNK), y1 = Math.floor((camY + WH / 2) / CHUNK);
   const visible = [];
-  for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) visible.push(getChunk(cx, cy));
+  const ac = WORLD.arena ? Math.ceil(WORLD.arena / CHUNK) : Infinity; // arène : zones dehors ni générées ni dessinées
+  for (let cx = Math.max(x0, -ac); cx <= Math.min(x1, ac - 1); cx++) for (let cy = Math.max(y0, -ac); cy <= Math.min(y1, ac - 1); cy++) visible.push(getChunk(cx, cy));
 
   // 1. Sol : image en cache par zone (grille, pistes, marquages, objets, ravins) (floor.js)
   drawFloors(visible);
@@ -399,6 +444,44 @@ function drawWorld(camX, camY) {
   }
   // 4. Éclairs des bobines Tesla en décharge
   for (const c of visible) for (const o of c.obstacles) if (o.kind === 'coil') drawCoilBolts(o);
+  // 5. Arène : le vide au-delà, puis le mur d'enceinte
+  if (WORLD.arena) drawArenaWall(camX, camY);
+}
+
+/* Mur d'enceinte de l'arène : vide sombre dehors, mur de pierre tout autour (sans flou) */
+function drawArenaWall(camX, camY) {
+  const A = WORLD.arena, T = ARENA_WALL;
+  const vx = camX - WW / 2 - 4, vy = camY - WH / 2 - 4, vw = WW + 8, vh = WH + 8;
+  if (vx > -A && vy > -A && vx + vw < A && vy + vh < A) return; // mur hors de l'écran
+  // Dehors : vide sombre (l'écran moins l'intérieur de l'arène)
+  ctx.fillStyle = '#05060b';
+  ctx.beginPath(); ctx.rect(vx, vy, vw, vh); ctx.rect(-A - T, -A - T, (A + T) * 2, (A + T) * 2); ctx.fill('evenodd');
+  // Ombre portée du mur vers l'intérieur
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.fillRect(-A, -A, A * 2, 14); ctx.fillRect(-A, -A, 14, A * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.fillRect(-A, A - 8, A * 2, 8); ctx.fillRect(A - 8, -A, 8, A * 2);
+  // Quatre murs (dessinés comme les murs de la carte), seulement ceux qui sont à l'écran
+  const walls = [
+    { x: -A - T, y: -A - T, w: (A + T) * 2, h: T },
+    { x: -A - T, y: A, w: (A + T) * 2, h: T },
+    { x: -A - T, y: -A, w: T, h: A * 2 },
+    { x: A, y: -A, w: T, h: A * 2 },
+  ];
+  const sq = [0, 0, 0, 0]; // coins droits
+  for (const o of walls) {
+    if (o.x > vx + vw || o.x + o.w < vx || o.y > vy + vh || o.y + o.h < vy) continue;
+    // Seulement le morceau à l'écran (le long du mur), calé sur les joints des pierres (tous les 40 px)
+    const part = { kind: 'wall', x: o.x, y: o.y, w: o.w, h: o.h, rad: sq };
+    if (o.w > o.h) {
+      part.x = Math.max(o.x, o.x + Math.floor((vx - o.x) / 40) * 40 - 40);
+      part.w = Math.max(T * 2, Math.min(o.x + o.w, vx + vw + 40) - part.x);
+    } else {
+      part.y = Math.max(o.y, o.y + Math.floor((vy - o.y) / 40) * 40 - 40);
+      part.h = Math.max(T * 2, Math.min(o.y + o.h, vy + vh + 40) - part.y);
+    }
+    drawWall(part);
+  }
 }
 
 /* Ravin : bords droits, coins arrondis. Fond noir, paroi du fond éclairée en haut,

@@ -898,7 +898,7 @@ function cineShots() {
   return [
     {
       dur: 8, slow: 1.95, enter: 'fade',
-      text: 'Au bout d\'un petit chemin bordé de tilleuls vivait une famille bruyante et joyeuse. Mais sous la colline d\'en face, quelqu\'un ne supportait pas de les entendre rire.',
+      text: 'Dans une petite maison vivait une famille bruyante et joyeuse. Mais sous la colline d\'en face, quelqu\'un ne supportait pas de les entendre rire.',
       cam: [[0, -430, -40, 1.8], [2.4, -400, -40, 1.65], [6.8, 330, -70, 1.1], [8, 350, -75, 1.12]],
       at: [[0, () => playMusic('intro1')], [3.3, () => cineThunder(560, -700, -170)], [6.1, () => cineThunder(180, -700, -40)]],
       draw(t, v) {
@@ -1213,7 +1213,7 @@ function cineSkipShot() {
 
 /* full : la cinématique a été regardée jusqu'au bout. Passée avant la fin (Échap, « Passer »), elle ne compte pas :
  * elle se rejouera à la prochaine partie en mode Histoire, et le joueur reste « au premier lancement »
- * (Personnages, Boutique, Succès, Encyclopédie et Aide verrouillés, voir pagesLocked dans menu.js). */
+ * (Personnages, Boutique, Succès et Encyclopédie verrouillés, voir pagesLocked dans menu.js). */
 function endCinematic(full = false) {
   if (state !== 'cinematic') return;
   cancelAnimationFrame(cine.raf);

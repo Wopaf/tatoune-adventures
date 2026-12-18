@@ -33,61 +33,6 @@ const USB_SVG = `<svg class="usb-ico" viewBox="0 0 24 24" fill="none" stroke="cu
 // Code assemblé avec les clés déjà récupérées : « 5 · 8 · ?? · ?? »
 const usbCodeSoFar = found => CLUES.map((c, i) => i < found ? c.part : '?'.repeat(c.part.length)).join(' · ');
 
-/* ---------- Lore (affiché dans l'encyclopédie, onglet Histoire) ---------- */
-const LORE = [
-  {
-    title: '<svg class="ico i-house"><use href="#i-house"/></svg> Avant',
-    text: `Au bout d'un petit chemin bordé de tilleuls vivait une famille bruyante, joyeuse et un peu trop nombreuse pour la table du salon.
-    <b>Tatoune</b> en était le cœur battant : toujours là pour un coup de main, une bêtise ou un fou rire.`,
-  },
-  {
-    title: '<svg class="ico i-top-hat"><use href="#i-top-hat"/></svg> Valentin le Techno-Sorcier',
-    text: `On l'appelle <b>Valentin le Techno-Sorcier</b>. Inventeur brillant, mi-ingénieur mi-magicien, il vit enfermé dans son laboratoire sous la colline.
-    De sa fenêtre, il observe la famille de Tatoune : chacun y excelle dans un domaine, et tous sont heureux.
-    Pour Valentin, c'est à la fois une aubaine et une insulte : des originaux parfaits pour ses clones… et des rires qu'il ne supporte plus d'entendre.
-    <i>« Je les copierai encore et encore. Et plus personne ne rira dans cette maison. »</i>`,
-  },
-  {
-    title: '<svg class="ico i-flask-conical"><use href="#i-flask-conical"/></svg> La Fabrique',
-    text: `Pendant une nuit d'orage, <b>${VILLAIN_NAME}</b> a enlevé toute la famille de Tatoune et l'a plongée dans un profond sommeil, enfermée dans des capsules de verre.
-    Grâce à sa machine, le <b>Duplicateur</b>, il copie chaque membre de la famille encore et encore.
-    Les copies ont le même visage, la même voix… mais le regard vide. Elles n'obéissent qu'à un seul ordre : <b>anéantir Tatoune</b>.`,
-  },
-  {
-    title: '<svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Les éclats de souvenirs',
-    text: `Quand une copie est vaincue, elle se dissout en <b>éclats de souvenirs</b> : un rire, un repas de famille, une dispute pour la télécommande…
-    En les ramassant, Tatoune se rappelle pourquoi il faut se battre, et gagne en puissance à chaque niveau.
-    Certains souvenirs résonnent entre eux et se renforcent les uns les autres.`,
-  },
-  {
-    title: '<svg class="ico i-coins"><use href="#i-coins"/></svg> Le Brocanteur',
-    text: `Les copies laissent derrière elles des <b>pièces</b> tombées des rouages de la Fabrique.
-    Un vieil ami de la famille, le <b>Brocanteur</b>, les échange contre des armes et de l'équipement.
-    Il ne pose jamais de questions, mais il glisse toujours un bonbon à la menthe dans chaque commande.`,
-  },
-  {
-    title: '<svg class="ico i-users"><use href="#i-users"/></svg> La famille clonée',
-    text: `<b>Loane</b>, toujours partante pour tout : elle a échappé aux capsules et se bat à tes côtés.<br>
-    <b>Les Mini Valentin</b>, petites copies du Techno-Sorcier, imprimées par centaines chaque nuit.<br>
-    <b>Capucine</b>, la plus jeune cousine de Tatoune et Loane, toujours pressée, toujours la première partout.<br>
-    <b>Adélaïde</b>, leur autre cousine, championne incontestée du lance-pierre aux fêtes de famille : sa copie vise juste… et loin.<br>
-    <b>Thérèse</b>, leur tante, cheffe de la tribu. Même copiée, les petits se rassemblent autour d'elle.<br>
-    <b>Jéjé</b>, leur père, un costaud, ancien rugbyman. Sa copie ne connaît qu'un réglage : <i>foncer</i>.`,
-  },
-  {
-    title: '<svg class="ico i-target"><use href="#i-target"/></svg> La quête',
-    text: `Chaque copie détruite affaiblit le Duplicateur. Si Tatoune tient assez longtemps face aux vagues,
-    la Fabrique finira par s'enrayer… et le chemin vers les capsules, sous la colline, s'ouvrira.
-    Tatoune et Loane sont prêts : <b>toujours partants pour l'aventure !</b>`,
-  },
-  {
-    title: '<svg class="ico i-zap"><use href="#i-zap"/></svg> Le combat final',
-    text: `Quand Tatoune survit assez longtemps, <b>Valentin le Techno-Sorcier</b> descend lui-même dans l'arène, enveloppé de son aura néon.
-    Spirales de projectiles, téléportations, renforts de clones… et quand il est à bout, il passe en <b>surcharge</b>.
-    Chaque défaite le rend plus prudent : la fois suivante, il attend <b>une vague de plus</b> avant de se montrer, le temps de renforcer son armée.`,
-  },
-];
-
 /* ---------- Dialogues de début de partie ----------
  * first : dialogue de la toute première partie
  * cond  : condition d'apparition (reçoit les stats de sauvegarde)

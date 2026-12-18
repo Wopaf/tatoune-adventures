@@ -6,6 +6,7 @@
  *  copiée en ligne dans Firebase (voir « Sauvegarde en ligne » dans leaderboard.js).
  * ===================================================================== */
 const SAVE_KEY = 'tatoune.save';
+const ACH_LEVEL_RUNS = 15; // niveau à atteindre pour le succès « Toujours au top » (achievements.js)
 const BASE_REROLLS = 1;         // relances offertes à chaque partie (l'amélioration « Relances » en ajoute)
 const FINAL_WAVE_START = 15;   // manche du boss final lors de la toute première partie (après Thérèse vague 5 et Jéjé vague 10)
 const VICTORY_BONUS = 250;      // pièces bonus en battant le boss final
@@ -47,7 +48,7 @@ function defaultSave() {
     sandboxUnlocked: false, // mode Bac à sable débloqué (programme de l'ordinateur de Valentin)
     tutorialDone: false,    // didacticiel terminé au moins une fois (tutorial.js)
     introSeen: false,       // cinématique d'introduction regardée jusqu'au bout (cinematic.js) ; sinon : « premier lancement »
-    pagesOpen: false,       // Personnages, Boutique, Succès, Encyclopédie, Aide ouverts même sans la cinématique (joueur d'avant la cinématique, voir normalizeSave)
+    pagesOpen: false,       // Personnages, Boutique, Succès, Encyclopédie ouverts même sans la cinématique (joueur d'avant la cinématique, voir normalizeSave)
     lairVisits: 0, // visites du repère de Valentin (le dialogue change à chaque fois)
     clues: 0, // indices de l'énigme récupérés dans le repère de Valentin (0 à 4)
     scores: [],           // meilleurs scores personnels (voir leaderboard.js)
@@ -63,6 +64,7 @@ function defaultSave() {
       runs: 0, bestWave: 0, bestTime: 0, totalKills: 0,
       totalTime: 0, totalBossKills: 0, totalCoins: 0, totalGems: 0,
       bestLevel: 0, bestKills: 0, bestCoins: 0, totalLevels: 0,
+      level15Runs: 0,   // parties terminées au niveau 15 ou plus (succès « Toujours au top »)
       wins: 0,          // victoires contre Valentin le Techno-Sorcier
       weaponRuns: {},   // id d'arme -> nombre de parties
       killsByType: {},  // type d'ennemi -> nombre de vaincus (succès)
@@ -188,7 +190,7 @@ function normalizeSave(raw) {
  * - dans les menus : celui de l'onglet choisi dans la page Personnages (charMode), sinon celui du mode Histoire
  *   (boutique, coffres, repère…). Les getters equippedHat(), loaneHat()… passent tous par gearOf(). */
 let charMode = 'story'; // onglet de la page Personnages : 'story' ou 'survivor'
-const GEAR_MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'help', 'achievements', 'login', 'start', 'cinematic']); // cinematic : équipement du mode Histoire
+const GEAR_MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'achievements', 'login', 'start', 'cinematic']); // cinematic : équipement du mode Histoire
 function gearCtx() {
   if (GEAR_MENU_STATES.has(state)) return state === 'character' && charMode === 'survivor' ? 'survivor' : 'story';
   return G?.mode === 'survivor' ? 'survivor' : 'story';
@@ -353,6 +355,7 @@ function recordRun(g, coins, gems, level, weaponId) {
   s.bestWave = Math.max(s.bestWave, g.wave);
   s.bestTime = Math.max(s.bestTime, Math.floor(g.time));
   s.bestLevel = Math.max(s.bestLevel, level);
+  if (level >= ACH_LEVEL_RUNS) s.level15Runs = (s.level15Runs || 0) + 1;
   s.bestKills = Math.max(s.bestKills, g.kills);
   s.bestCoins = Math.max(s.bestCoins, coins);
   s.weaponRuns = s.weaponRuns || {};

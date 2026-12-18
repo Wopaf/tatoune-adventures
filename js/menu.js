@@ -10,7 +10,6 @@ const SCREENS = {
   shop: $('shop'),
   character: $('character'),
   codex: $('codex'),
-  help: $('help'),
   achievements: $('achievements'),
   login: $('login'),
   start: $('start'),
@@ -40,10 +39,10 @@ function applyGiftLink() {
   toast(`${ico('gift')} ${gift.text}`, 'ok');
 }
 
-/* ---------- Premier lancement : Personnages, Boutique, Succès, Encyclopédie et Aide verrouillés ----------
+/* ---------- Premier lancement : Personnages, Boutique, Succès et Encyclopédie verrouillés ----------
  * Tant que la cinématique d'introduction n'a pas été regardée en entier (cinematic.js), ces boutons du menu
  * sont assombris avec un cadenas, et leurs pages ne s'ouvrent pas. */
-const LOCKED_PAGES = { character: 'btn-character', shop: 'btn-shop', achievements: 'btn-achievements', codex: 'opencodex', help: 'btn-help' };
+const LOCKED_PAGES = { character: 'btn-character', shop: 'btn-shop', achievements: 'btn-achievements', codex: 'opencodex' };
 const pagesLocked = () => !SAVE.introSeen && !SAVE.pagesOpen;
 function refreshMenuLocks() {
   const on = pagesLocked();
@@ -79,11 +78,18 @@ function openScreen(name) {
   closeModals();
   if (name === 'character') { renderCharMode(); renderUpgrades(true); renderCharacter(true); renderGadgetButton(); renderReticleButton(); startCharacterPreview(); }
   if (name === 'codex') renderCodex();
-  if (name === 'help') renderHelp();
   if (name === 'achievements') renderAchievements(true);
   if (name === 'login') openLogin();
   showOnly(SCREENS[name]);
   SCREENS[name].scrollTop = 0;
+  if (name === 'achievements') scrollToClaimable();
+}
+
+// Page Succès : défile jusqu'au premier succès à récupérer, s'il y en a un (après l'affichage de la page)
+function scrollToClaimable() {
+  const card = $('ach-list').querySelector('.ach-card.ready');
+  if (!card) return;
+  requestAnimationFrame(() => card.scrollIntoView({ block: 'center', behavior: calmMotion() ? 'auto' : 'smooth' }));
 }
 
 /* ---------- Tableaux des scores (menu principal) ----------
@@ -869,7 +875,7 @@ for (const m of document.querySelectorAll('.modal')) {
 }
 $('char-gadget-btn').onclick = () => openPickModal('gadget');
 $('char-reticle-btn').onclick = () => openPickModal('reticle');
-$('char-upg-btn').onclick = () => { renderUpgrades(true); showModal('upg-modal'); };
+$('char-upg-btn').onclick = () => { if (allUpgradesMaxed()) { openConverter(); return; } renderUpgrades(true); showModal('upg-modal'); };
 
 /* ---------- Coffres de boss ---------- */
 // Bouton texte du menu : un coffre de boss offert tout de suite
@@ -889,6 +895,25 @@ $('btn-freecoins').onclick = () => {
   refreshCoins();
   playSfx('levelup');
   toast(`${ico('coins')} <b>+${FREE_COINS} pièces</b> !`, 'ok');
+};
+
+// Bouton de test : points d'amélioration offerts
+const FREE_GEMS = 10;
+$('btn-freegems').onclick = () => {
+  SAVE.gems += FREE_GEMS;
+  persist();
+  refreshCoins(); refreshUpgradeButton();
+  playSfx('levelup');
+  toast(`${ico('gem')} <b>+${FREE_GEMS} points d'amélioration</b> !`, 'ok');
+};
+
+// Bouton de test : toutes les améliorations permanentes au niveau maximum, sans dépenser de points
+$('btn-maxupgrades').onclick = () => {
+  for (const p of PASSIVES) SAVE.passives[p.id] = p.max;
+  persist(); // vérifie aussi les succès d'améliorations (achievements.js)
+  refreshUpgradeButton(); renderCharacter();
+  playSfx('levelup');
+  toast(`${ico('trending-up')} Toutes les améliorations sont au <b>niveau maximum</b> !`, 'ok');
 };
 
 // Bouton de test : débloque tous les cosmétiques (chapeaux, tenues, lunettes, réticules), secrets compris
@@ -951,32 +976,23 @@ confirmButton('btn-resetmoney', 'Réinitialiser pièces et améliorations', () =
   toast(`${ico('undo-2')} Pièces, points d'amélioration et améliorations remis à zéro.`, 'ok');
 });
 
-// Bouton de test : toute la progression repart de zéro, comme une première partie (aussi dans la sauvegarde en ligne).
-// On garde le compte, les scores déjà publiés dans le classement mondial et les cadeaux déjà reçus (sinon ils seraient redonnés).
-const RESET_KEEP = ['name', 'avatar', 'autoAim', 'mouseMove', 'account', 'accountOnline', 'globalSent', 'globalSentName', 'survivorSent', 'survivorSentName', 'gifts'];
-confirmButton('btn-resetall', 'Réinitialiser toute la progression', () => {
-  replaceSave(Object.fromEntries(RESET_KEEP.filter(k => k in SAVE).map(k => [k, SAVE[k]])));
-  persist();
-  openScreen('menu');
-  playSfx('levelup');
-  toast(`${ico('undo-2')} Toute la progression a été remise à zéro.`, 'ok');
-});
-
-// Bouton de test : efface absolument tout sur ce compte, sauf le pseudo et l'image de profil
-// (on reste connecté au même compte). Réglages, cadeaux reçus, scores perso, statistiques, didacticiel,
-// son coupé, dernier dialogue… : tout repart de zéro, ici et dans la sauvegarde en ligne, puis la page se recharge.
-// Ses lignes dans les classements mondiaux sont aussi supprimées.
-const WIPE_KEEP = ['name', 'avatar', 'account', 'accountOnline', 'boardsReset'];
-confirmButton('btn-wipeuser', 'Tout effacer (sauf nom et image)', async () => {
-  replaceSave(Object.fromEntries(WIPE_KEEP.filter(k => k in SAVE).map(k => [k, SAVE[k]])));
-  persist(); // date de modification à maintenant : cette version gagne sur celle en ligne
-  try { localStorage.removeItem(MUTE_KEY); localStorage.removeItem(DIALOGUE_KEY); } catch { /* stockage indisponible */ }
-  toast(`${ico('undo-2')} Tout a été effacé. Rechargement…`, 'ok');
-  try { await cloudPush(); } catch { /* hors ligne : la version locale, plus récente, sera envoyée au prochain lancement */ }
-  if (globalEnabled() && hasAccount()) { // ses lignes dans les classements mondiaux
-    await Promise.allSettled(Object.values(BOARDS).map(B => dbDelete(`${B.path}/${SAVE.account}`)));
+// Bouton de test : efface absolument tout, pseudo et image de profil compris : le jeu repart comme au tout premier lancement
+// (écran de connexion pour choisir un pseudo et une image, cinématique, didacticiel, pages verrouillées…).
+// La base en ligne ne permet pas de supprimer un compte : sa sauvegarde en ligne est donc vidée (reprendre le même pseudo
+// repart de zéro), et ses lignes dans les classements mondiaux sont supprimées. Puis déconnexion et rechargement de la page.
+confirmButton('btn-wipeuser', 'Tout effacer', async () => {
+  const boardsReset = SAVE.boardsReset; // dernière remise à zéro des classements vue (leaderboard.js) : ce n'est pas de la progression
+  if (hasAccount()) {
+    replaceSave({ name: SAVE.name, avatar: SAVE.avatar, account: SAVE.account, accountOnline: SAVE.accountOnline, boardsReset });
+    persist(); // date de modification à maintenant : cette version vide gagne sur celle en ligne
+    toast(`${ico('undo-2')} Tout a été effacé. Rechargement…`, 'ok');
+    try { await cloudPush(); } catch { /* hors ligne : la sauvegarde en ligne garde l'ancienne progression */ }
+    if (globalEnabled()) await Promise.allSettled(Object.values(BOARDS).map(B => dbDelete(`${B.path}/${SAVE.account}`)));
   }
-  location.reload(); // repart d'une page neuve (musique, gadget, état des menus…)
+  // Sur cet appareil : plus de compte, ni pseudo, ni image, ni réglages
+  replaceSave(boardsReset ? { boardsReset } : {});
+  try { for (const k of [MUTE_KEY, DIALOGUE_KEY, 'tatoune.unlockedWeapons']) localStorage.removeItem(k); } catch { /* stockage indisponible */ }
+  location.reload(); // repart d'une page neuve : écran de démarrage, puis choix du pseudo
 });
 
 // Bouton de test : vide les classements mondiaux (Histoire et Survivor) pour tous les joueurs.
@@ -1139,11 +1155,75 @@ function playUpgradeFx(p) {
   });
 }
 
-// Bouton « Améliorations » : niveaux achetés
+// Bouton « Améliorations » : niveaux achetés. Tout au maximum : il devient « Convertir vos points »
+const allUpgradesMaxed = () => PASSIVES.every(p => passiveLvl(p.id) >= p.max);
 function refreshUpgradeButton() {
   const lvl = PASSIVES.reduce((a, p) => a + passiveLvl(p.id), 0), max = PASSIVES.reduce((a, p) => a + p.max, 0);
-  $('char-upg-count').textContent = `${lvl} / ${max} niveaux`;
+  const conv = allUpgradesMaxed();
+  $('char-upg-btn').classList.toggle('convert', conv);
+  $('char-upg-name').textContent = conv ? 'Convertir vos points' : 'Améliorations';
+  $('char-upg-icon').innerHTML = ico(conv ? 'recycle' : 'trending-up');
+  $('char-upg-count').textContent = conv ? `${SAVE.gems} point${SAVE.gems > 1 ? 's' : ''} à convertir en pièces` : `${lvl} / ${max} niveaux`;
+  $('char-upg-btn').title = conv ? 'Changer tes points d\'amélioration en pièces' : 'Bonus permanents, achetés avec des points d\'amélioration';
 }
+
+/* ---------- Convertisseur : 1 point d'amélioration = 1 à 100 pièces au hasard ---------- */
+const CONV_MIN = 1, CONV_MAX = 100;
+const CONV_ROLL_MS = 650; // défilement des chiffres avant le résultat
+let convBusy = false;
+let convTotal = 0; // pièces gagnées depuis l'ouverture du convertisseur
+function renderConverter() {
+  $('conv-gems').textContent = SAVE.gems;
+  $('conv-go').disabled = convBusy || SAVE.gems < 1;
+  $('conv-go5').disabled = convBusy || SAVE.gems < 5;
+  refreshCoins();
+}
+function openConverter() {
+  convTotal = 0;
+  $('conv-total').textContent = '0';
+  $('conv-result').innerHTML = '—';
+  $('conv-result').className = 'conv-val conv-result';
+  renderConverter();
+  showModal('conv-modal');
+}
+// n points d'un coup (1 ou 5) : chaque point donne son propre tirage, les gains s'additionnent
+function convertPoint(n = 1) {
+  if (convBusy || SAVE.gems < n || !allUpgradesMaxed()) return;
+  convBusy = true;
+  let gain = 0;
+  for (let k = 0; k < n; k++) gain += CONV_MIN + Math.floor(Math.random() * (CONV_MAX - CONV_MIN + 1));
+  SAVE.gems -= n;
+  renderConverter();
+  const machine = document.querySelector('.conv-machine'), res = $('conv-result');
+  machine.classList.add('working');
+  res.className = 'conv-val conv-result rolling';
+  playSfx('card');
+  const t0 = performance.now();
+  const roll = () => {
+    if (performance.now() - t0 < CONV_ROLL_MS) {
+      res.innerHTML = `${ico('coins')} +${n * CONV_MIN + Math.floor(Math.random() * n * CONV_MAX)}`;
+      requestAnimationFrame(roll);
+      return;
+    }
+    SAVE.coins += gain;
+    persist();
+    convBusy = false;
+    machine.classList.remove('working');
+    res.innerHTML = `${ico('coins')} +${gain}`;
+    convTotal += gain;
+    $('conv-total').textContent = convTotal.toLocaleString('fr-FR');
+    const jackpot = gain >= (n === 1 ? 90 : n * 70); // très bon tirage (environ 1 fois sur 10 pour 1 point, 1 sur 20 pour 5)
+    res.className = 'conv-val conv-result done' + (jackpot ? ' jackpot' : '');
+    void res.offsetWidth; res.classList.add('pop');
+    playSfx(jackpot ? 'levelup' : 'buy');
+    renderConverter();
+    bumpWallet('coins');
+    refreshUpgradeButton();
+  };
+  roll();
+}
+$('conv-go').onclick = e => { e.currentTarget.blur(); convertPoint(1); };
+$('conv-go5').onclick = e => { e.currentTarget.blur(); convertPoint(5); };
 
 // Lignes de statistiques : icône, libellé, valeur (+ bonus des améliorations)
 function charRows(rows) {
@@ -1220,23 +1300,8 @@ function renderHistory(animate = false) {
 $('btn-play').onclick = () => openScreen('modeselect'); // choix du mode (et du didacticiel), puis de l'arme (modes.js)
 $('btn-character').onclick = () => openScreen('character');
 $('btn-shop').onclick = () => openScreen('shop');
-$('btn-help').onclick = () => openScreen('help');
 $('btn-achievements').onclick = () => openScreen('achievements');
 
-/* ---------- Aide : onglets Contrôles / Comment jouer / Histoire ---------- */
-let helpTab = 'controls';
-function renderHelp() {
-  if (helpTab === 'story') {
-    $('help-story').innerHTML = `<button id="replay-cine" class="replay-cine" type="button">${ico('play')} Revoir la cinématique</button>` +
-      LORE.map(s => `<section><h3>${s.title}</h3><p>${s.text}</p></section>`).join('');
-    $('replay-cine').onclick = () => playCinematic(() => openScreen('help')); // cinematic.js
-  }
-  for (const t of document.querySelectorAll('[data-help]')) t.classList.toggle('active', t.dataset.help === helpTab);
-  for (const p of document.querySelectorAll('[data-help-panel]')) p.classList.toggle('hidden', p.dataset.helpPanel !== helpTab);
-}
-for (const t of document.querySelectorAll('[data-help]')) {
-  t.onclick = () => { helpTab = t.dataset.help; renderHelp(); $('help').scrollTop = 0; };
-}
 for (const b of document.querySelectorAll('.overlay .back')) b.onclick = () => openScreen('menu');
 $('weaponselect').querySelector('.back').onclick = () => openScreen('modeselect'); // retour au choix du mode
 

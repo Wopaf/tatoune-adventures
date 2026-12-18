@@ -217,11 +217,12 @@ document.addEventListener('pointerdown', e => {
 
 /* Survol d'un bouton (souris uniquement) : « page.wav » une fois à l'entrée,
  * pas à chaque passage sur l'icône ou le texte à l'intérieur du bouton. */
+const HOVER_SFX_VOL = 0.3; // part du volume de « page.wav » au survol (le son reste plus fort ailleurs, ex. transitions de la cinématique)
 document.addEventListener('pointerover', e => {
   if (e.pointerType !== 'mouse') return;
   const el = e.target.closest(CLICKABLE);
   if (!el || el.disabled || el.contains(e.relatedTarget)) return;
-  playSfx('page');
+  playSfx('page', HOVER_SFX_VOL);
 });
 
 /* Bouton son (en bas à droite, à côté du plein écran) : coupe seulement les musiques (menu et partie), les bruitages restent */

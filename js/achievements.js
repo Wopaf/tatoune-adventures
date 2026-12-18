@@ -16,6 +16,7 @@ const ach = {
 const ACH_CATS = [
   { id: 'start', icon: 'play', name: 'Premiers pas', color: '#22e4ff' },
   { id: 'family', icon: 'skull', name: 'Clones', color: '#ff2e88' },
+  { id: 'lair', icon: 'house', name: 'Repère de Valentin', color: '#ffb02e' },
   { id: 'fortune', icon: 'coins', name: 'Fortune', color: '#ffc21f' },
   { id: 'power', icon: 'sparkles', name: 'Améliorations', color: '#7dff6a' },
   { id: 'arsenal', icon: 'swords', name: 'Arsenal et collection', color: '#9b5cff' },
@@ -26,19 +27,21 @@ const ACHIEVEMENTS = [];
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
 /* Ajoute une série de paliers : chaque palier est un succès à part entière.
- * tiers : [[objectif, pièces, points], ...]
+ * tiers : [[objectif, pièces, points, options], ...]
+ *   options (facultatif) : { boxes: coffres offerts, id: suffixe de l'identifiant (sinon le rang du palier).
+ *   Un palier ajouté entre deux paliers existants garde ainsi les identifiants des autres : rien n'est récupérable deux fois.) }
  * Équilibrage : tous les succès réunis donnent environ la moitié des points nécessaires
  * pour monter toutes les améliorations au maximum (coûts : PASSIVES, save.js). */
 function achSeries(base, tiers) {
   const { color } = ACH_CATS.find(c => c.id === base.cat);
-  tiers.forEach(([goal, coins, gems], i) => {
+  tiers.forEach(([goal, coins, gems, opt = {}], i) => {
     ACHIEVEMENTS.push({
       ...base, color,
-      id: `${base.id}-${i + 1}`,
+      id: `${base.id}-${opt.id || i + 1}`,
       tier: tiers.length > 1 ? ROMAN[i] : '',
       goal,
       desc: base.desc(goal),
-      reward: { coins, gems },
+      reward: { coins, gems, boxes: opt.boxes || 0 },
     });
   });
 }
@@ -71,11 +74,11 @@ achSeries({
 
 /* ---------- La famille clonée ---------- */
 const famille = [
-  ['minival', 'Mini Valentin', [[50, 100, 5], [500, 300, 10]]],
-  ['runner', 'Cyber Capucine', [[50, 100, 5], [500, 300, 10]]],
-  ['shooter', 'Adélaïde Boostée', [[50, 120, 5], [500, 350, 10]]],
-  ['therese', 'Mecha Thérèse', [[1, 150, 5], [10, 400, 10]]],
-  ['jeje', 'Jéjé Blindé', [[1, 150, 5], [10, 400, 10]]],
+  ['minival', 'Mini Valentin', [[50, 100, 5], [500, 300, 10], [1000, 600, 15]]],
+  ['runner', 'Cyber Capucine', [[50, 100, 5], [500, 300, 10], [1000, 600, 15]]],
+  ['shooter', 'Adélaïde Boostée', [[50, 120, 5], [500, 350, 10], [1000, 700, 15]]],
+  ['therese', 'Mecha Thérèse', [[1, 150, 5], [5, 250, 8, { id: 'b' }], [10, 400, 10, { id: 2 }]]],
+  ['jeje', 'Jéjé Blindé', [[1, 150, 5], [5, 250, 8, { id: 'b' }], [10, 400, 10, { id: 2 }]]],
 ];
 for (const [key, name, tiers] of famille) {
   achSeries({
@@ -96,7 +99,21 @@ achSeries({
   name: 'Faucheuse de clones',
   desc: g => `Vaincre ${g.toLocaleString('fr-FR')} ennemis au total`,
   value: () => SAVE.stats.totalKills || 0,
-}, [[1000, 200, 5], [10000, 600, 10]]);
+}, [[1000, 200, 5], [5000, 400, 8, { id: 'b' }], [10000, 600, 10, { id: 2 }]]);
+
+/* ---------- Repère de Valentin : les clés USB (dans l'ordre, une par visite, lair.js) et la vraie fin (computer.js) ---------- */
+CLUES.forEach((c, i) => achSeries({
+  id: `usb-${c.key}`, cat: 'lair', portrait: c.key,
+  name: `La clé de ${c.name}`,
+  desc: () => `Obtenir la clé USB de ${c.name}`,
+  value: () => ((SAVE.clues || 0) > i ? 1 : 0),
+}, [[1, 300, 8]]));
+achSeries({
+  id: 'family-free', cat: 'lair', icon: 'house',
+  name: 'Enfin réunis',
+  desc: () => 'Libérer ta famille pour de bon',
+  value: () => (SAVE.converterOff ? 1 : 0),
+}, [[1, 2000, 30]]);
 
 /* ---------- Fortune ---------- */
 achSeries({
@@ -135,11 +152,18 @@ achSeries({
 achSeries({
   id: 'maxed', cat: 'power', icon: 'crown',
   name: 'Au maximum',
-  desc: g => g === 1 ? 'Monter une amélioration au niveau maximum' : `Monter ${g} améliorations au niveau maximum`,
+  desc: g => g === 1 ? 'Monter une amélioration au niveau maximum'
+    : g >= PASSIVES.length ? 'Monter toutes les améliorations au niveau maximum' : `Monter ${g} améliorations au niveau maximum`,
   value: ach.maxed,
-}, [[1, 300, 8]]);
+}, [[1, 300, 8], [3, 0, 0, { boxes: 1 }], [PASSIVES.length, 0, 0, { boxes: 3 }]]);
 
 /* ---------- Arsenal et collection ---------- */
+achSeries({
+  id: 'buy-weapon', cat: 'arsenal', icon: 'shopping-cart',
+  name: 'Client fidèle',
+  desc: g => g === 1 ? 'Acheter une arme' : `Acheter ${g} armes`,
+  value: () => WEAPONS.filter(w => !w.starter && isWeaponUnlocked(w)).length, // armes de la boutique obtenues
+}, [[1, 200, 4], [3, 500, 10]]);
 achSeries({
   id: 'weapons', cat: 'arsenal', icon: 'swords',
   name: 'Arsenal complet',
@@ -163,15 +187,9 @@ achSeries({
   name: 'Bigleux',
   desc: g => g >= GLASSES.length ? 'Obtenir toutes les lunettes' : `Obtenir ${g} paires de lunettes`,
   value: () => GLASSES.filter(isGlassesOwned).length,
-}, [[3, 150, 4]]);
+}, [[5, 200, 4]]);
 
 /* ---------- Exploits ---------- */
-achSeries({
-  id: 'wave', cat: 'exploits', icon: 'waves',
-  name: 'Vague après vague',
-  desc: g => `Atteindre la vague ${g}`,
-  value: () => SAVE.stats.bestWave || 0,
-}, [[10, 200, 5], [20, 500, 10], [30, 1000, 15]]);
 achSeries({
   id: 'survive', cat: 'exploits', icon: 'timer',
   name: 'Survivante',
@@ -183,7 +201,13 @@ achSeries({
   name: 'Tête bien pleine',
   desc: g => `Atteindre le niveau ${g} dans une partie`,
   value: () => SAVE.stats.bestLevel || 0,
-}, [[20, 250, 5]]);
+}, [[15, 250, 5]]);
+achSeries({
+  id: 'level-runs', cat: 'exploits', icon: 'star',
+  name: 'Toujours au top',
+  desc: g => `Atteindre le niveau ${ACH_LEVEL_RUNS} dans ${g} parties`,
+  value: () => SAVE.stats.level15Runs || 0, // compté à la fin de chaque partie (recordRun, save.js)
+}, [[3, 400, 8]]);
 achSeries({
   id: 'runs', cat: 'exploits', icon: 'repeat',
   name: 'Infatigable',
@@ -231,9 +255,11 @@ function claimAchievement(a, quiet = false) {
   SAVE.achievements.claimed.push(a.id);
   SAVE.coins += a.reward.coins || 0;
   SAVE.gems += a.reward.gems || 0;
+  SAVE.boxes += a.reward.boxes || 0; // coffres : à ouvrir depuis le menu principal
   if (!quiet) {
     persist();
     refreshCoins();
+    if (a.reward.boxes) refreshMenuChest();
     if (a.reward.coins) bumpWallet('coins');
     if (a.reward.gems) bumpWallet('gems');
     playAchFx(a);
@@ -243,11 +269,11 @@ function claimAchievement(a, quiet = false) {
 
 // Récompense récupérée : grande animation avec les gains (fx.js)
 function playAchFx(a) {
-  const { coins, gems } = a.reward;
+  const { coins, gems, boxes } = a.reward;
   playFx({
     color: a.color, long: true, visual: achVisual(a),
-    rise: [...(coins ? ['coins'] : []), ...(gems ? ['gem'] : [])],
-    title: `${coins ? `<span class="ufx-gain coins">${ico('coins')} +${coins.toLocaleString('fr-FR')}</span>` : ''}${gems ? `<span class="ufx-gain gems">${ico('gem')} +${gems}</span>` : ''}`,
+    rise: [...(coins ? ['coins'] : []), ...(gems ? ['gem'] : []), ...(boxes ? ['gift'] : [])],
+    title: `${coins ? `<span class="ufx-gain coins">${ico('coins')} +${coins.toLocaleString('fr-FR')}</span>` : ''}${gems ? `<span class="ufx-gain gems">${ico('gem')} +${gems}</span>` : ''}${boxes ? `<span class="ufx-gain boxes">${ico('gift')} +${boxes} coffre${boxes > 1 ? 's' : ''}</span>` : ''}`,
     sub: `Succès « ${a.name}${a.tier ? ' ' + a.tier : ''} »`,
   });
 }
@@ -263,7 +289,7 @@ function achCardHtml(a) {
   const v = Math.min(achValue(a), a.goal);
   const pct = Math.round((v / a.goal) * 100);
   const state = claimed ? 'claimed' : done ? 'ready' : 'locked';
-  const reward = `${a.reward.coins ? `<span class="ach-rw coins">${ico('coins')} ${a.reward.coins.toLocaleString('fr-FR')}</span>` : ''}${a.reward.gems ? `<span class="ach-rw gems">${ico('gem')} ${a.reward.gems}</span>` : ''}`;
+  const reward = `${a.reward.coins ? `<span class="ach-rw coins">${ico('coins')} ${a.reward.coins.toLocaleString('fr-FR')}</span>` : ''}${a.reward.gems ? `<span class="ach-rw gems">${ico('gem')} ${a.reward.gems}</span>` : ''}${a.reward.boxes ? `<span class="ach-rw boxes">${ico('gift')} ${a.reward.boxes} coffre${a.reward.boxes > 1 ? 's' : ''}</span>` : ''}`;
   const action = claimed
     ? `<span class="ach-got">${ico('check')} Obtenu</span>`
     : done

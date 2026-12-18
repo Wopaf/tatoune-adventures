@@ -143,19 +143,19 @@
         <button id="btn-shop" class="secondary"><svg class="ico i-shopping-cart"><use href="#i-shopping-cart"/></svg> Boutique</button>
         <button id="btn-achievements" class="secondary"><svg class="ico i-trophy"><use href="#i-trophy"/></svg> Succès<span id="ach-dot" class="new-dot hidden" title="Récompenses à récupérer"></span></button>
         <button id="opencodex" class="secondary"><svg class="ico i-book-open"><use href="#i-book-open"/></svg> Encyclopédie<span class="new-dot hidden" data-new-for="all" title="Nouveautés débloquées"></span></button>
-        <button id="btn-help" class="secondary"><svg class="ico i-circle-help"><use href="#i-circle-help"/></svg> Aide</button>
       </div>
       <button id="menu-chest" class="menu-chest hidden" type="button"></button>
       <div class="sb-account"><span id="sb-avatar"></span> <b id="sb-account"></b> <button id="sb-switch" class="secondary">Changer</button></div>
       <div id="test-tools" class="test-tools hidden">
         <button id="btn-freebox" class="text-btn" type="button"><svg class="ico i-gift"><use href="#i-gift"/></svg> Gagner un coffre</button>
         <button id="btn-freecoins" class="text-btn" type="button"><svg class="ico i-coins"><use href="#i-coins"/></svg> Gagner 500 pièces</button>
+        <button id="btn-freegems" class="text-btn" type="button"><svg class="ico i-gem"><use href="#i-gem"/></svg> Gagner 10 points d'amélioration</button>
         <button id="btn-allcosmetics" class="text-btn" type="button"><svg class="ico i-shirt"><use href="#i-shirt"/></svg> Débloquer tous les cosmétiques</button>
+        <button id="btn-maxupgrades" class="text-btn" type="button"><svg class="ico i-trending-up"><use href="#i-trending-up"/></svg> Améliorations au maximum</button>
         <button id="btn-resetriddle" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> Réinitialiser les clés USB</button>
         <button id="btn-resetitems" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser objets et succès</span></button>
         <button id="btn-resetmoney" class="text-btn" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser pièces et améliorations</span></button>
-        <button id="btn-resetall" class="text-btn danger" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Réinitialiser toute la progression</span></button>
-        <button id="btn-wipeuser" class="text-btn danger" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Tout effacer (sauf nom et image)</span></button>
+        <button id="btn-wipeuser" class="text-btn danger" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Tout effacer</span></button>
         <button id="btn-resetboards" class="text-btn danger" type="button"><svg class="ico i-undo-2"><use href="#i-undo-2"/></svg> <span>Vider les classements mondiaux</span></button>
       </div>
     </div>
@@ -332,8 +332,8 @@
           <h3>Statistiques</h3>
           <div id="char-stats" class="char-grid"></div>
           <button id="char-upg-btn" class="upg-open" title="Bonus permanents, achetés avec des points d'amélioration">
-            <span class="uo-icon"><svg class="ico i-trending-up"><use href="#i-trending-up"/></svg></span>
-            <span class="uo-text"><b>Améliorations</b><small id="char-upg-count"></small></span>
+            <span class="uo-icon" id="char-upg-icon"><svg class="ico i-trending-up"><use href="#i-trending-up"/></svg></span>
+            <span class="uo-text"><b id="char-upg-name">Améliorations</b><small id="char-upg-count"></small></span>
             <span class="uo-go"><svg class="ico i-chevron-right"><use href="#i-chevron-right"/></svg></span>
           </button>
         </section>
@@ -368,7 +368,6 @@
     </div>
   </div>
 
-  <!-- Aide : contrôles + comment jouer -->
   <!-- Succès -->
   <div id="achievements" class="overlay page hidden">
     <header class="page-head">
@@ -396,78 +395,6 @@
           </section>
         </aside>
       </div>
-    </div>
-  </div>
-
-  <div id="help" class="overlay page hidden">
-    <header class="page-head">
-      <button class="back secondary"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
-      <h2>Aide</h2>
-      <div class="page-tools"></div>
-    </header>
-    <div class="page-body">
-    <div class="tabs">
-      <button data-help="controls" class="tab active"><svg class="ico i-gamepad-2"><use href="#i-gamepad-2"/></svg> Contrôles</button>
-      <button data-help="howto" class="tab"><svg class="ico i-book-open-text"><use href="#i-book-open-text"/></svg> Comment jouer ?</button>
-      <button data-help="story" class="tab"><svg class="ico i-book-open"><use href="#i-book-open"/></svg> Histoire</button>
-    </div>
-    <div class="keylist" data-help-panel="controls">
-      <div><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> <i>ou</i> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <i>ou</i> <kbd><svg class="ico i-arrow-up"><use href="#i-arrow-up"/></svg></kbd><kbd><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg></kbd><kbd><svg class="ico i-arrow-down"><use href="#i-arrow-down"/></svg></kbd><kbd><svg class="ico i-arrow-right"><use href="#i-arrow-right"/></svg></kbd><span>Se déplacer</span></div>
-      <div><kbd>Souris</kbd><span>Viser</span></div>
-      <div><kbd>Clic gauche</kbd><span>Tirer (maintenir)</span></div>
-      <div><kbd>R</kbd><span>Recharger</span></div>
-      <div><kbd>Espace</kbd><span>Utiliser ton gadget (choisi dans la page Personnages)</span></div>
-      <div><kbd>T</kbd><span>Activer / couper le Mode Automatique (vise et tire tout seul)</span></div>
-      <div><kbd>Y</kbd><span>Mode Automatique : Déplacement Souris (clique n'importe où et glisse dans la direction voulue)</span></div>
-      <div><kbd>Échap</kbd> <i>ou</i> <kbd>P</kbd><span>Pause</span></div>
-      <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>Choisir un atout</span></div>
-      <div><kbd>R</kbd><span>Relancer les atouts proposés</span></div>
-      <div><kbd><svg class="ico i-maximize"><use href="#i-maximize"/></svg></kbd><span>Passer en plein écran</span></div>
-    </div>
-    <div class="howto hidden" data-help-panel="howto">
-      <section>
-        <h3><svg class="ico i-target"><use href="#i-target"/></svg> Le but</h3>
-        <p>Survis aux vagues d'ennemis de plus en plus nombreuses et résistantes (30 secondes chacune) jusqu'à l'arrivée de <b>Valentin le Techno-Sorcier</b>, puis bats-le pour gagner la partie. La barre en haut au centre montre combien de vagues il reste avant le combat final.</p>
-      </section>
-      <section>
-        <h3><svg class="ico i-crosshair"><use href="#i-crosshair"/></svg> Tirer et recharger</h3>
-        <p>Maintiens le <b>clic gauche</b> pour tirer vers ta souris. Les balles de ton chargeur sont affichées sous ton personnage. Quand il est vide, ou si tu arrêtes de tirer pendant 1 seconde, ton arme se recharge toute seule. La barre au-dessus de ta tête montre la progression.</p>
-      </section>
-      <section>
-        <h3><svg class="ico i-wind"><use href="#i-wind"/></svg> Gadgets</h3>
-        <p>La touche <b>Espace</b> lance ton <b>gadget</b>, à choisir dans la page <b>Personnages</b> : <b>Chaussette puante</b> (les ennemis fuient), <b>Kit de soin</b>, <b>Dash</b> (esquive invulnérable), <b>Chaussures à roulettes</b> (vitesse +25%), <b>Bouclier plasma</b> (invincible), <b>Rage</b> (cadence et dégâts ×2), <b>Impulsion ionique</b> (grande onde de dégâts) ou <b>Activateur temporel</b> (tout est figé). Les deux premiers sont disponibles dès le départ ; les autres se débloquent en battant <b>Mecha Thérèse</b>, <b>Jéjé Blindé</b> puis <b>Valentin</b> une première fois en mode Histoire. Sa recharge est visible sous ta barre de vie.</p>
-      </section>
-      <section>
-        <h3><svg class="ico i-sparkles"><use href="#i-sparkles"/></svg> Expérience et niveaux</h3>
-        <p>Les ennemis lâchent des <b>orbes d'XP</b>. Approche-toi : elles sont aspirées vers toi. À chaque niveau, choisis <b>1 atout parmi 3</b>. Tous les <b>3 niveaux</b>, tu choisis d'abord une <b>catégorie</b>, puis 1 atout parmi 3 de cette catégorie. Tu as <b>1 relance</b> du tirage par partie ; d'autres s'achètent en améliorations, dans la page Personnages.</p>
-      </section>
-      <section>
-        <h3><svg class="ico i-link"><use href="#i-link"/></svg> Types d'atouts</h3>
-        <p>La couleur d'une carte indique le type de l'atout : <b>orange</b> pour le feu, <b>bleu clair</b> pour la glace, <b>bleu</b> pour l'électrique, <b>rouge</b> pour la puissance de feu, <b>jaune orangé</b> pour les projectiles, <b>turquoise</b> pour les munitions, <b>violet</b> pour l'escouade (drones, lames orbitales…), <b>vert</b> pour la survie et <b>rose</b> pour la mobilité. <b>Un seul élément par partie</b> : dès que tu prends un atout de feu, de glace ou électrique (drones compris), les atouts des deux autres éléments n'apparaissent plus. Certains atouts sont plus forts ensemble (ex. : Balles incendiaires et Combustion) : à toi de trouver les bonnes combinaisons !</p>
-      </section>
-      <section>
-        <h3><svg class="ico i-crown"><use href="#i-crown"/></svg> Les boss</h3>
-        <p>Toutes les 5 vagues, un boss arrive : <b>Thérèse</b> ou <b>Jéjé</b>. Une flèche rouge indique leur position s'ils sont hors de l'écran. Ils lâchent un cœur, un aimant et un <b>coffre</b> à leur mort.</p>
-        <p>À la vague 15, après <b>Thérèse</b> (vague 5) et <b>Jéjé</b> (vague 10), <b>Valentin</b> vient en personne : c'est le <b>boss final</b>. Le battre te fait gagner la partie et des pièces bonus. À chaque victoire, il reviendra <b>une vague plus tard</b> la partie suivante.</p>
-      </section>
-      <section>
-        <h3><svg class="ico i-coins"><use href="#i-coins"/></svg> Pièces, <svg class="ico i-gem"><use href="#i-gem"/></svg> points d'amélioration et boutique</h3>
-        <p>À la fin de chaque partie, tu gagnes des <b>pièces</b> selon les ennemis tués, la vague atteinte, les boss vaincus et le temps survécu, et des <b>points d'amélioration</b> selon la vague atteinte et les boss vaincus. Les pièces se dépensent dans la <b>boutique</b> : armes, chapeaux et tenues. Les points d'amélioration achètent les <b>améliorations permanentes</b> dans la page <b>Personnages</b>.</p>
-      </section>
-      <section>
-        <h3><svg class="ico i-heart"><use href="#i-heart"/></svg> Bonus au sol</h3>
-        <p>Les <b>cœurs</b> rendent 30 PV et les <b>aimants</b> attirent toute l'XP présente sur la carte.</p>
-      </section>
-      <section>
-        <h3><svg class="ico i-brick-wall"><use href="#i-brick-wall"/></svg> Obstacles</h3>
-        <p>La carte change à chaque partie. Les <b>caisses</b> et les <b>murs</b> bloquent les déplacements et arrêtent les balles : sers-t'en pour te mettre à l'abri. Mais les <b>boss</b> les détruisent en les touchant ! Les <b>ravins</b> bloquent aussi le passage, mais on peut tirer par-dessus.</p>
-      </section>
-      <section>
-        <h3><svg class="ico i-gift"><use href="#i-gift"/></svg> Coffres et chapeaux</h3>
-        <p>Ramasse le <b>coffre</b> lâché par chaque boss. Tu l'ouvres ensuite depuis le <b>menu principal</b> : il contient à chaque fois un <b>chapeau</b>, une <b>tenue</b> ou des <b>lunettes</b> que tu n'as pas encore, et des <b>pièces</b>. Une partie des chapeaux s'achète dans la boutique ; les <b>chapeaux secrets</b> ne se trouvent que dans les coffres. Ils s'équipent depuis la page Personnages, et l'onglet Chapeaux de l'encyclopédie montre combien il t'en reste à découvrir.</p>
-      </section>
-    </div>
-    <div id="help-story" class="lore hidden" data-help-panel="story"></div>
     </div>
   </div>
 
@@ -686,6 +613,39 @@
       </header>
       <p class="char-note">Bonus permanents pour chaque partie, achetés avec des points d'amélioration (gagnés en fin de partie).</p>
       <div id="char-upgrades" class="upg-list"></div>
+    </div>
+  </div>
+
+  <!-- Fenêtre : convertisseur de points (page Personnages, une fois toutes les améliorations au maximum, menu.js) -->
+  <div id="conv-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="conv-modal-title">
+    <div class="modal-box conv-box">
+      <header class="modal-head">
+        <h3 id="conv-modal-title"><svg class="ico i-recycle"><use href="#i-recycle"/></svg> Convertisseur</h3>
+        <span class="wallet-chip coins"><svg class="ico i-coins"><use href="#i-coins"/></svg> <b class="coincount">0</b></span>
+        <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
+      </header>
+      <p class="char-note">Toutes tes améliorations sont au maximum : chaque point d'amélioration peut être changé en <b>1 à 100 pièces</b>, au hasard.</p>
+      <div class="conv-machine">
+        <div class="conv-lights"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="conv-screens">
+          <div class="conv-screen gems">
+            <span class="conv-label">Points d'amélioration</span>
+            <b class="conv-val"><svg class="ico i-gem"><use href="#i-gem"/></svg> <span id="conv-gems">0</span></b>
+            <small class="conv-sub">à convertir</small>
+          </div>
+          <div class="conv-arrow"><svg class="ico i-chevrons-right"><use href="#i-chevrons-right"/></svg></div>
+          <div class="conv-screen coins">
+            <span class="conv-label">Pièces gagnées</span>
+            <b id="conv-result" class="conv-val conv-result">—</b>
+            <small class="conv-sub">Total : <span id="conv-total">0</span></small>
+          </div>
+        </div>
+        <div class="conv-slot"><i></i></div>
+      </div>
+      <div class="conv-btns">
+        <button id="conv-go" class="big conv-go" type="button"><svg class="ico i-recycle"><use href="#i-recycle"/></svg> Convertir</button>
+        <button id="conv-go5" class="big conv-go" type="button"><svg class="ico i-recycle"><use href="#i-recycle"/></svg> Convertir ×5</button>
+      </div>
     </div>
   </div>
 

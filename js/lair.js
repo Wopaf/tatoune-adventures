@@ -706,7 +706,8 @@ function drawLairPlayer() {
   drawCharacter(player.x, player.y - hop, r, {
     body: TATOUNE_BODY, look: LOOKS.player, hat: equippedHat(), outfit: equippedOutfit(), glasses: equippedGlasses(),
     feet: equippedOutfit().feet, lineW: 2.5, headShadow: true,
-    lookX: ax, lookY: ay, walk, groundY: player.y, back: ay < 0, moving: player.moving,
+    lookX: ax, lookY: ay, walk, groundY: player.y, moving: player.moving,
+    ...(h => ({ back: h.back, headSX: h.sx }))(headTurn(player, ay)), // dos de la tête quand on vise vers le haut (game.js)
   });
 }
 

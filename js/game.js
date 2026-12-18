@@ -46,7 +46,7 @@ const ui = {
 /* =====================================================================
  *  État global
  * ===================================================================== */
-let state = 'menu';            // menu | modeselect | weaponselect | shop | codex | help | dialogue | playing | levelup | paused | dying | gameover | computer | sbmodal
+let state = 'menu';            // menu | modeselect | weaponselect | shop | codex | dialogue | playing | levelup | paused | dying | gameover | computer | sbmodal
 let G = null;                  // données de la partie
 let S = null;                  // statistiques du joueur (modifiées par les atouts)
 let player = null;
@@ -227,7 +227,7 @@ function onKey(code) {
     else if (code === 'Escape') endDialogue();
   } else if (state === 'menu') {
     if (code === 'Escape' && !chestOpen()) closeModals(); // un coffre se ferme seulement avec « Merci ! »
-  } else if (['codex', 'modeselect', 'weaponselect', 'shop', 'character', 'help', 'achievements'].includes(state)) {
+  } else if (['codex', 'modeselect', 'weaponselect', 'shop', 'character', 'achievements'].includes(state)) {
     if (code === 'Escape' && !closeTopModal()) openScreen(state === 'weaponselect' ? 'modeselect' : 'menu');
     else if (state === 'weaponselect' && (code === 'ArrowLeft' || code === 'ArrowRight')) scrollWeapons(code === 'ArrowLeft' ? -1 : 1);
   } else if (state === 'paused') {
@@ -427,6 +427,7 @@ function showBanner(text) {
 function newRun(w) {
   resetWorld(); // nouvelle carte (nouvelle graine) à chaque partie
   WORLD.empty = false;
+  WORLD.arena = gameMode === 'story' || gameMode === 'survivor' ? ARENA_HALF : 0; // carte carrée fermée par un mur (world.js)
   setAutoAim(!!SAVE.autoAim); setMouseMove(!!SAVE.mouseMove); // modes choisis lors des parties précédentes
   playMusic('game'); // musique de la partie (remplace celle du menu en fondu)
   weapon = w ? { ...w } : null;
@@ -1208,6 +1209,12 @@ const dmgScale = () => (G.mode === 'survivor' ? survivorDmg() : 1 + (G.wave - 1)
 function spawnEnemy(key, x, y) {
   const T = ENEMY_TYPES[key];
   if (!T.boss && G.enemies.length >= MAX_ENEMIES) return null; // limite atteinte : seuls les boss apparaissent encore
+  if (WORLD.arena) { // arène : jamais derrière le mur, ni dans un obstacle
+    const r = T.r * CHAR_SCALE, L = WORLD.arena - r - 4;
+    x = clamp(x, -L, L); y = clamp(y, -L, L);
+    const p = freeSpot(x, y, r);
+    if (p) { x = p.x; y = p.y; }
+  }
   let hp = T.hp * (T.dummy ? 1 : hpScale());
   // Les boss gagnent +15% de PV à chaque apparition (en plus de la progression normale)
   if (T.boss && !T.final && G.mode === 'story') hp *= 1 + (G.wave / 5 - 1) * 0.15;
@@ -1233,9 +1240,15 @@ function spawnEnemy(key, x, y) {
 }
 
 function spawnAtEdge(key) {
-  const a = rand(0, TAU);
   const d = Math.hypot(WW, WH) / 2 + 60;
-  return spawnEnemy(key, player.x + Math.cos(a) * d, player.y + Math.sin(a) * d);
+  // Arène : on cherche une direction qui tombe dans l'arène (hors écran) ; sinon, contre le mur le plus proche
+  let x = 0, y = 0;
+  for (let k = 0; k < 12; k++) {
+    const a = rand(0, TAU);
+    x = player.x + Math.cos(a) * d; y = player.y + Math.sin(a) * d;
+    if (inArena(x, y)) break;
+  }
+  return spawnEnemy(key, x, y);
 }
 
 function pickEnemyType() {
@@ -1339,9 +1352,8 @@ function updateFinalBoss(e, dt, nx, ny, d, dmgScale) {
   if (e.tpT <= 0 && e.atk !== 'spiral') {
     e.tpT = T.teleportEvery * fast;
     burst(e.x, e.y, '#b388ff', 24, 300, 4, 0.5);
-    const a = rand(0, TAU), R = rand(260, 360);
-    e.x = player.x + Math.cos(a) * R;
-    e.y = player.y + Math.sin(a) * R;
+    const p = teleportSpot(e, 260, 360); // dans l'arène, hors des obstacles (sinon il reste où il est)
+    if (p) { e.x = p.x; e.y = p.y; }
     burst(e.x, e.y, '#22e4ff', 24, 300, 4, 0.5);
     G.rings.push({ x: e.x, y: e.y, maxR: 160, t: 0, dur: 0.4, color: '#22e4ff' });
   }
@@ -1527,6 +1539,7 @@ function updateEnemies(dt) {
           if (++c > 6) break;
         }
       }
+      if (c) collideCircle(e, e.r); // bousculé par la foule : jamais poussé dans une caisse, un mur ou derrière le mur d'enceinte
     }
 
     // Contact avec le joueur
@@ -1534,10 +1547,11 @@ function updateEnemies(dt) {
 
     // Trop loin : on le replace près du joueur
     if (d > 1900 && !T.boss) {
-      const a = rand(0, TAU), R = Math.hypot(WW, WH) / 2 + 60;
-      e.x = player.x + Math.cos(a) * R;
-      e.y = player.y + Math.sin(a) * R;
+      const R = Math.hypot(WW, WH) / 2 + 60;
+      const p = teleportSpot(e, R, R);
+      if (p) { e.x = p.x; e.y = p.y; }
     }
+    arenaClamp(e, e.r); // sécurité : jamais derrière le mur d'enceinte
   }
 }
 
@@ -1572,10 +1586,9 @@ function chaseTeleport(e, dt, d) {
   e.farT = 0;
   const color = e.type.accent || '#90a4ae';
   burst(e.x, e.y, color, 24, 300, 4, 0.5);
-  const a = rand(0, TAU), R = rand(420, 500); // visible à l'écran, mais jamais sur le joueur
-  e.x = player.x + Math.cos(a) * R;
-  e.y = player.y + Math.sin(a) * R;
-  collideCircle(e, e.r); // pas dans un obstacle
+  const p = teleportSpot(e, 420, 500); // visible à l'écran, mais jamais sur le joueur, ni dehors, ni dans un obstacle
+  if (!p) { e.farT = BOSS_TP_DELAY * 0.8; return false; } // pas de place : on réessaie un peu plus tard
+  e.x = p.x; e.y = p.y;
   burst(e.x, e.y, '#22e4ff', 24, 300, 4, 0.5);
   G.rings.push({ x: e.x, y: e.y, maxR: 180, t: 0, dur: 0.4, color: '#22e4ff' });
   G.shake = Math.min(14, G.shake + 5);
@@ -1583,6 +1596,17 @@ function chaseTeleport(e, dt, d) {
   e.summonT = Math.max(e.summonT, BOSS_TP_REST);
   e.chargeCd = Math.max(e.chargeCd, BOSS_TP_REST);
   return true;
+}
+
+/* Point d'arrivée d'une téléportation : à une distance entre rMin et rMax du joueur, dans l'arène et hors des obstacles.
+ * Plusieurs directions sont essayées ; null si aucune ne convient (l'ennemi reste alors où il est). */
+function teleportSpot(e, rMin, rMax) {
+  for (let k = 0; k < 16; k++) {
+    const a = rand(0, TAU), R = rand(rMin, rMax);
+    const p = freeSpot(player.x + Math.cos(a) * R, player.y + Math.sin(a) * R, e.r);
+    if (p && Math.hypot(p.x - player.x, p.y - player.y) >= rMin * 0.7) return p; // pas collé au joueur après le recadrage
+  }
+  return null;
 }
 
 function nearestEnemy(x, y, maxR, exclude) {
@@ -1873,6 +1897,7 @@ function updateWells(dt) {
         if (d > w.R + e.r || d < 6) continue;
         const step = Math.min(d - 4, WELL_PULL * (1.4 - 0.8 * d / w.R) * dt);
         e.x += (dx / d) * step; e.y += (dy / d) * step;
+        arenaClamp(e, e.r);
       }
     }
     // Dégâts continus
@@ -2611,7 +2636,7 @@ function update(dt) {
   else if (!sb) updateWaves(dt);
   updatePlayer(dt);
   if (state !== 'playing') return;
-  if (sb) updateTraining(dt); // salle d'entraînement : murs, Loane, porte, râtelier (sandbox.js)
+  if (sb) updateTraining(dt); // salle d'entraînement : murs, porte, râtelier (sandbox.js) ; pas de Loane
   else updateAlly(dt);
 
   grid.clear();
@@ -2636,8 +2661,8 @@ function update(dt) {
   if (G.boss && G.boss.dead) G.boss = null;
 
   // La caméra suit le joueur (aussi dans la salle d'entraînement : la visée part du centre de l'écran)
-  G.cam.x = player.x;
-  G.cam.y = player.y;
+  // Sauf si on vient de passer dans la salle de jeux (fin du fondu, dans updateTraining) : sa caméra reste au centre
+  if (!sb || sb.room === 'train') { G.cam.x = player.x; G.cam.y = player.y; }
   if (!sb) { updateWorld(player.x, player.y); updateCoils(); } // bobines Tesla : décharges sur le joueur (world.js)
 
   if (state === 'playing' && G.pendingLevels > 0 && !G.won && !sb) {
@@ -2996,6 +3021,8 @@ function drawCharacter(x, y, r, o) {
     ctx.save();
     ctx.translate(x, iy);
     if (tilt) ctx.rotate(tilt);
+    // o.headSX : tête qui se retourne (face <-> dos, voir headTurn) : elle s'aplatit puis reprend sa largeur, chapeau compris
+    if (o.headSX != null && o.headSX !== 1) ctx.scale(o.headSX, 1 + 0.08 * (1 - o.headSX)); // > 1 pendant le rebond : un peu plus large et plus basse
     // o.back : on voit le dos de la tête (le personnage regarde vers le haut)
     const useBack = o.back && L.backImg;
     const plain = useBack ? L.backImg : L.headImg;
@@ -3264,6 +3291,31 @@ function drawMoveArrow() {
   ctx.restore();
 }
 
+/* Tête qui se retourne quand la visée passe au-dessus ou en dessous du personnage (face <-> dos) :
+ * comme une carte qu'on retourne, l'image change au milieu. ent garde l'état (côté affiché, début du demi-tour).
+ * ay : sinus de l'angle de visée. Petite marge autour de l'horizontale : pas de demi-tours en rafale. */
+const HEAD_TURN_DUR = 0.06;    // durée du demi-tour (s)
+const HEAD_TURN_BOUNCE = 0.16; // rebond après le demi-tour (s)
+const HEAD_TURN_DEAD = 0.08;   // marge autour de l'horizontale
+// Tête qui se retourne : elle s'aplatit, passe de face à dos (ou l'inverse), puis rebondit un peu en reprenant sa largeur
+function headTurn(ent, ay) {
+  if (ent.hbShown === undefined) { ent.hbShown = ay < 0; ent.hbTo = ent.hbShown; ent.hbT0 = -1; ent.hbB0 = -1; }
+  const want = ay < -HEAD_TURN_DEAD ? true : ay > HEAD_TURN_DEAD ? false : ent.hbTo;
+  if (calmMotion()) { ent.hbShown = ent.hbTo = want; ent.hbT0 = ent.hbB0 = -1; return { back: want, sx: 1 }; }
+  const now = performance.now() / 1000;
+  if (ent.hbT0 < 0) {
+    if (want !== ent.hbShown) { ent.hbT0 = now; ent.hbTo = want; ent.hbB0 = -1; } // début du demi-tour (coupe un rebond en cours)
+    else if (ent.hbB0 >= 0) { // rebond : la tête dépasse sa largeur puis se stabilise
+      const b = (now - ent.hbB0) / HEAD_TURN_BOUNCE;
+      if (b >= 1) { ent.hbB0 = -1; return { back: ent.hbShown, sx: 1 }; }
+      return { back: ent.hbShown, sx: 1 + 0.2 * Math.sin(b * Math.PI * 2.5) * (1 - b) * (1 - b) };
+    } else return { back: ent.hbShown, sx: 1 };
+  }
+  const k = (now - ent.hbT0) / HEAD_TURN_DUR;
+  if (k >= 1) { ent.hbShown = ent.hbTo; ent.hbT0 = -1; ent.hbB0 = now; return { back: ent.hbShown, sx: 1 }; }
+  return { back: k < 0.5 ? ent.hbShown : ent.hbTo, sx: Math.max(0.1, Math.abs(1 - 2 * k)) };
+}
+
 function drawPlayer() {
   const blink = player.iframes > 0 && Math.floor(G.time * 20) % 2 === 0;
   ctx.globalAlpha = blink ? 0.4 : 1;
@@ -3283,12 +3335,13 @@ function drawPlayer() {
     drawHand(gx, gy, r, HAND_SKIN, false, null, 2.5);
   };
   if (ay < -0.3) drawGun();
+  const head = headTurn(player, ay);
   drawCharacter(player.x, py, r, {
     body: TATOUNE_BODY, look: slotLook('tatoune'), hat: equippedHat(), outfit: equippedOutfit(), glasses: equippedGlasses(), feet: equippedOutfit().feet,
     lineW: 2.5, headShadow: true,
     lookX: ax, lookY: ay, walk, groundY: player.y,
     gripSide: ax < 0 ? -1 : 1, // main qui tient l'arme
-    back: ay < 0, // vise plus haut que le personnage : on voit l'arrière de sa tête
+    back: head.back, headSX: head.sx, // vise plus haut que le personnage : on voit l'arrière de sa tête (avec un demi-tour)
     moving,
   });
   if (ay >= -0.3) drawGun();
@@ -3541,7 +3594,7 @@ function render() {
   ctx.globalAlpha = 1;
 
   drawAllyClones(); // atout Clonage
-  drawAlly(!!G.sandbox); // salle d'entraînement : Loane regarde, sans arme
+  if (!G.sandbox) drawAlly(); // pas de Loane dans le bac à sable
   if (!G.death) { drawPlayer(); drawMoveArrow(); }
   drawAllyOverlay(); // bulle de Loane par-dessus les personnages
   if (G.plasmaT > 0) { // Bouclier plasma
@@ -3772,7 +3825,7 @@ function drawAmmoRing(R, reloading) {
 
 // Derrière ces écrans, le terrain ne bouge pas : inutile de le redessiner 60 fois par seconde.
 // Menus : un seul dessin à l'ouverture. Partie figée : 4 par seconde suffisent.
-const MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'help', 'achievements', 'login', 'start', 'cinematic', 'tutooffer']);
+const MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'achievements', 'login', 'start', 'cinematic', 'tutooffer']);
 const FROZEN_STATES = new Set(['paused', 'levelup', 'gameover']);
 const FROZEN_REDRAW_MS = 250;
 let drawnAt = 0;

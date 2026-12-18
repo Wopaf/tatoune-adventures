@@ -249,6 +249,6 @@ function drawAllyClones() {
 
 // Dessinée après Tatoune pour rester au premier plan
 function drawAllyOverlay() {
-  if (!G || G.lair || ally.bubbleTop === undefined) return;
+  if (!G || G.lair || G.sandbox || ally.bubbleTop === undefined) return;
   drawAllyBubble(ally.bubbleTop);
 }
