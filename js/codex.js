@@ -88,13 +88,24 @@ function renderCodexWeapons() {
     ];
     if (w.explosion) stats.push(stat('Explosion', w.explosion + ' px'));
     const unlocked = isWeaponUnlocked(w);
-    const status = w.starter
+    // Arme secrète pas encore trouvée : cachée derrière un cadenas (ni nom, ni dessin, ni stats)
+    if (w.secret && !unlocked) {
+      return `
+      <div class="cx-item locked secret">
+        <div class="cx-visual cx-secret">${ico('lock')}</div>
+        <div class="cx-info">
+          <div class="cx-name">Arme secrète<span class="cx-tag gold">${ico('sparkles')} SECRÈTE</span></div>
+        </div>
+      </div>`;
+    }
+    const status = (w.secret ? `<span class="cx-tag gold">${ico('sparkles')} SECRÈTE</span>` : '') + (w.starter
       ? '<span class="cx-tag">DÉPART</span>'
-      : unlocked ? '<span class="cx-tag">DÉBLOQUÉE</span>' : '<span class="cx-tag off"><svg class="ico i-lock"><use href="#i-lock"/></svg> VERROUILLÉE</span>';
-    const unlockNote = w.starter ? '' :
-      `<div class="cx-note${unlocked ? ' req' : ''}"><svg class="ico i-shopping-cart"><use href="#i-shopping-cart"/></svg> Boutique : ${w.price} pièces</div>`;
+      : unlocked ? '<span class="cx-tag">DÉBLOQUÉE</span>' : '<span class="cx-tag off"><svg class="ico i-lock"><use href="#i-lock"/></svg> VERROUILLÉE</span>');
+    const unlockNote = w.starter ? '' : w.secret
+      ? `<div class="cx-note req">${ico('sparkles')} Arme secrète, trouvée sur l'établi du repère de Valentin</div>`
+      : `<div class="cx-note${unlocked ? ' req' : ''}"><svg class="ico i-shopping-cart"><use href="#i-shopping-cart"/></svg> Boutique : ${w.price} pièces</div>`;
     return `
-      <div class="cx-item" data-nk="weapons" data-nid="${w.id}" style="--rc:${w.color}">
+      <div class="cx-item${unlocked ? '' : ' locked'}" data-nk="weapons" data-nid="${w.id}" style="--rc:${w.color}">
         <div class="cx-visual">${weaponIcon(w)}</div>
         <div class="cx-info">
           <div class="cx-name">${w.name}${status}</div>
@@ -123,7 +134,7 @@ function renderCodexUpgrades() {
   const cats = Object.entries(PERK_CATS).map(([type, T]) => `
       <button class="cx-cat" data-perk-type="${type}" style="--rc:${T.color}">${ico(T.icon)}<span>${T.label}</span><b>${perksOf(type).length}</b></button>`);
   return `
-    <p class="cx-intro">À chaque niveau, 3 atouts sont tirés au hasard, chacun avec la même chance. Leur couleur indique leur type. Feu, glace ou électrique : un seul élément par partie, le premier choisi écarte les deux autres.</p>
+    <p class="cx-intro">À chaque niveau, tu choisis d'abord une catégorie parmi 3, puis un atout parmi 3 de cette catégorie. Leur couleur indique leur type. Feu, glace ou électrique : un seul élément par partie, le premier choisi écarte les deux autres.</p>
     <div class="cx-perks">
       <nav class="cx-cats" aria-label="Catégories d'atouts">${cats.join('')}</nav>
       <div class="cx-perk-list" id="cx-perk-list"></div>
@@ -339,7 +350,12 @@ function startEnemyPreviews() {
 }
 
 for (const t of codexEl.querySelectorAll('.tab')) {
-  t.onclick = () => { codexTab = t.dataset.tab; renderCodex(); };
+  t.onclick = () => {
+    const prev = codexTab;
+    codexTab = t.dataset.tab;
+    renderCodex();
+    tabSlide(codexBody, codexEl.querySelectorAll('.tab'), b => b.dataset.tab === prev, b => b === t);
+  };
 }
 // Ouverture / fermeture gérées par menu.js (openScreen)
 document.getElementById('opencodex').onclick = () => openScreen('codex');

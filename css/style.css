@@ -123,7 +123,7 @@ button:disabled:where(:not(.rack-item)), button:disabled:hover:where(:not(.rack-
 /* Éléments qui ressemblent à des boutons : même arrondi */
 .wallet-chip, .ws-mode, .si-price, .opt-toggle, #login-name { border-radius: var(--btn-radius); }
 /* Badges et étiquettes : tous le même arrondi (--tag-radius) */
-#wave, #kills, .chest-hint, .card .rar, .card .key, .sd-tag, .cx-tag, .gc-chip, .gc-badge, .lv-tag.unique,
+#wave, #kills, #timer, .chest-hint, .card .rar, .card .key, .sd-tag, .cx-tag, .gc-chip, .gc-badge, .lv-tag.unique,
 .cx-stats > span, .tuto-dirs span, .upg b, .pu-lvl, #bossname { border-radius: var(--tag-radius); }
 /* Cases d'atouts et jauges */
 .upg, .pu-card, .bar.hp { border-radius: 8px; }
@@ -290,9 +290,11 @@ body :is(
 
 /* Haut gauche : pause + chrono */
 #hud-left { position: absolute; top: 24px; left: 22px; display: flex; align-items: center; gap: 18px; }
-#timer {
-  font: 36px var(--title); letter-spacing: 3px; line-height: 1;
-  color: #fff; text-shadow: 3px 3px 0 var(--pink), 6px 6px 0 var(--black);
+#timer { /* même pastille que le compteur de kills (#kills) */
+  display: inline-block; padding: 4px 16px;
+  font: 22px var(--title); letter-spacing: 1px;
+  background: var(--black); color: #fff;
+  transform: skewX(-14deg);
 }
 
 /* Centre : vague + progression vers le boss final */
@@ -393,14 +395,28 @@ body :is(
   background: var(--rc, #555); color: var(--black); padding: 0 4px;
 }
 
+/* Titre du centre (vague, boss, messages) : habillé comme les cartes du jeu (armes, boutique) : rayures obliques en bas,
+ * halo de couleur, dégradé sombre, fin contour et liseré épais en bas. Droit, placé assez haut pour laisser voir le jeu.
+ * --bc : couleur de la carte (rouge pour un boss, .danger) */
 #banner {
-  position: absolute; top: 28%; left: 50%; transform: translate(-50%, -50%);
-  font: clamp(24px, 3.6vw, 42px) var(--title); letter-spacing: 2px; white-space: nowrap;
-  text-transform: uppercase; color: var(--accent-text);
-  text-shadow: 3px 3px 0 var(--pink), 6px 6px 0 var(--black);
-  opacity: 0;
+  --bc: var(--accent);
+  position: absolute; top: 20%; left: 50%; transform: translate(-50%, -50%);
+  max-width: min(760px, 90vw); padding: 7px 28px 10px; text-align: center; overflow: hidden;
+  font: clamp(16px, 1.9vw, 24px)/1.15 var(--title); letter-spacing: 1.5px;
+  text-transform: uppercase; color: #fff;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--bc) 70%, transparent), 2px 2px 0 rgba(0, 0, 0, .6);
+  background:
+    repeating-linear-gradient(115deg, transparent 0 16px, color-mix(in srgb, var(--bc) 9%, transparent) 16px 30px) bottom / 100% 60% no-repeat,
+    radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--bc) 38%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--bc) 18%, #0a0e22), #0a0e22 80%);
+  border: 1px solid color-mix(in srgb, var(--bc) 85%, transparent); border-radius: 12px;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--bc) 40%, transparent), inset 0 -3px 0 var(--bc), 0 8px 20px rgba(0, 0, 0, .45);
+  opacity: 0; pointer-events: none;
 }
-#banner.show { animation: bannerSlam 2.3s var(--snap) forwards; }
+#banner.danger { --bc: var(--red, #ff1744); }
+#banner:empty { display: none; }
+#banner.show { animation: bannerPop 2.3s var(--snap) forwards; }
+#hud.tutorial #banner { top: 34%; } /* didacticiel : sous la consigne */
 
 /* =====================================================================
  *  Écrans (overlays)
@@ -622,7 +638,7 @@ body :is(
 }
 
 .menu-right { flex: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 34px; min-width: 0; } /* collé à droite : même marge que les boutons à gauche */
-/* Le haut du tableau est aligné sur « Lancer une partie » : les éléments de gauche deviennent les lignes
+/* Le haut du tableau est aligné un peu au-dessus de « Lancer une partie » : les éléments de gauche deviennent les lignes
  * d'une grille (logo, boutons, coffre, compte), et le tableau part de la ligne des boutons.
  * Sa hauteur ne compte pas (height: 0), pour ne pas écarter ces lignes. */
 @media (min-width: 861px) {
@@ -635,8 +651,8 @@ body :is(
   .menu-left > * { grid-column: 1; }
   .menu-left > .logo, .menu-left > .mainmenu { width: 100%; }
   .menu-left > .mainmenu { grid-row: 2; }
-  .menu-right { grid-column: 2; grid-row: 2; width: 100%; height: 0; }
-  .menu-right .sb-list { max-height: min(560px, calc(100vh - 440px)); } /* s'arrête au-dessus des boutons son et plein écran */
+  .menu-right { grid-column: 2; grid-row: 2; width: 100%; height: 0; margin-top: -48px; } /* un peu au-dessus de « Lancer une partie » */
+  .menu-right .sb-list { max-height: min(560px, calc(100vh - 392px)); } /* s'arrête au-dessus des boutons son et plein écran */
 }
 /* Tableau des scores (menu principal) */
 /* Un tableau à la fois (classement ou mes scores), le bouton de l'en-tête passe de l'un à l'autre */
@@ -767,6 +783,7 @@ body :is(
 }
 .cx-tag .ico { width: 11px; height: 11px; }
 .cx-tag.off { background: rgba(154, 163, 199, .3); color: #fff; } /* arme verrouillée */
+.cx-tag.gold { background: #ffd23f; color: var(--black); } /* arme secrète */
 .cx-desc { font-size: 13px; color: var(--ink-soft); margin: 4px 0 8px; line-height: 1.45; }
 .cx-stats { display: flex; flex-wrap: wrap; gap: 5px; }
 .cx-stats span { font: italic 600 11px var(--font); background: var(--black); padding: 2px 8px; transform: skewX(-10deg); }
@@ -1039,7 +1056,6 @@ kbd {
   .dlg-box { min-height: 120px; padding: 26px 24px 14px; }
   .dlg-stage .portrait { scale: .85; }
 
-  #timer { font-size: 32px; }
   .bar { width: min(320px, 70vw); }
   .bar.hp { height: 30px; }
   .bar.xp { height: 20px; translate: -11px 0; }
@@ -1100,13 +1116,12 @@ kbd {
 @keyframes blinkSoft { 0%, 100% { opacity: .35; } 50% { opacity: .9; } }
 @keyframes bubblePop { 0% { scale: .7; rotate: -4deg; } 60% { scale: 1.06; rotate: 1deg; } 100% { scale: 1; rotate: 0deg; } }
 @keyframes bump { 0% { scale: 1; } 40% { scale: 1.18; rotate: -3deg; } 100% { scale: 1; } }
-@keyframes bannerSlam {
-  0%   { opacity: 0; transform: translate(-50%, -50%) scale(3) rotate(-10deg); }
-  10%  { opacity: 1; transform: translate(-50%, -50%) scale(.9) rotate(-4deg); }
-  16%  { transform: translate(-50%, -50%) scale(1.05) rotate(-4deg); }
-  22%  { transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
-  78%  { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
-  100% { opacity: 0; transform: translate(10%, -50%) scale(1) rotate(-4deg); }
+@keyframes bannerPop {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(.8); }
+  8%   { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+  14%  { transform: translate(-50%, -50%) scale(1); }
+  82%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -70%) scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2351,6 +2366,14 @@ body .char-stage {
   box-shadow: 0 0 18px color-mix(in srgb, var(--s-color) 55%, transparent);
 }
 .char-stage .char-canvas { position: relative; z-index: 1; }
+/* Page Personnages : toute la vitrine (personnage et fond) ouvre « Personnaliser » ; au survol, le bouton s'allume (.lit, menu.js) */
+#character .char-card .char-stage { cursor: var(--cur-pointer); }
+/* Au survol de la vitrine (bouton « Personnaliser » allumé), le losange derrière le personnage rétrécit un peu */
+/* …et la vitrine elle-même grandit très légèrement */
+#character .char-card .cs-gem { transition: scale .35s cubic-bezier(.25, .6, .25, 1); }
+#character .char-card .char-stage { transition: scale .16s cubic-bezier(.25, .6, .25, 1); } /* vitrine : plus vive que le losange */
+#character .char-card .char-stage:has(.char-custom.lit) { scale: 1.02; }
+#character .char-card .char-stage:has(.char-custom.lit) .cs-gem { scale: .93; }
 @media (prefers-reduced-motion: reduce) { .cs-gem::after { animation: none; } }
 
 /* Améliorations : jauge des paliers à droite du nom */
@@ -2874,9 +2897,9 @@ body .char-stage {
   box-shadow: 0 0 10px rgba(31, 107, 255, .35); text-shadow: 0 0 6px rgba(31, 107, 255, .8);
   font-size: 14px; padding: 8px 14px;
 }
-.char-custom:hover { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 16px rgba(31, 107, 255, .65); translate: 0 -2px; }
+.char-custom:is(:hover, .lit) { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 16px rgba(31, 107, 255, .65); translate: 0 -2px; }
 .char-card.loane .char-custom { border-color: var(--loane); box-shadow: 0 0 10px rgba(29, 233, 182, .35); text-shadow: 0 0 6px rgba(29, 233, 182, .8); }
-.char-card.loane .char-custom:hover { background: var(--loane); box-shadow: 0 0 16px rgba(29, 233, 182, .65); }
+.char-card.loane .char-custom:is(:hover, .lit) { background: var(--loane); box-shadow: 0 0 16px rgba(29, 233, 182, .65); }
 
 /* Fenêtre « Personnaliser » : le personnage à gauche ; à droite les onglets et la liste des objets */
 #equip-modal .modal-box { align-items: stretch; width: min(1040px, 100%); height: min(86vh, 680px); max-height: none; padding: 18px 22px; }
@@ -2888,6 +2911,16 @@ body .char-stage {
 #equip-modal .equip-stage .char-canvas { position: absolute; left: 50%; top: 50%; translate: -50% -54%; }
 #equip-modal .equip-stage .cs-pad { top: calc(50% + var(--eh) * .385); bottom: auto; width: calc(var(--eh) * .64); height: calc(var(--eh) * .14); translate: -50% -50%; }
 #equip-modal .equip-stage .cs-gem { top: 50%; width: 62cqmin; height: 62cqmin; }
+/* Bouton de rotation sous le socle : montre le personnage de dos (menu.js, equipTurn). Couleur du personnage. */
+#equip-modal .equip-turn {
+  position: absolute; left: 50%; top: calc(50% + var(--eh) * .465); z-index: 2; translate: -50% -50%;
+  display: grid; place-items: center; width: 40px; height: 32px; padding: 0;
+  border-color: var(--s-color); color: color-mix(in srgb, var(--s-color) 45%, #fff);
+}
+#equip-modal .equip-turn .ico { width: 18px; height: 18px; transition: rotate .36s var(--snap); }
+#equip-modal .equip-turn:hover .ico { rotate: 90deg; }
+#equip-modal .equip-turn.on { background: color-mix(in srgb, var(--s-color) 35%, rgba(9, 12, 30, .8)); color: #fff; }
+#equip-modal .equip-turn.on .ico { rotate: 180deg; }
 #equip-modal .equip-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 #equip-modal .equip-tabs { justify-content: flex-start; padding-left: 6px; }
 #equip-modal .hat-grid { flex: 1; min-height: 0; overflow-y: auto; align-content: start; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
@@ -2915,11 +2948,6 @@ body .char-stage {
 /* Montée de niveau : délai de sécurité (0,5 s) avant de pouvoir choisir un atout */
 #choices.locked .card { pointer-events: none; }
 
-/* Titre de vague : néon (texte blanc lumineux, halo bleu électrique, trait rose dessous) */
-#banner {
-  color: #fff;
-  text-shadow: 0 0 4px #fff, 0 0 12px var(--accent), 0 0 26px var(--accent), 0 0 48px rgba(31, 107, 255, .55), 0 0 70px rgba(255, 46, 136, .35);
-}
 
 /* =====================================================================
  *  Modes de jeu : écran de choix (modes.js)
@@ -3277,12 +3305,12 @@ html.dom-cursor .neo-cursor.on { display: block; }
   background: linear-gradient(105deg, transparent 0 38%, rgba(168, 242, 255, .5) 50%, transparent 62% 100%) no-repeat;
   background-size: 260% 100%; background-position: 120% 0;
 }
-.char-custom:hover, .char-card.loane .char-custom:hover {
+.char-custom:is(:hover, .lit), .char-card.loane .char-custom:is(:hover, .lit) {
   background-color: rgba(31, 107, 255, .28); color: #fff; border-color: var(--cyan-soft); translate: none;
   box-shadow: 0 0 8px rgba(31, 107, 255, .6), 0 0 14px rgba(255, 46, 136, .2), inset 0 0 8px rgba(31, 107, 255, .3);
   transform: skewX(-12deg) translateY(-2px);
 }
-.char-custom:hover::after { animation: neonSweep .7s var(--snap) both; }
+.char-custom:is(:hover, .lit)::after { animation: neonSweep .7s var(--snap) both; }
 .char-custom:active { transform: skewX(-12deg) translateY(1px); }
 
 /* Noms Tatoune / Loane : dans la vitrine, en haut à gauche */
@@ -3329,8 +3357,8 @@ html.dom-cursor .neo-cursor.on { display: block; }
   position: absolute; left: 50%; bottom: 16px; z-index: 4; width: min(240px, 100% - 32px); margin-left: calc(min(240px, 100% - 32px) / -2);
   padding: 7px 14px; font-size: 14px; border-color: var(--s-color);
 }
-#character .char-custom, #character .char-custom:hover, #character .char-custom:active { transform: none; }
-#character .char-custom:hover { translate: 0 -2px; }
+#character .char-custom, #character .char-custom:is(:hover, .lit), #character .char-custom:active { transform: none; }
+#character .char-custom:is(:hover, .lit) { translate: 0 -2px; }
 #character .char-custom:active { translate: 0 1px; }
 
 /* --- Gadget et Réticule : tuile couchée, icône à gauche, texte à droite --- */
@@ -3790,6 +3818,7 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 #codexbody .cx-grid.weapons .cx-visual { width: 110px; height: 110px; font-size: 44px; }
 #codexbody .cx-grid.weapons .cx-name { font-size: 22px; }
 #codexbody .cx-grid.weapons .cx-bars { width: 100%; }
+#codexbody .cx-grid.weapons .sbar div { background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 55%, #fff), var(--rc)); } /* barres à la couleur de l'arme, comme au choix de l'arme */
 #codexbody .cx-grid.weapons .cx-stats { justify-content: center; margin-bottom: 4px; }
 #codexbody .cx-grid.weapons .cx-stats + .cx-note { margin-top: auto; padding-top: 6px; }
 
@@ -4023,6 +4052,11 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 .eq-mode .ico { margin: 0; color: #ff2e88; }
 
 .hero-box { width: min(760px, 100%); }
+/* Mode Survivor : « Personnaliser » propose de changer de personnage ou d'équipement (heroes.js, openCustomize) */
+.choice-box { width: min(460px, 100%); }
+.choice-grid.hat-grid { grid-template-columns: 1fr 1fr; }
+.choice-grid .ht-icon > .ico { width: 40px; height: 40px; color: var(--gc); }
+.choice-sub { font: 600 11px var(--font); color: var(--mute); text-align: center; }
 .hero-grid.hat-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 
 /* =====================================================================
@@ -4254,12 +4288,12 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 #upg-modal .upg-card .upg-buy.done > span .ico { width: 13px; height: 13px; }
 #upg-modal .ub-tag { height: 34px; padding: 0 40px 0 15px; font-size: 14px; }
 
-/* Loane en turquoise : boutons « Personnaliser » / « Personnage » de sa vitrine */
-.char-card.loane :is(.char-custom, .char-hero) {
+/* Loane en turquoise : boutons « Personnaliser » de sa vitrine */
+.char-card.loane .char-custom {
   color: #c8fff1; border-color: var(--loane); text-shadow: 0 0 5px rgba(29, 233, 182, .5);
   box-shadow: 0 0 5px rgba(29, 233, 182, .4), inset 0 0 6px rgba(29, 233, 182, .18);
 }
-.char-card.loane :is(.char-custom, .char-hero):hover {
+.char-card.loane .char-custom:hover, .char-card.loane .char-custom.lit {
   background-color: rgba(29, 233, 182, .24); color: #fff; border-color: #9bffe6;
   box-shadow: 0 0 8px rgba(29, 233, 182, .6), inset 0 0 8px rgba(29, 233, 182, .3);
 }
@@ -4327,6 +4361,8 @@ body .card.weapon.picked { animation: weaponPicked .35s var(--pop) forwards; z-i
 }
 .overlay.cine::before, .overlay.cine::after { display: none; }
 #cine-canvas { position: absolute; inset: 0; display: block; }
+/* Étalonnage « film » (cinematic.js, cineGrade) : couleurs ternies, teinte chaude, noirs délavés. Aucun flou. */
+#cine-canvas.graded { filter: saturate(.45) sepia(.12) contrast(.9) brightness(.97); }
 .cine-bar { position: absolute; left: 0; right: 0; background: transparent; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .cine-bar.top { display: none; } /* plus de bande noire en haut */
 .cine-bar.bottom { bottom: 0; min-height: 19vh; padding: 14px 6vw 18px; }
@@ -4382,3 +4418,32 @@ body .card.weapon.picked { animation: weaponPicked .35s var(--pop) forwards; z-i
 #cine .cine-next { background: #e6e1d6; color: #14131a; border-color: #e6e1d6; } /* opaque, bien lisible sur l'image */
 #cine .cine-next:hover { background: #ffffff; border-color: #ffffff; color: #14131a; }
 #cine .cine-next kbd { background: rgba(20, 19, 26, .14); }
+
+/* Changement d'onglet (boutique, encyclopédie, fenêtre « Personnaliser ») : la liste glisse légèrement depuis le côté de l'onglet choisi
+ * (droite : onglet suivant, gauche : onglet précédent). Discret et doux ; seulement translate et opacité (léger). */
+/* Courbe douce (départ souple, longue décélération), petit décalage : glissement fluide plutôt qu'un à-coup */
+.tab-slide-r { animation: tabSlideR .38s cubic-bezier(.25, .6, .25, 1); }
+.tab-slide-l { animation: tabSlideL .38s cubic-bezier(.25, .6, .25, 1); }
+@keyframes tabSlideR { from { opacity: 0; translate: 18px 0; } }
+@keyframes tabSlideL { from { opacity: 0; translate: -18px 0; } }
+
+/* Ordinateur de Valentin : fiche du Lance Canard Robotisé (computer.js, pcDuckPlan) */
+.pc-duck-body { flex: 1; display: flex; gap: 18px; align-items: center; padding: 16px 18px; overflow: auto; font-size: 13px; line-height: 1.45; }
+.pc-duck-body img { flex: none; width: 200px; height: auto; }
+.pc-duck-body b { display: block; margin-bottom: 6px; color: #ffd23f; letter-spacing: 1px; }
+.pc-duck-body p { margin: 0 0 8px; }
+.pc-duck-warn { color: var(--mute); font-style: italic; }
+.pc-duck-got { color: #ff5252; font-weight: 700; }
+
+/* Carte du mode Histoire : jauge de difficulté en 5 segments (modes.js, storyDifficultyHtml) */
+#modes .mode-diff { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: center; margin: 0 0 6px; }
+#modes .md-label { font: italic 800 11px var(--font); letter-spacing: 1px; text-transform: uppercase; color: var(--mute); }
+#modes .md-gauge { display: flex; gap: 5px; }
+#modes .md-gauge i {
+  width: 26px; height: 10px; transform: skewX(-20deg); border-radius: 2px;
+  background: #1a2042; box-shadow: inset 0 0 0 1px rgba(154, 163, 199, .25);
+}
+#modes .md-gauge i.on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 55%, #fff), var(--rc));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--rc) 60%, transparent);
+}

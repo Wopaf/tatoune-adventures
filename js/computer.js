@@ -296,7 +296,7 @@ function pcDesktopKeys() { pcSetKeys(e => { if (e.code === 'Escape') closeComput
 function pcOpenApp(app) {
   pcClearTimers();
   if (app === 'projects') {
-    const files = ['MechaChaton', 'Laser Orbital', 'Programme Pirate'];
+    const files = ['MechaChaton', 'Laser Orbital', 'Programme Pirate', 'Lance Canard Robotisé'];
     const win = pcWindow('Mes projets maléfiques', PC_ICONS.folder, `
       <div class="pc-explorer">
         <div class="pc-ex-side"><b>Ce PC</b><span>Bureau</span><span class="on">Mes projets maléfiques</span><span>Téléchargements</span><span>Plans_secrets</span></div>
@@ -307,6 +307,7 @@ function pcOpenApp(app) {
         </div>
       </div>`);
     for (const f of win.querySelectorAll('.pc-file')) {
+      if (f.textContent.trim() === 'Lance Canard Robotisé') { f.onclick = f.ondblclick = pcDuckPlan; continue; } // le seul fichier lisible
       f.onclick = f.ondblclick = () => {
         const s = $('pc-status');
         s.textContent = `Impossible d'ouvrir « ${f.textContent.trim()} » : fichier chiffré par Valentin.`;
@@ -337,6 +338,28 @@ function pcOpenApp(app) {
     if (L.pcLocked) pcLocked();
     else pcLogin();
   }
+}
+
+/* Fichier « Lance Canard Robotisé » : la fiche du prototype (arme secrète posée sur l'établi du repère, lair.js) */
+function pcDuckPlan() {
+  const w = WEAPONS.find(x => x.id === 'duck'), got = isWeaponUnlocked(w);
+  pcWindow('Lance Canard Robotisé - Fiche du prototype', PC_ICONS.file, `
+    <div class="pc-explorer">
+      <div class="pc-ex-main pc-duck">
+        <div class="pc-ex-path">C:\\Valentin\\Mes projets maléfiques\\Lance Canard Robotisé</div>
+        <div class="pc-duck-body">
+          <img src="${weaponIconUrl(w)}" alt="">
+          <div>
+            <b>PROJET : LANCE CANARD ROBOTISÉ</b>
+            <p>Des canards en plastique jaunes, équipés d'un casque blindé et d'un œil-radar.
+            Une fois lancés, ils se dandinent tout seuls jusqu'à l'ennemi le plus proche… et lui foncent dessus. Coin coin !</p>
+            <p>Statut : prototype terminé. Entreposé sur l'établi, à gauche dans le repère.</p>
+            <p class="${got ? 'pc-duck-got' : 'pc-duck-warn'}">${got ? 'ALERTE : le prototype a disparu de l\'établi !' : 'Note : ne surtout pas le laisser traîner à la vue de Tatoune.'}</p>
+          </div>
+        </div>
+      </div>
+    </div>`, '', { w: 640, h: 360 });
+  pcDesktopKeys();
 }
 
 /* ---------- Programme « Débloqué Bac à sable » : débloque le mode Bac à sable (modes.js) ---------- */

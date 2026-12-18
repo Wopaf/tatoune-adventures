@@ -174,27 +174,59 @@ const GUN_DRAW = {
       g.restore();
     },
   },
-  // Canon à Singularité (id 'disc') : corps trapu, anneau émetteur à l'avant avec une petite sphère noire
+  // Canon à Singularité (id 'disc') : canon lourd et blindé. Ailettes de refroidissement sur le dos,
+  // chambre de confinement vitrée avec un mini trou noir, conduit d'énergie, et à l'avant deux griffes
+  // qui retiennent une singularité entourée de son disque d'accrétion (même look que le trou noir en jeu).
   disc: {
-    box: [-0.9, -0.74, 1.14, 0.52], scale: 1.05,
+    box: [-1.02, -0.66, 1.24, 0.5], scale: 1.15,
     draw(g, c) {
-      gunPoly(g, [[-0.42, -0.2], [-0.84, -0.18], [-0.86, 0.16], [-0.42, 0.06]], GUN_DARK);
+      const HOLE = '#05030c';
+      // Crosse anguleuse avec sa bande lumineuse
+      gunPoly(g, [[-0.42, -0.26], [-0.88, -0.32], [-1.0, -0.2], [-1.0, 0.18], [-0.86, 0.26], [-0.42, 0.06]], GUN_DARK);
+      gunGlow(g, -0.92, -0.08, 0.38, 0.05, c);
+      // Poignée
       gunPoly(g, [[-0.42, 0.0], [-0.16, 0.0], [-0.24, 0.48], [-0.5, 0.45]], GUN_MID);
       gunGuard(g, -0.02, 0.04, 0.1);
-      gunRect(g, -0.5, -0.36, 0.92, 0.4, GUN_PLATE, 0.1);
-      gunShine(g, -0.44, -0.32, 0.8, 0.05);
-      gunGlow(g, -0.36, -0.1, 0.62, 0.06, c);
-      // Bras qui tiennent l'anneau
-      gunRect(g, 0.36, -0.52, 0.2, 0.08, GUN_DARK, 0.03);
-      gunRect(g, 0.36, -0.08, 0.2, 0.08, GUN_DARK, 0.03);
-      // Anneau émetteur
-      g.fillStyle = GUN_DEEP; g.beginPath(); g.arc(0.72, -0.3, 0.32, 0, TAU); g.fill(); g.stroke();
-      g.save(); g.strokeStyle = c; g.shadowColor = c; g.shadowBlur = 12; g.lineWidth *= 1.2;
-      g.beginPath(); g.arc(0.72, -0.3, 0.22, 0, TAU); g.stroke(); g.restore();
-      // Sphère noire au centre
-      g.fillStyle = '#05030c'; g.beginPath(); g.arc(0.72, -0.3, 0.12, 0, TAU); g.fill();
+      // Support sous le canon
+      gunPoly(g, [[0.18, -0.04], [0.74, -0.06], [0.68, 0.1], [0.24, 0.12]], GUN_DARK);
+      // Ailettes de refroidissement sur le dos (derrière la coque)
+      for (const x of [-0.06, 0.1, 0.26]) gunPoly(g, [[x, -0.44], [x + 0.03, -0.62], [x + 0.11, -0.62], [x + 0.12, -0.45]], GUN_DARK);
+      // Coque blindée, avant biseauté
+      gunPoly(g, [[-0.52, -0.38], [0.34, -0.48], [0.6, -0.38], [0.6, -0.02], [0.36, 0.04], [-0.52, 0.04]], GUN_PLATE);
+      gunShine(g, -0.46, -0.36, 0.74, 0.05);
+      // Plaque de blindage sombre et ses rivets
+      gunPoly(g, [[0.2, -0.4], [0.5, -0.33], [0.5, -0.06], [0.2, -0.02]], GUN_MID);
+      g.fillStyle = GUN_PLATE;
+      for (const [x, y] of [[0.27, -0.32], [0.43, -0.28], [0.27, -0.1], [0.43, -0.12]]) { g.beginPath(); g.arc(x, y, 0.025, 0, TAU); g.fill(); }
+      // Chambre de confinement : vitre sombre, mini trou noir et son anneau
+      gunRect(g, -0.44, -0.32, 0.56, 0.28, GUN_DEEP, 0.06);
+      g.save(); g.strokeStyle = c; g.lineWidth *= 0.7; g.shadowColor = c; g.shadowBlur = 10;
+      g.beginPath(); g.ellipse(-0.16, -0.18, 0.2, 0.06, -0.25, 0, TAU); g.stroke(); g.restore();
+      g.fillStyle = HOLE; g.beginPath(); g.arc(-0.16, -0.18, 0.07, 0, TAU); g.fill();
+      g.save(); g.strokeStyle = '#ffffff'; g.lineWidth *= 0.45;
+      g.beginPath(); g.arc(-0.16, -0.18, 0.07, 0, TAU); g.stroke(); g.restore();
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.roundRect(-0.4, -0.29, 0.14, 0.04, 0.02); g.fill(); // reflet de la vitre
+      // Conduit d'énergie vers l'émetteur
+      gunGlow(g, 0.12, -0.02, 0.5, 0.05, c);
+      // Col de l'émetteur
+      gunRect(g, 0.56, -0.34, 0.16, 0.28, GUN_DARK, 0.04);
+      // Griffes de l'émetteur (haut et bas)
+      gunPoly(g, [[0.66, -0.36], [0.9, -0.58], [1.22, -0.5], [1.1, -0.4], [0.92, -0.44], [0.74, -0.28]], GUN_DARK);
+      gunPoly(g, [[0.66, -0.04], [0.9, 0.18], [1.22, 0.1], [1.1, 0.0], [0.92, 0.04], [0.74, -0.12]], GUN_DARK);
+      gunGlow(g, 0.86, -0.5, 0.2, 0.04, c);
+      gunGlow(g, 0.86, 0.06, 0.2, 0.04, c);
+      gunCell(g, 1.15, -0.47, 0.06, c);
+      gunCell(g, 1.15, 0.07, 0.06, c);
+      // Singularité retenue entre les griffes : halo, sphère noire, disque incliné
+      const cx = 0.96, cy = -0.2;
+      g.save(); g.strokeStyle = c; g.shadowColor = c; g.shadowBlur = 14; g.lineWidth *= 1.1;
+      g.beginPath(); g.arc(cx, cy, 0.15, 0, TAU); g.stroke(); g.restore();
+      g.fillStyle = HOLE; g.beginPath(); g.arc(cx, cy, 0.11, 0, TAU); g.fill();
       g.save(); g.strokeStyle = '#ffffff'; g.lineWidth *= 0.5;
-      g.beginPath(); g.arc(0.72, -0.3, 0.12, -2.2, -0.9); g.stroke(); g.restore();
+      g.beginPath(); g.arc(cx, cy, 0.11, -2.3, -0.8); g.stroke();
+      g.strokeStyle = c; g.lineWidth *= 1.6;
+      g.beginPath(); g.ellipse(cx, cy, 0.24, 0.06, -0.3, 0, Math.PI); g.stroke(); // moitié avant du disque
+      g.restore();
     },
   },
   // Lance Missile Téléguidé : lanceur à 4 tubes, écran radar
@@ -222,7 +254,138 @@ const GUN_DRAW = {
       gunGlow(g, -0.24, -0.06, 1.2, 0.05, c);
     },
   },
+  // Lance Canard Robotisé (arme secrète) : entièrement jaune, compact et anguleux. Caisson rectangulaire blindé,
+  // cœur d'énergie, bobines lumineuses, et à l'avant une grosse bouche carrée d'où sortent les canards.
+  // Sur le dos, une tête de canard sert de viseur : œil globuleux et hélice de casquette (un poil ridicule).
+  duck: {
+    box: [-0.92, -1.1, 1.0, 0.56], scale: 1.05,
+    draw(g, c) {
+      const DK = '#d99a00', MD = '#f2b705', LT = '#fff3b0', BEAK = '#ffb300', HOLE = '#2a1c00';
+      g.lineWidth *= 0.7; // beaucoup de petits détails : contour plus fin que les autres armes
+      // Poignée anguleuse et pontet
+      gunPoly(g, [[-0.36, -0.08], [-0.06, -0.08], [-0.1, 0.06], [-0.18, 0.52], [-0.46, 0.49], [-0.4, 0.06]], DK);
+      g.fillStyle = LT; g.beginPath(); g.roundRect(-0.36, 0.14, 0.05, 0.26, 0.025); g.fill();
+      gunGuard(g, 0.06, -0.02, 0.12);
+      // Réacteur arrière : tuyère carrée et flamme, aileron stabilisateur
+      gunRect(g, -0.86, -0.42, 0.16, 0.22, DK, 0.03);
+      g.fillStyle = LT; g.beginPath(); g.moveTo(-0.86, -0.37); g.lineTo(-0.98, -0.31); g.lineTo(-0.86, -0.25); g.closePath(); g.fill();
+      gunPoly(g, [[-0.62, -0.5], [-0.84, -0.76], [-0.66, -0.76], [-0.46, -0.5]], MD);
+      // Canon rectangulaire à deux bobines lumineuses
+      gunRect(g, 0.06, -0.48, 0.58, 0.36, c, 0.04);
+      for (const x of [0.16, 0.34]) {
+        gunRect(g, x, -0.54, 0.11, 0.48, DK, 0.025);
+        g.fillStyle = LT; g.beginPath(); g.roundRect(x + 0.035, -0.48, 0.04, 0.36, 0.02); g.fill();
+      }
+      // Caisson principal : boîte blindée aux coins arrondis
+      gunRect(g, -0.72, -0.58, 0.82, 0.54, c, 0.1);
+      gunShine(g, -0.64, -0.54, 0.66, 0.05);
+      g.fillStyle = MD; g.beginPath(); g.roundRect(-0.66, -0.44, 0.2, 0.3, 0.04); g.fill(); g.stroke(); // trappe arrière
+      g.fillStyle = DK; for (const y of [-0.38, -0.3, -0.22]) { g.beginPath(); g.roundRect(-0.62, y, 0.12, 0.035, 0.017); g.fill(); }
+      // Cœur d'énergie : hublot rond, anneau et noyau lumineux
+      g.fillStyle = DK; g.beginPath(); g.arc(-0.18, -0.31, 0.15, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = LT; g.beginPath(); g.arc(-0.18, -0.31, 0.09, 0, TAU); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(-0.2, -0.33, 0.035, 0, TAU); g.fill();
+      // Bande lumineuse sous le caisson
+      g.fillStyle = LT; g.beginPath(); g.roundRect(-0.62, -0.11, 0.66, 0.04, 0.02); g.fill();
+      // Grosse bouche carrée : cadre, trou noir à liseré lumineux, et un canard qui attend son tour
+      gunRect(g, 0.62, -0.7, 0.32, 0.8, DK, 0.08);
+      g.fillStyle = HOLE; g.beginPath(); g.roundRect(0.7, -0.62, 0.2, 0.64, 0.05); g.fill();
+      g.save(); g.lineWidth *= 0.8; g.strokeStyle = LT; g.beginPath(); g.roundRect(0.7, -0.62, 0.2, 0.64, 0.05); g.stroke(); g.restore();
+      g.fillStyle = c; g.beginPath(); g.arc(0.8, -0.44, 0.07, 0, TAU); g.fill();
+      g.fillStyle = BEAK; g.beginPath(); g.moveTo(0.86, -0.46); g.lineTo(0.92, -0.43); g.lineTo(0.86, -0.4); g.closePath(); g.fill();
+      g.fillStyle = HOLE; g.beginPath(); g.arc(0.82, -0.46, 0.018, 0, TAU); g.fill();
+      g.fillStyle = MD; g.beginPath(); g.roundRect(0.66, -0.66, 0.24, 0.025, 0.012); g.fill(); // arête claire du cadre
+      g.lineWidth *= 0.75; // tête-viseur : détails encore plus fins
+      // Cou + tête-viseur sur le dos
+      g.fillStyle = c; g.beginPath(); g.moveTo(-0.16, -0.56); g.lineTo(0.02, -0.6); g.lineTo(0.1, -0.74); g.lineTo(-0.18, -0.74); g.closePath(); g.fill();
+      g.fillStyle = c; g.beginPath(); g.arc(-0.04, -0.8, 0.23, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-0.12, -0.92, 0.08, 0.04, -0.5, 0, TAU); g.fill();
+      gunPoly(g, [[0.15, -0.86], [0.42, -0.8], [0.15, -0.72]], BEAK);
+      // Visière robotique lumineuse + gros œil globuleux
+      gunRect(g, -0.16, -0.92, 0.3, 0.11, DK, 0.05);
+      g.fillStyle = LT; g.beginPath(); g.roundRect(-0.13, -0.885, 0.12, 0.035, 0.017); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(0.04, -0.86, 0.105, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = GUN_LINE; g.beginPath(); g.arc(0.08, -0.83, 0.043, 0, TAU); g.fill();
+      // Antenne + hélice de casquette
+      g.beginPath(); g.moveTo(-0.06, -1.02); g.lineTo(-0.07, -1.05); g.stroke();
+      g.fillStyle = MD; g.beginPath(); g.ellipse(-0.22, -1.06, 0.15, 0.042, -0.15, 0, TAU); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(0.08, -1.06, 0.15, 0.042, 0.15, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = LT; g.beginPath(); g.arc(-0.07, -1.06, 0.043, 0, TAU); g.fill(); g.stroke();
+    },
+  },
 };
+
+/* ---------- Canards robots (projectiles du Lance Canard Robotisé) ----------
+ * Canard jaune vu de profil (tourné vers la droite) avec casque de métal, aile blindée à rivets,
+ * œil rouge et antenne. Dessiné une seule fois par position des pattes dans un petit canvas, puis recopié :
+ * léger, même avec beaucoup de canards à l'écran. */
+const DUCK_U = 26;                      // taille d'une unité du dessin dans le sprite (px)
+const DUCK_OX = 44, DUCK_OY = 52;       // centre du corps dans le sprite
+const DUCK_SIZE = 0.95;                 // taille du canard en jeu (rayon du corps), × rayon du projectile (avant : 2 puis 1.15)
+const duckSprites = [];
+function duckSprite(frame) {
+  if (duckSprites[frame]) return duckSprites[frame];
+  const c = document.createElement('canvas');
+  c.width = c.height = 96;
+  const g = c.getContext('2d');
+  g.translate(DUCK_OX, DUCK_OY);
+  g.scale(DUCK_U, DUCK_U);
+  g.lineWidth = 0.09; g.strokeStyle = GUN_LINE; g.lineJoin = 'round'; g.lineCap = 'round';
+  const Y = '#ffd23f', O = '#ff9a1f', M = '#9aa3c7';
+  // Pattes palmées (deux positions : le canard se dandine)
+  const step = frame ? 0.22 : -0.22;
+  g.fillStyle = O;
+  for (const [lx, s] of [[-0.25, step], [0.2, -step]]) {
+    g.beginPath(); g.moveTo(lx, 0.7); g.lineTo(lx + s * 0.5, 0.95); g.stroke();
+    g.beginPath(); g.moveTo(lx + s * 0.5 - 0.2, 1.0); g.lineTo(lx + s * 0.5 + 0.28, 1.0); g.lineTo(lx + s * 0.5 + 0.05, 0.86); g.closePath(); g.fill(); g.stroke();
+  }
+  // Queue
+  g.fillStyle = Y;
+  g.beginPath(); g.moveTo(-0.8, -0.05); g.lineTo(-1.12, -0.42); g.lineTo(-0.65, -0.25); g.closePath(); g.fill(); g.stroke();
+  // Corps
+  g.beginPath(); g.ellipse(0, 0.15, 1.0, 0.68, 0, 0, TAU); g.fill(); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(0.2, -0.22, 0.45, 0.12, -0.15, 0, TAU); g.fill();
+  // Aile blindée : plaque de métal, rivets, bande cyan
+  g.fillStyle = M; g.beginPath(); g.ellipse(-0.15, 0.2, 0.52, 0.32, -0.15, 0, TAU); g.fill(); g.stroke();
+  g.fillStyle = '#22e4ff'; g.fillRect(-0.5, 0.17, 0.62, 0.08);
+  g.fillStyle = GUN_DEEP; for (const [rx, ry] of [[-0.48, 0.05], [-0.15, 0.0], [0.18, 0.08]]) { g.beginPath(); g.arc(rx, ry, 0.045, 0, TAU); g.fill(); }
+  // Grosse tête (rayon 0.66), casque de métal, antenne
+  const HX = 0.6, HY = -0.8, HR = 0.66;
+  g.fillStyle = Y; g.beginPath(); g.arc(HX, HY, HR, 0, TAU); g.fill(); g.stroke();
+  g.fillStyle = M; g.beginPath(); g.arc(HX, HY, HR, Math.PI * 1.02, Math.PI * 1.9); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = GUN_DEEP; g.beginPath(); g.arc(0.4, -1.2, 0.05, 0, TAU); g.fill(); g.beginPath(); g.arc(0.84, -1.24, 0.05, 0, TAU); g.fill();
+  g.beginPath(); g.moveTo(0.5, -1.44); g.lineTo(0.42, -1.66); g.stroke();
+  g.fillStyle = '#ff1744'; g.beginPath(); g.arc(0.42, -1.7, 0.1, 0, TAU); g.fill(); g.stroke();
+  // Bec
+  g.fillStyle = O; g.beginPath(); g.moveTo(1.18, -0.86); g.lineTo(1.74, -0.72); g.lineTo(1.18, -0.56); g.closePath(); g.fill(); g.stroke();
+  // Œil robot : visière sombre et point rouge
+  g.fillStyle = GUN_DEEP; g.beginPath(); g.arc(0.86, -0.86, 0.24, 0, TAU); g.fill();
+  g.fillStyle = '#ff1744'; g.beginPath(); g.arc(0.91, -0.88, 0.11, 0, TAU); g.fill();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(0.87, -0.93, 0.04, 0, TAU); g.fill();
+  return (duckSprites[frame] = c);
+}
+// Canard robot en jeu : sautille comme Tatoune en marche (un bond par pas, l'ombre reste au sol et rétrécit
+// pendant le saut), pattes alternées à chaque bond, petite bascule dans le sens de la marche
+const DUCK_HOP = 0.55;   // hauteur du bond, × taille du canard
+const DUCK_HOP_RATE = 20; // vitesse des bonds (environ 6,4 bonds par seconde ; 9 avant)
+function drawDuckBullet(b) {
+  const R = b.r * DUCK_SIZE, k = R / DUCK_U;
+  const t = G.time * DUCK_HOP_RATE + b.ph;
+  const flying = b.age < DUCK_STRAIGHT;   // propulsé : il file en l'air, sans se dandiner
+  const air = flying ? 0.5 : Math.abs(Math.sin(t)); // 0 au sol, 1 en haut du bond
+  const hop = air * R * DUCK_HOP;
+  // Ombre : ovale noir sous ses pattes, qui rétrécit et pâlit quand il est en l'air
+  ctx.globalAlpha = (0.55 - air * 0.2) * b.alpha; ctx.fillStyle = '#000';
+  ellipse(b.x, b.y + R * 1.05, R * 1.0 * (1 - air * 0.3), R * 0.32 * (1 - air * 0.3)); ctx.fill();
+  ctx.globalAlpha = b.alpha;
+  ctx.save();
+  ctx.translate(b.x, b.y - hop);
+  ctx.rotate(flying ? 0 : Math.cos(t) * 0.14 * (b.vx < 0 ? -1 : 1));
+  ctx.scale(b.vx < 0 ? -k : k, k);
+  ctx.drawImage(duckSprite(Math.floor(t / Math.PI) & 1), -DUCK_OX, -DUCK_OY);
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
 
 /* Dessine l'arme dans le repère courant de g (déjà placé et mis à l'échelle).
  * lw : épaisseur du contour, en unités du repère. */

@@ -9,6 +9,7 @@
  *    4. le gros bouton rouge « Libérer » : la famille sort et entoure Tatoune, dialogue,
  *       un membre de la famille remet une clé USB avec un morceau du code (encyclopédie > Code secret) ;
  *    5. le téléporteur au fond de la pièce termine la partie (écran de fin habituel).
+ *  Sur l'établi, à gauche : l'arme secrète (Lance Canard Robotisé), à récupérer une seule fois (elle n'y est plus ensuite).
  *  Repère du monde : y négatif = vers le haut de l'écran.
  * ===================================================================== */
 const LAIR_FADE = 0.9;          // durée (s) du fondu au noir avant le repère
@@ -27,6 +28,7 @@ const LAIR = {
   button: { x: 0, y: -1640, w: 76, h: 52, r: 12 }, // pupitre avec un petit bouton rouge
   capsY: -1830, capsW: 104, capsH: 156,
   teleport: { x: 0, y: -2090, r: 58 },
+  bench: { x: -560, y: -1560, w: 230, h: 76, s: 0.62 }, // établi avec l'arme secrète (Lance Canard Robotisé) ; s : taille du dessin et de la zone bloquante
   famR: 28,                     // taille de la famille (taille normale, même pour Thérèse et Jéjé)
 };
 // Ordre dans les capsules (de gauche à droite)
@@ -218,6 +220,8 @@ function lairWalkable(x, y, r) {
   }
   const b = LAIR.button;
   if (Math.abs(x - b.x) < b.w / 2 + r && Math.abs(y - b.y) < b.h / 2 + r) return false;
+  const k = LAIR.bench;
+  if (Math.abs(x - k.x) < k.w * k.s / 2 + r && Math.abs(y - k.y) < k.h * k.s / 2 + r) return false;
   return true;
 }
 
@@ -274,6 +278,8 @@ function updateLair(dt) {
     for (const c of LAIR.desks) {
       if (c.console && Math.abs(player.x - c.x) < c.w / 2 + 40 && player.y > c.y && player.y < c.y + c.h / 2 + 110) L.prompt = 'console';
     }
+    const k = LAIR.bench;
+    if (benchHasDuck() && Math.abs(player.x - k.x) < k.w * k.s / 2 + 60 && Math.abs(player.y - k.y) < k.h * k.s / 2 + 90) L.prompt = 'duck';
     const tp = LAIR.teleport;
     if (L.dialogueDone && dist2(player.x, player.y, tp.x, tp.y) < (tp.r - 10) ** 2) {
       L.leaving = 0.001;
@@ -327,6 +333,22 @@ function lairInteract() {
   if (!L || state !== 'playing' || !L.prompt) return;
   if (L.prompt === 'free') freeFamily();
   else if (L.prompt === 'console') openComputer(); // ordinateur de Valentin (computer.js)
+  else if (L.prompt === 'duck') takeDuckLauncher();
+}
+
+/* Arme secrète sur l'établi : récupérée une fois pour toutes (débloquée pour les prochaines parties).
+ * Déjà récupérée : l'établi est vide, à cette visite comme aux suivantes. */
+const DUCK_ID = 'duck';
+const benchHasDuck = () => !SAVE.weapons.includes(DUCK_ID);
+function takeDuckLauncher() {
+  if (!benchHasDuck()) return;
+  unlockWeapon(DUCK_ID); // pastille « nouveau » dans l'encyclopédie, sauvegarde
+  const k = LAIR.bench;
+  burst(k.x, k.y - 30, '#ffd23f', 22, 260, 4, 0.6);
+  burst(k.x, k.y - 30, '#ffffff', 10, 180, 3, 0.4);
+  G.shake = 6;
+  playSfx('buy');
+  showBanner('Arme secrète récupérée : Lance Canard Robotisé !');
 }
 
 function freeFamily() {
@@ -404,6 +426,7 @@ function renderLair() {
   drawLairConverter(T);
   drawLairTeleporter(T);
   for (const c of LAIR.desks) drawLairDesk(c, T);
+  drawLairBench(T);
   drawLairButton(T);
   for (let i = 0; i < LAIR_CAPS; i++) drawLairCapsule(i, T);
   drawLairDoor(T);
@@ -444,7 +467,8 @@ function renderLair() {
 
   // Bouton d'interface au centre de l'écran
   const label = state === 'playing' && L.prompt === 'free' ? 'Libérer'
-    : state === 'playing' && L.prompt === 'console' ? 'Super Ordinateur' : null;
+    : state === 'playing' && L.prompt === 'console' ? 'Super Ordinateur'
+    : state === 'playing' && L.prompt === 'duck' ? 'Récupérer' : null;
   lairActionBtn.classList.toggle('hidden', !label);
   lairActionBtn.classList.toggle('danger', L.prompt === 'free');
   if (label && lairActionBtn.dataset.label !== label) {
@@ -608,6 +632,79 @@ function drawLairDesk(c, T) {
   }
 }
 
+/* Établi : plateau en bois sur pieds métalliques, étau, outils, pièces de canard robot en vrac,
+ * lampe, panneau « PROTOTYPE ». Le Lance Canard Robotisé est posé dessus tant qu'il n'a pas été récupéré. */
+function drawLairBench(T) {
+  const k = LAIR.bench;
+  ctx.save(); // tout l'établi est dessiné à l'échelle k.s, autour de son centre
+  ctx.translate(k.x, k.y); ctx.scale(k.s, k.s); ctx.translate(-k.x, -k.y);
+  drawLairBenchFull(T);
+  ctx.restore();
+}
+function drawLairBenchFull(T) {
+  const k = LAIR.bench, x = k.x - k.w / 2, y = k.y - k.h / 2, w = k.w, h = k.h;
+  const has = benchHasDuck(), near = G.lair.prompt === 'duck';
+  // Panneau accroché au-dessus, avec les outils
+  ctx.fillStyle = '#05060d'; ctx.fillRect(x + 14, y - 92, w - 28, 66);
+  ctx.fillStyle = '#1b2140'; ctx.fillRect(x + 17, y - 89, w - 34, 60);
+  ctx.fillStyle = '#2a3054';
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) ctx.fillRect(x + 26 + i * 22, y - 82 + j * 14, 3, 3); // trous du panneau
+  ctx.strokeStyle = '#9aa3c7'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x + 40, y - 78); ctx.lineTo(x + 40, y - 40); ctx.stroke(); // tournevis
+  ctx.beginPath(); ctx.moveTo(x + 66, y - 76); ctx.lineTo(x + 78, y - 44); ctx.stroke(); // clé
+  ctx.lineWidth = 3; circle(x + 64, y - 78, 7); ctx.stroke();
+  ctx.fillStyle = '#ff2e88'; ctx.fillRect(x + 35, y - 46, 10, 12);
+  ctx.font = "italic 900 13px 'Exo 2', 'Segoe UI', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(x + 108, y - 74, 98, 24);
+  ctx.fillStyle = '#05060d'; ctx.fillText('PROTOTYPE', x + 157, y - 61);
+  ctx.lineCap = 'butt';
+  // Pieds et plateau
+  ctx.fillStyle = '#05060d'; ctx.fillRect(x + 10, y + h - 6, 14, 22); ctx.fillRect(x + w - 24, y + h - 6, 14, 22);
+  ctx.fillStyle = '#05060d'; ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+  ctx.fillStyle = '#5a4026'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#6e4f30'; ctx.fillRect(x, y, w, 12);
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2;
+  ctx.beginPath(); for (let i = 1; i < 4; i++) { ctx.moveTo(x, y + i * 19); ctx.lineTo(x + w, y + i * 19); } ctx.stroke(); // planches
+  // Étau à droite, pièces de canard en vrac à gauche (tête de rechange, engrenages, vis)
+  ctx.fillStyle = '#41476b'; ctx.fillRect(x + w - 46, y + 6, 34, 26); ctx.fillStyle = '#9aa3c7'; ctx.fillRect(x + w - 50, y + 12, 42, 6);
+  ctx.fillStyle = '#ffd23f'; circle(x + 26, y + 50, 11); ctx.fill(); ctx.strokeStyle = '#05060d'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#ff9a1f'; ctx.beginPath(); ctx.moveTo(x + 36, y + 47); ctx.lineTo(x + 46, y + 50); ctx.lineTo(x + 36, y + 54); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ff1744'; circle(x + 30, y + 47, 2.5); ctx.fill();
+  ctx.save(); ctx.translate(x + 56, y + 58); ctx.rotate(T * 0.8); // engrenage qui tourne doucement
+  ctx.fillStyle = '#9aa3c7'; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; ctx.rect(Math.cos(a) * 8 - 2.5, Math.sin(a) * 8 - 2.5, 5, 5); } ctx.fill();
+  circle(0, 0, 7); ctx.fill(); ctx.fillStyle = '#5a4026'; circle(0, 0, 2.5); ctx.fill(); ctx.restore();
+  ctx.fillStyle = '#c5cfdb'; for (const [sx, sy] of [[x + 74, y + 40], [x + 80, y + 62], [x + 92, y + 52]]) ctx.fillRect(sx, sy, 6, 3);
+  // Lampe d'atelier : lumière jaune pâle sur le plateau (aplat, sans flou)
+  ctx.fillStyle = 'rgba(255,226,140,0.08)';
+  ctx.beginPath(); ctx.moveTo(k.x - 14, y - 22); ctx.lineTo(k.x + 14, y - 22); ctx.lineTo(k.x + 90, y + h); ctx.lineTo(k.x - 90, y + h); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#05060d'; ctx.fillRect(k.x - 16, y - 28, 32, 8);
+  ctx.fillStyle = '#ffe28c'; ctx.fillRect(k.x - 12, y - 22, 24, 3);
+  if (!has) { // arme déjà récupérée : sa trace dans la poussière
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+    ctx.strokeRect(k.x - 40, k.y - 14, 86, 30); ctx.setLineDash([]);
+    return;
+  }
+  // L'arme posée sur l'établi, qui scintille doucement ; contour lumineux quand on peut la prendre
+  const dw = WEAPONS.find(w => w.id === DUCK_ID), s = 52 + Math.sin(T * 2) * 1.5;
+  ctx.save();
+  ctx.translate(k.x - 6, k.y + 6);
+  ctx.rotate(-0.12);
+  ctx.scale(s, s);
+  drawGunShape(ctx, dw, 2.5 / s);
+  ctx.restore();
+  const tw = (T * 0.7) % 1;
+  if (tw < 0.3) { // reflet qui passe
+    ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - Math.abs(tw / 0.15 - 1))})`;
+    const sx = k.x - 50 + tw / 0.3 * 110, sy = k.y - 18;
+    ctx.beginPath(); ctx.moveTo(sx, sy - 9); ctx.lineTo(sx + 2.5, sy - 2.5); ctx.lineTo(sx + 9, sy); ctx.lineTo(sx + 2.5, sy + 2.5);
+    ctx.lineTo(sx, sy + 9); ctx.lineTo(sx - 2.5, sy + 2.5); ctx.lineTo(sx - 9, sy); ctx.lineTo(sx - 2.5, sy - 2.5); ctx.closePath(); ctx.fill();
+  }
+  if (near) {
+    ctx.strokeStyle = `rgba(255,210,63,${0.55 + 0.4 * Math.sin(T * 6)})`; ctx.lineWidth = 3;
+    ctx.strokeRect(x - 8, y - 100, w + 16, h + 108);
+  }
+}
+
 function drawLairButton(T) {
   const b = LAIR.button, L = G.lair, w = b.w, h = b.h;
   const pressed = L.freed, p = 0.5 + 0.5 * Math.sin(T * 5);
@@ -706,7 +803,7 @@ function drawLairPlayer() {
   drawCharacter(player.x, player.y - hop, r, {
     body: TATOUNE_BODY, look: LOOKS.player, hat: equippedHat(), outfit: equippedOutfit(), glasses: equippedGlasses(),
     feet: equippedOutfit().feet, lineW: 2.5, headShadow: true,
-    lookX: ax, lookY: ay, walk, groundY: player.y, moving: player.moving,
+    lookX: ax, lookY: ay, walk, groundY: player.y, moving: player.moving, sway: headSway(player),
     ...(h => ({ back: h.back, headSX: h.sx }))(headTurn(player, ay)), // dos de la tête quand on vise vers le haut (game.js)
   });
 }

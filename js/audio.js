@@ -133,15 +133,16 @@ const SFX = {
   hole:        { src: 'assets/Soundesign/Weapons/Hole.wav', volume: 0.2, voices: 3, minGap: 0.08 }, // Canon à Singularité : un trou noir s'ouvre
   explosion:   { src: 'assets/Soundesign/Weapons/Explosion.wav', volume: 0.04, voices: 3, minGap: 0.08 }, // toutes les explosions (missiles, gadgets, atouts…) sauf le Lance-Plasma
   lanceMissile: { src: 'assets/Soundesign/Weapons/LanceMissile.wav', volume: 0.035, voices: 3, minGap: 0.06 }, // Lance Missile Téléguidé : tir
+  coinCoin:    { src: 'assets/Soundesign/Weapons/CoinCoin.wav', volume: 0.04, voices: 3, minGap: 0.06 }, // Lance Canard Robotisé : tir
   teslaArc:    { src: 'assets/Soundesign/Weapons/EletricShot.wav', volume: 0.174, voices: 2, minGap: 0.06 }, // Arc Tesla (même fichier que les bobines, lecteurs à part)
-  levelUpInGame: { src: 'assets/Soundesign/LevelUpInGame.wav', volume: 0.18, voices: 1, minGap: 0.5 }, // passage de niveau en partie (openLevelUp, game.js)
+  levelUpInGame: { src: 'assets/Soundesign/LevelUpInGame.wav', volume: 0.1, voices: 1, minGap: 0.5 }, // passage de niveau en partie (openLevelUp, game.js)
   levelup: { src: 'assets/Soundesign/Levelup.wav', volume: 0.35, voices: 1, minGap: 0.5 }, // écran « Niveau supérieur »
   boss:  { src: 'assets/Soundesign/Menace.wav',   volume: 0.21,  voices: 1, minGap: 1 },    // annonce d'un boss
   reload: { src: 'assets/Soundesign/reload.wav',  volume: 0.05, voices: 1, minGap: 0.3 },  // début du rechargement
   hit:   { src: 'assets/Soundesign/hit.wav',      volume: 0.5,  voices: 4, minGap: 0.05 }, // une balle touche un ennemi
   xp:    { src: 'assets/Soundesign/xp.wav',       volume: 0.5,  voices: 4, minGap: 0.04 }, // ramassage d'un orbe d'XP
   page:  { src: 'assets/Soundesign/page.wav',     volume: 0.4,  voices: 5, minGap: 0.03 }, // survol d'un bouton
-  miniHit:   { src: 'assets/Soundesign/MiniHit.wav', volume: 0.18, voices: 4, minGap: 0.05, pitch: 0.08 }, // un tir de Tatoune ou de Loane touche un ennemi
+  miniHit:   { src: 'assets/Soundesign/MiniHit.wav', volume: 0.11, voices: 4, minGap: 0.05, pitch: 0.08 }, // un tir de Tatoune ou de Loane touche un ennemi
   punch:     { src: 'assets/Soundesign/Punch.wav', volume: 0.15, voices: 2, minGap: 0.1, pitch: 0.08 }, // Tatoune prend un coup (damagePlayer, game.js)
   hitCrate:  { src: 'assets/Soundesign/HitCrate.wav',  volume: 0.9, voices: 2, minGap: 0.08 }, // caisse cassée
   hitWall:   { src: 'assets/Soundesign/HitWall.wav',   volume: 0.4, voices: 2, minGap: 0.08 }, // mur cassé par un boss
@@ -156,7 +157,7 @@ const SFX = {
   electric:  { src: 'assets/Soundesign/Weapons/EletricShot.wav', volume: 0.22, voices: 2, minGap: 0.2 }, // décharge d'une bobine Tesla (plus faible de loin, world.js)
 };
 // Son de tir de chaque arme (id de weapons.js). Une arme absente de la liste utilise le Pistolet, en attendant son propre son.
-const WEAPON_SFX = { pistol: 'pistol', smg: 'pistol', shotgun: 'gunshot', sniper: 'sniper', grenade: 'lancePlasma', disc: 'lancePlasma', tesla: 'teslaArc', seeker: 'lanceMissile' };
+const WEAPON_SFX = { pistol: 'pistol', smg: 'pistol', shotgun: 'gunshot', sniper: 'sniper', grenade: 'lancePlasma', disc: 'lancePlasma', tesla: 'teslaArc', seeker: 'lanceMissile', duck: 'coinCoin' };
 const weaponSfx = w => WEAPON_SFX[w && w.id] || 'pistol';
 // Tir : son de l'arme, avec une hauteur (pitch) un peu différente à chaque fois, pour qu'aucun tir ne sonne pareil
 const SHOT_PITCH = 0.15; // ±15 % de vitesse de lecture (environ ±2,5 demi-tons)
@@ -206,7 +207,7 @@ function playSfx(name, vol = 1, rate = 1) {
 }
 
 /* Clic sur les boutons et éléments cliquables des interfaces */
-const CLICKABLE = 'button, #weapons .card.weapon, #choices .card, .shop-item, .tab, [data-shoptab], .opt-toggle';
+const CLICKABLE = 'button, #weapons .card.weapon, #modes .card.mode, #choices .card, .shop-item, .tab, [data-shoptab], .opt-toggle';
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   const el = e.target.closest(CLICKABLE);

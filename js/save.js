@@ -157,19 +157,21 @@ function normalizeSave(raw) {
   const hatId = id => (id === 'cap' ? 'xmas-hat' : id);
   const outfitId = id => (id === 'basic' ? null : oldSave && !id ? 'tuxedo' : id);
   out.hats = [...new Set(out.hats.map(hatId))];
-  out.outfits = out.outfits.filter(id => id !== 'basic');
+  const GONE_OUTFITS = ['basic', 'slip-zebra', 'slip-jeje']; // tenues retirées du jeu : effacées des sauvegardes
+  out.outfits = out.outfits.filter(id => !GONE_OUTFITS.includes(id));
   if (oldSave && !out.outfits.includes('tuxedo')) out.outfits.push('tuxedo');
   out.hat = hatId(out.hat);
   out.outfit = outfitId(out.outfit);
   out.loane.hat = hatId(out.loane.hat);
   out.loane.outfit = outfitId(out.loane.outfit);
   out.newItems.hats = out.newItems.hats.map(hatId);
-  out.newItems.outfits = out.newItems.outfits.filter(id => id !== 'basic');
+  out.newItems.outfits = out.newItems.outfits.filter(id => !GONE_OUTFITS.includes(id)); // sinon la pastille « nouveau » resterait allumée
   out.xmasSwap = true;
   // Équipement du mode Survivor. Première fois : copie de l'équipement actuel (et du personnage choisi avant, s'il y en avait un)
   const gear = (g, slot, story) => {
     const str = v => (typeof v === 'string' ? v : null);
-    if (g && typeof g === 'object') return { hero: str(g.hero) || slot, hat: hatId(str(g.hat)), outfit: outfitId(str(g.outfit)), glass: str(g.glass) };
+    // Le Minion n'est plus jouable : une sauvegarde qui l'avait choisi reprend la tête du personnage
+    if (g && typeof g === 'object') return { hero: (g.hero !== 'minion' && str(g.hero)) || slot, hat: hatId(str(g.hat)), outfit: outfitId(str(g.outfit)), glass: str(g.glass) };
     return { hero: str(raw.survivorHeroes?.[slot]) || slot, hat: story.hat, outfit: story.outfit, glass: story.glass };
   };
   out.survivorGear = {

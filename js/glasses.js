@@ -81,7 +81,7 @@ const GLASSES = [
     },
   },
   {
-    id: 'sun', name: 'Lunettes de soleil', price: 200,
+    id: 'sun', name: 'Lunettes de soleil', price: 170,
     desc: 'Des verres noirs et une monture épaisse. Rien ne peut éblouir Tatoune, même pas les lasers.',
     draw(u, white) {
       const ex = GL_EYE_X * u, ey = GL_EYE_Y * u + u * 0.02, w = u * 0.5, h = u * 0.36; // grands verres
@@ -104,7 +104,7 @@ const GLASSES = [
     },
   },
   {
-    id: 'heart', name: 'Lunettes cœur', price: 260,
+    id: 'heart', name: 'Lunettes cœur', price: 190,
     desc: 'Des verres roses en forme de cœur. Tatoune adore sa famille, et ça se voit.',
     draw(u, white) {
       const ex = GL_EYE_X * u, ey = GL_EYE_Y * u, s = u * 0.2;
@@ -119,7 +119,7 @@ const GLASSES = [
     },
   },
   {
-    id: 'pixel', name: 'Lunettes pixel', price: 400,
+    id: 'pixel', name: 'Lunettes pixel', price: 230,
     desc: 'Des lunettes noires en gros pixels, comme dans les vieux jeux vidéo. Trop stylé pour s\'en soucier.',
     draw(u, white) {
       const p = u * 0.075;                       // taille d'un pixel
@@ -142,7 +142,7 @@ const GLASSES = [
     },
   },
   {
-    id: 'shutter', name: 'Lunettes à stores néon', price: 420,
+    id: 'shutter', name: 'Lunettes à stores néon', price: 240,
     desc: 'Une monture rose fluo avec des lamelles à la place des verres. La fête continue même en pleine bataille.',
     draw(u, white) {
       const ex = GL_EYE_X * u, ey = GL_EYE_Y * u, w = u * 0.42, h = u * 0.26;
@@ -163,7 +163,7 @@ const GLASSES = [
     },
   },
   {
-    id: 'cybervisor', name: 'Visière cyber', price: 500,
+    id: 'cybervisor', name: 'Visière cyber', price: 270,
     desc: 'Une visière holographique d\'une seule pièce, qui affiche des données en continu. Le futur, c\'est maintenant.',
     draw(u, white) {
       const ey = GL_EYE_Y * u, w = u * 1.08, h = u * 0.26;
@@ -191,7 +191,7 @@ const GLASSES = [
     },
   },
   {
-    id: 'hud', name: 'Lunettes HUD', price: 600,
+    id: 'hud', name: 'Lunettes HUD', price: 300,
     desc: 'Des verres hexagonaux irisés avec un affichage tête haute : un viseur à gauche, des jauges qui bougent à droite.',
     draw(u, white) {
       const ex = GL_EYE_X * u, ey = GL_EYE_Y * u, R = u * 0.22;
@@ -242,7 +242,7 @@ const GLASSES = [
   },
   /* ---------- Lunettes de la famille ---------- */
   {
-    id: 'valentin', name: 'Lunettes de Valentin', price: 550,
+    id: 'valentin', name: 'Lunettes de Valentin', price: 280,
     desc: 'Les grandes lunettes noires et rondes de Valentin, au bord supérieur bien droit. Le regard du Techno-Sorcier.',
     draw(u, white) {
       const ex = GL_EYE_X * u, ey = GL_EYE_Y * u, r = u * 0.22, top = ey - r * 0.62;
@@ -261,17 +261,17 @@ const GLASSES = [
     },
   },
   {
-    id: 'capucine', name: 'Lunettes de Capucine', price: 380,
+    id: 'capucine', name: 'Lunettes de Capucine', price: 230,
     desc: 'Les grosses lunettes roses de Capucine, un peu rectangulaires, aux coins bien arrondis.',
     draw(u, white) { glFamilyRect(u, white, '#ff5fa8', '#c2185b'); },
   },
   {
-    id: 'jeje', name: 'Lunettes de Jéjé', price: 380,
+    id: 'jeje', name: 'Lunettes de Jéjé', price: 230,
     desc: 'Les mêmes que celles de Capucine, mais en bleu foncé. Jéjé et Capucine, toujours assortis.',
     draw(u, white) { glFamilyRect(u, white, '#1f3f9a', '#0d1f55'); },
   },
   {
-    id: 'adelaide', name: 'Lunettes d\'Adélaïde', price: 420,
+    id: 'adelaide', name: 'Lunettes d\'Adélaïde', price: 240,
     desc: 'Les lunettes ovales bleu foncé d\'Adélaïde. Discrètes, élégantes, impossibles à oublier.',
     draw(u, white) {
       const ex = GL_EYE_X * u, ey = GL_EYE_Y * u + u * 0.01, rx = u * 0.245, ry = u * 0.22; // grandes, presque rondes, juste un peu ovales
@@ -288,10 +288,10 @@ const GLASSES = [
     },
   },
   {
-    id: 'therese', name: 'Lunettes de Thérèse', price: 480,
+    id: 'therese', name: 'Lunettes de Thérèse', price: 260,
     desc: 'Une arête dorée et deux verres cerclés de marron en forme de pointeur de carte. Chacun vise sa propre direction.',
     draw(u, white) {
-      const ex = GL_EYE_X * u, ey = GL_EYE_Y * u, R = u * 0.15;
+      const ex = GL_EYE_X * u, ey = GL_EYE_Y * u, R = u * 0.21; // verres plus gros (0,15 avant)
       const brown = white || '#6d4c41';
       // Arête dorée au-dessus du nez
       ctx.strokeStyle = GL_LINE; ctx.lineWidth = Math.max(1, u * 0.08); ctx.lineCap = 'round';
@@ -309,13 +309,74 @@ const GLASSES = [
       }
     },
   },
+  {
+    id: 'herobandmask', name: 'Masque de super-héros', price: 200, iconScale: 0.62, // bandeau + pans du nœud : plus large que des lunettes
+    desc: 'Un bandeau-masque rouge qui fait tout le tour de la tête, noué derrière. Identité secrète garantie.',
+    draw(u, white) {
+      const ex = GL_EYE_X * u, ey = GL_EYE_Y * u;
+      // Pans du nœud qui flottent derrière, à droite
+      const fl = Math.sin(ANIM_T * 5) * u * 0.05;
+      for (const [dy, len] of [[-0.04, 0.36], [0.08, 0.3]]) {
+        ctx.beginPath(); ctx.moveTo(u * 0.74, ey + dy * u - u * 0.06);
+        ctx.quadraticCurveTo(u * (0.74 + len * 0.6), ey + dy * u + fl, u * (0.74 + len), ey + dy * u + u * 0.14 + fl);
+        ctx.lineTo(u * (0.72 + len), ey + dy * u + u * 0.24 + fl);
+        ctx.quadraticCurveTo(u * (0.74 + len * 0.5), ey + dy * u + u * 0.12, u * 0.74, ey + dy * u + u * 0.08);
+        ctx.closePath(); ctx.fillStyle = white || '#b71c1c'; ctx.fill(); glStroke(u, 0.045); ctx.stroke();
+      }
+      // Bandeau qui fait toute la largeur de la tête, avec deux trous pour les yeux
+      ctx.beginPath();
+      ctx.moveTo(-u * 0.8, ey - u * 0.2);
+      ctx.quadraticCurveTo(0, ey - u * 0.3, u * 0.8, ey - u * 0.2);
+      ctx.lineTo(u * 0.8, ey + u * 0.17);
+      ctx.quadraticCurveTo(u * 0.4, ey + u * 0.22, u * 0.12, ey + u * 0.14);
+      ctx.quadraticCurveTo(0, ey + u * 0.06, -u * 0.12, ey + u * 0.14);
+      ctx.quadraticCurveTo(-u * 0.4, ey + u * 0.22, -u * 0.8, ey + u * 0.17);
+      ctx.closePath();
+      for (const s of [-1, 1]) { ctx.moveTo(s * ex + u * 0.15, ey); ctx.ellipse(s * ex, ey, u * 0.15, u * 0.1, s * -0.15, 0, TAU); }
+      ctx.fillStyle = white || '#e0262b'; ctx.fill('evenodd');
+      glStroke(u, 0.05); ctx.stroke();
+      if (!white) { // reflet
+        ctx.fillStyle = 'rgba(255,255,255,.25)';
+        ctx.beginPath(); ctx.ellipse(-u * 0.5, ey - u * 0.13, u * 0.14, u * 0.035, -0.08, 0, TAU); ctx.fill();
+      }
+    },
+  },
+  {
+    id: 'funnynose', name: 'Lunettes drôles', price: 200,
+    desc: 'Les lunettes du magasin de farces et attrapes : grosses montures rondes, sourcils touffus et un énorme nez rose. Personne ne te reconnaîtra.',
+    draw(u, white) {
+      const ex = GL_EYE_X * u, ey = GL_EYE_Y * u, R = u * 0.19;
+      glTemples(u, ex + R);
+      glBridge(u, ex - R);
+      // Sourcils touffus au-dessus des verres
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = white || '#2b2b2b';
+        ctx.beginPath(); ctx.ellipse(s * ex, ey - R * 1.45, R * 1.05, R * 0.32, s * -0.12, 0, TAU); ctx.fill();
+      }
+      // Grosses montures rondes noires
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = white || 'rgba(200, 235, 255, .2)';
+        ctx.beginPath(); ctx.arc(s * ex, ey, R, 0, TAU); ctx.fill();
+        ctx.strokeStyle = GL_LINE; ctx.lineWidth = Math.max(1.5, u * 0.09); ctx.stroke();
+        if (!white) glGlare(s * ex, ey, u);
+      }
+      // Énorme nez rose qui pend sous le pont
+      const ny = ey + R * 0.95;
+      ctx.fillStyle = white || '#ff9aa8';
+      ctx.beginPath(); ctx.ellipse(0, ny, u * 0.2, u * 0.24, 0, 0, TAU); ctx.fill(); glStroke(u, 0.05); ctx.stroke();
+      if (!white) {
+        ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-u * 0.07, ny - u * 0.1, u * 0.05, u * 0.07, -0.4, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#c45a6a'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * u * 0.07, ny + u * 0.15, u * 0.035, u * 0.025, 0, 0, TAU); ctx.fill(); } // narines
+      }
+    },
+  },
 ];
 GLASSES.sort((a, b) => a.price - b.price); // boutique et page Personnages : du moins cher au plus cher
 
 /* Les lunettes vendues en boutique. Les autres sont « secrètes » : uniquement dans les coffres de boss.
    Les lunettes de soleil sont offertes et ne se vendent pas. */
 const SHOP_GLASSES_IDS = ['round', 'heart', 'pixel', 'shutter', 'valentin', 'capucine', 'jeje', 'adelaide', 'therese',
-  'pop-cinema', 'pop-domino', 'pop-goggles']; // 12 ; les « pop- » : popculture.js
+  'pop-cinema', 'pop-domino', 'pop-goggles', 'herobandmask', 'funnynose']; // 14 ; les « pop- » : popculture.js
 
 const glassesById = id => GLASSES.find(g => g.id === id) || null;
 const DEFAULT_GLASSES = 'sun'; // lunettes de soleil : débloquées dès le départ
@@ -384,31 +445,6 @@ const ENEMY_GLASSES = {
     },
   },
 };
-/* Armure d'acier de Jéjé Blindé (tenue réservée au clone, pas en boutique).
- * Aplats seulement (pas de dégradé sur le corps des ennemis) : plaques, jointures, rivets. */
-const STEEL_ARMOR = {
-  id: 'steelarmor', name: "Armure d'acier", color: '#8d99a6', feet: '#4a535d',
-  draw(b) {
-    const { x, t, h, w, r } = b;
-    // Plastron (plaque claire au centre) et ceinture sombre
-    ofRect(x - w * 0.62, t + h * 0.18, w * 1.24, h * 0.42, '#b3bdc7');
-    ofRect(x - w, t + h * 0.66, w * 2, h * 0.14, '#5c6670');
-    // Épaulières
-    for (const sx of [-1, 1]) ofPoly([[x + sx * w, t], [x + sx * w * 0.5, t], [x + sx * w * 0.62, t + h * 0.2], [x + sx * w, t + h * 0.24]], '#6f7a85');
-    // Jointures entre les plaques
-    ofLine([[x - w * 0.62, t + h * 0.18], [x + w * 0.62, t + h * 0.18]], '#3a424b', r * 0.035);
-    ofLine([[x - w * 0.62, t + h * 0.6], [x + w * 0.62, t + h * 0.6]], '#3a424b', r * 0.035);
-    ofLine([[x, t + h * 0.18], [x, t + h * 0.6]], '#3a424b', r * 0.03);
-    ofLine([[x - w, t + h * 0.66], [x + w, t + h * 0.66]], '#3a424b', r * 0.035);
-    // Rivets
-    for (const [dx, dy] of [[-0.48, 0.26], [0.48, 0.26], [-0.48, 0.52], [0.48, 0.52], [-0.75, 0.73], [0.75, 0.73], [0, 0.73]]) {
-      ofDot(x + dx * w, t + dy * h, r * 0.04, '#3a424b');
-    }
-    // Reflet métallique (bande claire en aplat)
-    ofRect(x - w * 0.5, t + h * 0.22, w * 0.12, h * 0.34, '#dde3e9');
-  },
-};
-
 /* Costume noir chic de Mecha Thérèse (tenue réservée au clone) : veste à revers, chemise blanche,
  * boutons dorés et pochette rose. Aplats seulement. */
 const CHIC_SUIT = {
@@ -435,7 +471,7 @@ const CHIC_SUIT = {
 // Ce que porte chaque clone (hat : id de chapeau, glasses : objet lunettes, outfit : tenue)
 const ENEMY_GEAR = {
   therese: { outfit: CHIC_SUIT },                                // Mecha Thérèse : costume noir chic
-  jeje: { outfit: STEEL_ARMOR },                                 // Jéjé Blindé : armure d'acier
+  jeje: {},                                                     // Jéjé Blindé : armure méca (branchée dans outfits.js, chargé après)
   walker: { hat: 'cyberhelm' },                                  // Loane : casque cyber
   minival: { hat: 'tophat', glasses: glassesById('valentin') },  // Mini Valentin : comme le grand
   runner: { glasses: ENEMY_GLASSES.capucyber },                  // Capucine : lunettes roses cyber

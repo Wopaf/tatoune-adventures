@@ -13,7 +13,7 @@
  *  image de jeu et drawAlly() juste avant de dessiner Tatoune.
  * ===================================================================== */
 const ALLY_SHOT_ALPHA = 0.18; // opacité de ses tirs (1 = comme ceux de Tatoune)
-const ALLY_RATE = 0.45;     // cadence de tir de Loane, en part de celle de Tatoune (0,45 = un peu moins de 2× plus lente)
+const ALLY_RATE = 0.225;    // cadence de tir de Loane, en part de celle de Tatoune (0,225 = un peu moins de 4,5× plus lente)
 const ALLY_FOLLOW = 70;     // distance à laquelle elle se tient derrière Tatoune
 const ALLY_RANGE = 420;     // portée maximale de détection des ennemis
 const ALLY_BODY = LOANE_BODY; // turquoise (game.js)
@@ -133,8 +133,23 @@ function drawAllyBubble(top) {
   ctx.restore();
 }
 
+/* Ennemis près de Tatoune : toutes les Loane (et ses clones) deviennent transparentes pour ne pas gêner la vue.
+ * L'opacité glisse en douceur vers ALLY_FADE_ALPHA, puis revient à 1 quand la voie est libre. */
+const ALLY_FADE_RANGE = 230;  // distance (px) autour de Tatoune à partir de laquelle un ennemi compte
+const ALLY_FADE_ALPHA = 0.4;  // opacité des Loane quand un ennemi est proche
+const ALLY_FADE_SPEED = 6;    // vitesse de la transition (plus grand = plus vif)
+let allyAlpha = 1;
+function updateAllyFade(dt) {
+  let near = false;
+  for (const e of grid.query(player.x, player.y, ALLY_FADE_RANGE)) {
+    if (!e.dead && dist2(player.x, player.y, e.x, e.y) <= (ALLY_FADE_RANGE + e.r) ** 2) { near = true; break; }
+  }
+  const target = near ? ALLY_FADE_ALPHA : 1;
+  allyAlpha += (target - allyAlpha) * Math.min(1, dt * ALLY_FADE_SPEED);
+}
 function updateAlly(dt) {
   if (!G || G.lair) return;
+  updateAllyFade(dt);
   stepAlly(dt);
   asClones(main => {
     stepAlly(dt);
@@ -205,9 +220,9 @@ function allyFire(a) {
       bounce: S.bounce + (weapon.bounce || 0),
       slow: weapon.slow || 0, homing: weapon.homing || 0, arc: !!weapon.bounce,
       life: (weapon.range * S.range) / sp,
-      sing: !!weapon.singularity,
+      sing: !!weapon.singularity, duck: !!weapon.duck, seek: weapon.seek, rocket: weapon.id === 'seeker', hitMult: weapon.hitMult,
       knock: weapon.knock, critBonus: weapon.crit,
-      expl: weapon.explosion ? { r: weapon.explosion, mult: 0.8 } : null, explodeOnEnd: !!weapon.explosion,
+      expl: weapon.explosion ? { r: weapon.explosion, mult: weapon.explMult ?? 0.8 } : null, explodeOnEnd: !!weapon.explosion,
       alpha: ALLY_SHOT_ALPHA, color: weapon.color, // pas « own » : ses touches ne font pas rougir le réticule de Tatoune
       ally: true, plasma: weapon.id === 'grenade', // ally : sons plus faibles (allySfx, audio.js)
     });
@@ -230,16 +245,19 @@ function drawAlly(inLair = false) {
     drawHeldGun(weapon, gx, gy, a, r);
     drawHand(gx, gy, r, HAND_SKIN, false, ENEMY_OUTLINE, ENEMY_LINE_W);
   };
+  ctx.save();
+  if (!inLair) ctx.globalAlpha = allyAlpha; // transparente quand un ennemi est près de Tatoune (updateAllyFade)
   if (ay < -0.3) drawGun();
   hatLineOverride = ENEMY_LINE_W;
   drawCharacter(ally.x, py, r, {
     body: ALLY_BODY, look: slotLook('loane'), outline: ENEMY_OUTLINE, headShadow: true,
     lookX: ax, lookY: ay, walk, groundY: ally.y, lineW: ENEMY_LINE_W,
-    gripSide: ax < 0 ? -1 : 1, moving: ally.moving,
+    gripSide: ax < 0 ? -1 : 1, moving: ally.moving, sway: headSway(ally), // tête qui suit le mouvement (game.js)
     hat: loaneHat(), outfit: loaneOutfit(), glasses: loaneGlasses(), feet: loaneOutfit()?.feet,
   });
   hatLineOverride = 0;
   if (ay >= -0.3) drawGun();
+  ctx.restore();
   ally.bubbleTop = ally.y - r * (loaneHat() ? 2.2 : 1.5);
 }
 

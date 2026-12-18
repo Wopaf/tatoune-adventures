@@ -11,7 +11,7 @@
 const HERO_SLOTS = { tatoune: { name: 'Tatoune', role: 'Principal' }, loane: { name: 'Loane', role: 'Acolyte' } };
 let heroSlot = 'tatoune'; // personnage dont on choisit la tête dans la fenêtre
 
-// Onglets Histoire / Survivor : vitrines, noms et boutons « Personnage »
+// Onglets Histoire / Survivor : vitrines et noms
 function renderCharMode() {
   const surv = charMode === 'survivor';
   for (const t of document.querySelectorAll('[data-charmode]')) t.classList.toggle('active', t.dataset.charmode === charMode);
@@ -20,13 +20,39 @@ function renderCharMode() {
     const slot = card.dataset.who;
     // Survivor : la vitrine porte son rôle (le personnage choisi peut être n'importe qui)
     card.querySelector('.char-card-name').textContent = surv ? HERO_SLOTS[slot].role : HERO_SLOTS[slot].name;
-    card.querySelector('.char-hero').classList.toggle('hidden', !surv);
   }
 }
 for (const t of document.querySelectorAll('[data-charmode]')) {
   t.onclick = () => { charMode = t.dataset.charmode; renderCharMode(); };
 }
-for (const b of document.querySelectorAll('.char-hero')) b.onclick = () => { playSfx('click'); openHeroModal(b.dataset.who); };
+
+/* « Personnaliser » (bouton ou vitrine, menu.js) : en mode Histoire, directement l'équipement ;
+ * en mode Survivor, une petite fenêtre propose de changer de personnage ou d'équipement */
+function openCustomize(slot) {
+  if (charMode !== 'survivor') { openEquipModal(slot); return; }
+  const S = HERO_SLOTS[slot], H = heroById(SAVE.survivorGear[slot].hero) || heroById(slot);
+  const box = $('custom-choice-modal').querySelector('.modal-box');
+  box.style.setProperty('--gc', slot === 'loane' ? ALLY_BODY : 'var(--accent)');
+  $('custom-choice-title').innerHTML = `${ico('user')} ${S.role} <span class="eq-mode">${ico('hourglass')} Survivor</span>`;
+  const list = $('custom-choice-list');
+  list.innerHTML = '';
+  const choices = [
+    { icon: `<span class="ht-icon hero-head"><img src="${LOOKS[H.look].head}" alt="" draggable="false"></span>`,
+      name: 'Changer de personnage', sub: `Actuel : ${H.name}`, go: () => openHeroModal(slot) },
+    { icon: `<span class="ht-icon">${ico('shirt')}</span>`,
+      name: "Changer d'équipement", sub: 'Chapeau, tenue, lunettes', go: () => openEquipModal(slot) },
+  ];
+  choices.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hat-tile';
+    b.style.setProperty('--i', i);
+    b.innerHTML = `${c.icon}<span class="ht-name">${c.name}</span><span class="choice-sub">${c.sub}</span>`;
+    b.onclick = () => { $('custom-choice-modal').classList.add('hidden'); c.go(); };
+    list.appendChild(b);
+  });
+  showModal('custom-choice-modal');
+}
 
 // La fenêtre : les 7 personnages, celui choisi est marqué
 function renderHeroList() {
@@ -50,7 +76,7 @@ function renderHeroList() {
       persist();
       $('hero-modal').classList.add('hidden');
       renderCharMode();
-      document.querySelector(`.char-hero[data-who="${heroSlot}"]`).focus({ preventScroll: true });
+      document.querySelector(`#character .char-custom[data-who="${heroSlot}"]`).focus({ preventScroll: true });
     };
     list.appendChild(b);
   });

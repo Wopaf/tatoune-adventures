@@ -112,15 +112,16 @@ const TUTO_STEPS = [
     text: "Marche sur les orbes d'XP pour les ramasser et remplir la barre bleue.",
     say: 'Ramasse les orbes !',
     start(t) {
-      t.lvl = player.level;
-      // Assez d'orbes autour de Tatoune pour passer au moins un niveau
-      const need = Math.ceil((player.xpNext - player.xp) / S.xpMult) + 2;
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * TAU;
-        dropXp(player.x + Math.cos(a) * 280, player.y + Math.sin(a) * 280, Math.ceil(need / 6));
+      // Les orbes ne donnent pas d'XP dans le didacticiel : ici, la barre se remplit d'un sixième par orbe
+      // ramassée (tutoOrb), et la dernière fait monter de niveau
+      t.got = 0; t.need = TUTO_XP_ORBS; t.leveled = false;
+      player.xp = 0;
+      for (let i = 0; i < TUTO_XP_ORBS; i++) {
+        const a = (i / TUTO_XP_ORBS) * TAU;
+        addOrb({ x: player.x + Math.cos(a) * 280, y: player.y + Math.sin(a) * 280, v: 1, vx: 0, vy: 0, attract: false, sp: 0, n: 1 });
       }
     },
-    update(t) { return player.level > t.lvl || G.pendingLevels > 0 ? 1 : player.xp / player.xpNext; },
+    update(t) { return t.leveled ? 1 : t.got / t.need; },
   },
   {
     // Pas de fiche : la consigne s'affiche en même temps que les cartes d'atouts (tutoBeforeLevelUp)
@@ -196,9 +197,8 @@ const TUTO_STEPS = [
     text: "Ramasse l'aimant noir et jaune : toutes les orbes d'XP viennent vers toi.",
     say: "Prends l'aimant !",
     start(t) {
-      // Orbes loin de Tatoune (hors de portée de ramassage), sans assez d'XP pour passer un niveau
-      const onGround = G.orbs.reduce((sum, o) => sum + (o.dead ? 0 : o.v), 0); // orbes restées des étapes précédentes
-      const n = Math.max(0, Math.min(8, Math.floor((player.xpNext - player.xp - 1) / S.xpMult - onGround)));
+      // Orbes loin de Tatoune (hors de portée de ramassage) ; dans le didacticiel, elles ne donnent pas d'XP
+      const n = 8;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * TAU + 0.3;
         addOrb({ x: player.x + Math.cos(a) * 560, y: player.y + Math.sin(a) * 560, v: 1, vx: 0, vy: 0, attract: false, sp: 0, n: 1 });
@@ -321,6 +321,21 @@ function updateTutorial(dt) {
     showBanner('Bravo !');
     playSfx('levelup');
   }
+}
+
+/* Orbe d'XP ramassée pendant le didacticiel (updateOrbs, game.js) : elle ne donne pas d'XP.
+ * Seule exception, l'étape « Ramasser l'XP » : chaque orbe remplit un peu la barre, la dernière fait monter de niveau. */
+const TUTO_XP_ORBS = 6;
+function tutoOrb(o) {
+  const t = G.tuto, st = TUTO_STEPS[t.step];
+  if (!st || st.id !== 'xp' || t.leveled) return;
+  t.got = Math.min(t.need, t.got + o.n);
+  if (t.got < t.need) { player.xp = player.xpNext * t.got / t.need; return; }
+  t.leveled = true;
+  player.xp = 0;
+  player.level++;
+  player.xpNext = xpFor(player.level);
+  G.pendingLevels++; // ouvre les cartes d'atouts (et tutoBeforeLevelUp passe à « Choisir un atout »)
 }
 
 // Loane ne tire qu'à la dernière vague (companion.js)

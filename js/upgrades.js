@@ -19,8 +19,11 @@ function grantDrone() { if (!lvl('drone') && !lvl('tacDrone')) grant('drone'); }
  */
 const UPGRADES = [
   { id: 'dmg', icon: 'weight', name: 'Calibre lourd', max: 8,
-    desc: '**+15% de dégâts** pour toutes tes attaques.',
-    apply() { S.dmg *= 1.15; } },
+    desc: '**+20% de dégâts** sur tous les dégâts que tu infliges.',
+    apply() { S.heavy *= 1.2; } }, // appliqué dans dealDamage : arme, explosions, brûlures, drones, Loane...
+  { id: 'lightCal', icon: 'sparkle', name: 'Calibre léger', max: 8,
+    desc: '**+15% de dégâts** sur tous les dégâts que tu infliges.',
+    apply() { S.heavy *= 1.15; } }, // même multiplicateur que Calibre lourd (dealDamage)
   { id: 'rate', icon: 'cog', name: 'Gâchette sensible', max: 8,
     desc: '**+12% de cadence** de tir.',
     apply() { S.rate *= 1.12; } },
@@ -51,8 +54,8 @@ const UPGRADES = [
     apply() { S.reloadMult *= 0.85; } },
 
   { id: 'multishot', icon: 'split', name: 'Tir multiple', max: 3,
-    desc: '**+1 projectile** par tir, en éventail, mais **-10% de dégâts** des tirs.',
-    apply() { S.extraProj += 1; S.bulletDmg *= 0.9; } },
+    desc: '**+1 projectile** par tir, mais **-20% de dégâts** des tirs.',
+    apply() { S.extraProj += 1; S.bulletDmg *= 0.8; } },
   { id: 'pierce', icon: 'arrow-big-right-dash', name: 'Perforation', max: 5,
     desc: 'Les balles **traversent +1 ennemi**.',
     apply() { S.pierce += 1; } },
@@ -265,9 +268,9 @@ const UPGRADE_TYPES = {
   electric:  { label: 'Électrique', desc: 'Éclairs, ondes de choc et foudre.',        icon: 'zap', color: '#5b8cff',
                ids: ['chain', 'overload', 'highVoltage', 'storm', 'pulse', 'reloadNova', 'chargedBlades'] },
   attack:    { label: 'Puissance de feu', desc: 'Dégâts, cadence et coups critiques.',  icon: 'crosshair', color: '#ff5252',
-               ids: ['dmg', 'tungsten', 'rate', 'velocity', 'crit', 'critdmg', 'bossSlayer', 'execute'] },
-  projectile: { label: 'Projectiles', desc: 'Nombre, taille et trajectoire des balles.', icon: 'split', color: '#ffc21f',
-               ids: ['multishot', 'pierce', 'size', 'back', 'bounce', 'shards', 'laserSight'] },
+               ids: ['dmg', 'lightCal', 'tungsten', 'rate', 'crit', 'critdmg', 'bossSlayer', 'execute'] },
+  projectile: { label: 'Projectiles', desc: 'Nombre, taille et trajectoire des balles.', icon: 'split', color: '#ffd966', // #ffc21f avant
+               ids: ['multishot', 'pierce', 'size', 'velocity', 'back', 'bounce', 'shards', 'laserSight'] },
   ammo:      { label: 'Munitions', desc: 'Chargeur et rechargement.',         icon: 'package', color: '#1fe0c4',
                ids: ['mag', 'shortMag', 'reload', 'lastShot', 'freshMag', 'ammoSave', 'scavenger'] },
   auxiliary: { label: 'Escouade', desc: 'Drones, lames orbitales et renforts.', icon: 'orbit', color: '#b388ff',
@@ -281,7 +284,7 @@ const UPGRADE_TYPES = {
 /* Couleur du picto de chaque atout (le cadre de la carte garde la couleur du type) */
 const UPGRADE_COLORS = {
   // Puissance de feu
-  dmg: '#ff6e6e', tungsten: '#ff8a65', rate: '#90a4ae', velocity: '#4dd0e1', multishot: '#ffd54f',
+  dmg: '#ff6e6e', lightCal: '#ffb3b3', tungsten: '#ff8a65', rate: '#90a4ae', velocity: '#4dd0e1', multishot: '#ffd54f',
   pierce: '#81d4fa', crit: '#69f0ae', critdmg: '#e0e0e0', size: '#ffab91', back: '#b39ddb',
   fracture: '#7cc4ff', shards: '#fff59d', execute: '#cfd8dc',
   bossSlayer: '#ffd740', laserSight: '#ff3d3d',

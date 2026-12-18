@@ -275,13 +275,13 @@ function drawAwakeCat(x, y, k, t) {
 function drawCatGear(hx, hy, k) {
   const gl = typeof equippedGlasses === 'function' ? equippedGlasses() : null;
   const hat = typeof equippedHat === 'function' ? equippedHat() : null;
-  if (gl) { // les verres tombent sur ses yeux (±8,5 k ; yeux des lunettes à ±0,29 u, 0,095 u sous le centre)
-    const u = 8.5 * k / GL_EYE_X;
-    ctx.save(); ctx.translate(hx, hy - 1 * k - GL_EYE_Y * u); drawGlasses(gl, u, false); ctx.restore();
-  }
   if (hat) { // posé sur le haut du crâne, entre les oreilles
     const u = 21 * k;
     ctx.save(); ctx.translate(hx, hy - 4 * k); drawHat(hat, u, false); ctx.restore();
+  }
+  if (gl) { // les verres tombent sur ses yeux (±8,5 k ; yeux des lunettes à ±0,29 u, 0,095 u sous le centre) ; devant le chapeau
+    const u = 8.5 * k / GL_EYE_X;
+    ctx.save(); ctx.translate(hx, hy - 1 * k - GL_EYE_Y * u); drawGlasses(gl, u, false); ctx.restore();
   }
   return !!hat;
 }
