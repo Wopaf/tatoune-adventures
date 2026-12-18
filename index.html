@@ -283,7 +283,6 @@
                 <span class="cs-pad"></span>
                 <canvas id="char-canvas" class="char-canvas"></canvas>
                 <div class="char-actions">
-                  <button class="char-custom char-hero hidden" type="button" data-who="tatoune">Personnage</button>
                   <button class="char-custom" type="button" data-who="tatoune">Personnaliser</button>
                 </div>
               </div>
@@ -295,7 +294,6 @@
                 <span class="cs-pad"></span>
                 <canvas id="char-canvas-l" class="char-canvas"></canvas>
                 <div class="char-actions">
-                  <button class="char-custom char-hero hidden" type="button" data-who="loane">Personnage</button>
                   <button class="char-custom" type="button" data-who="loane">Personnaliser</button>
                 </div>
               </div>
@@ -562,6 +560,17 @@
       </header>
       <canvas id="ret-test-canvas" class="ret-test-canvas"></canvas>
       <p class="modal-note">Vise et clique pour tirer : le réticule s'écarte à chaque tir et passe au <b>rouge</b> quand tu touches une cible.</p>
+    </div>
+  </div>
+
+  <!-- Fenêtre : mode Survivor, clic sur « Personnaliser » ou sur la vitrine : changer de personnage ou d'équipement (heroes.js) -->
+  <div id="custom-choice-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="custom-choice-title">
+    <div class="modal-box choice-box">
+      <header class="modal-head">
+        <h3 id="custom-choice-title"></h3>
+        <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
+      </header>
+      <div id="custom-choice-list" class="hat-grid choice-grid"></div>
     </div>
   </div>
 
