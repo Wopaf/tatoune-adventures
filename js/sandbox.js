@@ -142,7 +142,6 @@ function sbMoveInput() {
   if (keys.KeyS || keys.ArrowDown) my += 1;
   if (keys.KeyA || keys.ArrowLeft) mx -= 1;
   if (keys.KeyD || keys.ArrowRight) mx += 1;
-  if (!mx && !my && typeof padMove !== 'undefined') { mx = padMove.x; my = padMove.y; }
   const len = Math.hypot(mx, my);
   if (len > 1) { mx /= len; my /= len; }
   return { mx, my, len };

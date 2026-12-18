@@ -17,9 +17,11 @@ const DUCK_DELAY = 2;     // la musique reste basse encore 2 s après le choix d
 
 // volume : volume normal de chaque musique (0 à 1)
 const MUSIC_TRACKS = {
-  menu: { audio: new Audio('assets/Soundesign/Musiques/Music-Menu.mp3'),     volume: 0.05 },
+  menu: { audio: new Audio('assets/Soundesign/Musiques/MusiqueMenu.wav'),     volume: 0.2 },
   game: { audio: new Audio('assets/Soundesign/Musiques/Tatoune%20Loop.mp3'), volume: 0.0375 },
   lair: { audio: new Audio('assets/Soundesign/Musiques/Shadow%20Arpeggio.mp3'), volume: 0.02 }, // bureau secret de Valentin (lair.js)
+  intro1: { audio: new Audio('assets/Soundesign/Musiques/Intro1.wav'), volume: 0.2 }, // cinématique : du début jusqu'au rire de Valentin (cinematic.js)
+  intro2: { audio: new Audio('assets/Soundesign/Musiques/Intro2.wav'), volume: 0.2 }, // cinématique : du rire de Valentin jusqu'à l'arrivée de Loane
 };
 for (const t of Object.values(MUSIC_TRACKS)) {
   t.audio.loop = true;
@@ -50,12 +52,12 @@ function musicTarget(t) {
   return t.volume * (musicDucked ? musicDuckLevel : 1);
 }
 
-/* Lance un morceau ('menu' ou 'game') et coupe les autres en fondu */
+/* Lance un morceau (une clé de MUSIC_TRACKS) et coupe les autres en fondu ; null : plus aucune musique */
 function playMusic(name) {
   if (name !== musicCurrent) { musicDucked = false; clearTimeout(unduckTimer); } // nouvelle musique : volume normal
   musicCurrent = name;
   for (const [key, t] of Object.entries(MUSIC_TRACKS)) { t.fade = MUSIC_FADE; if (key !== name) t.target = 0; }
-  if (musicMuted) return;
+  if (musicMuted || !name) return;
   const t = MUSIC_TRACKS[name];
   t.target = musicTarget(t);
   if (!musicArmed) return; // pas encore cliqué sur « Jouer » : le morceau est retenu, il démarrera à ce moment-là

@@ -4,7 +4,7 @@
  *  Mort de Tatoune : petite scène avant l'écran de fin
  *  L'action se fige, le temps ralentit (la musique aussi), la caméra zoome sur Tatoune qui tombe,
  *  l'écran vire au rouge, puis l'écran de score s'affiche (gameOver, game.js).
- *  Échap ou Entrée (Start à la manette) : passe la scène.
+ *  Échap ou Entrée : passe la scène.
  * ===================================================================== */
 const DEATH = {
   dur: 3,         // s : durée de la scène

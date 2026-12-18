@@ -40,8 +40,7 @@ const TUTO_STEPS = [
   {
     title: 'Se déplacer',
     intro: `Voici Tatoune, au milieu de l'écran. Pour le faire marcher, utilise les touches
-      <kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> ou les flèches du clavier
-      (le stick gauche à la manette).<br>Essaie d'aller <b>en haut, en bas, à gauche et à droite</b>.`,
+      <kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> ou les flèches du clavier.<br>Essaie d'aller <b>en haut, en bas, à gauche et à droite</b>.`,
     text: 'Va dans les 4 directions :',
     say: 'Bouge un peu, que je voie !',
     start(t) { t.lx = player.x; t.ly = player.y; t.d = { up: 0, down: 0, left: 0, right: 0 }; },
@@ -62,8 +61,8 @@ const TUTO_STEPS = [
   },
   {
     title: 'Viser',
-    intro: `Le <b>viseur</b> suit ta souris : bouge la souris pour viser (le stick droit à la manette).<br>
-      Pour tirer, <b>reste appuyé sur le clic gauche</b> (la gâchette droite à la manette).<br>
+    intro: `Le <b>viseur</b> suit ta souris : bouge la souris pour viser.<br>
+      Pour tirer, <b>reste appuyé sur le clic gauche</b>.<br>
       Trois Mini Valentin en carton sont apparus. Ils ne bougent pas : vise-les et détruis-les tous les trois !`,
     text: 'Vise avec la souris et reste appuyé sur le clic gauche pour tirer. Détruis les 3 cibles immobiles.',
     say: 'Vise bien, ils ne bougent pas !',
@@ -135,7 +134,7 @@ const TUTO_STEPS = [
   {
     title: 'Le gadget',
     intro: `En bas de l'écran, le <b>losange</b> est ton gadget : un pouvoir spécial.<br>
-      Appuie sur <kbd>Espace</kbd> (le bouton A à la manette) pour l'utiliser.<br>
+      Appuie sur <kbd>Espace</kbd> pour l'utiliser.<br>
       Ensuite, il lui faut un peu de temps pour se recharger : le contour du losange se remplit.
       Quand il est plein, tu peux le réutiliser.`,
     text: 'Appuie sur <kbd>Espace</kbd> pour utiliser ton gadget, puis attends qu\'il se recharge et utilise-le encore une fois.',
@@ -152,7 +151,7 @@ const TUTO_STEPS = [
   },
   {
     title: 'Mode Automatique',
-    intro: `Tu peux aussi laisser Tatoune <b>viser et tirer tout seul</b> : appuie sur <kbd>T</kbd> (le bouton Y à la manette).<br>
+    intro: `Tu peux aussi laisser Tatoune <b>viser et tirer tout seul</b> : appuie sur <kbd>T</kbd>.<br>
       Il vise alors l'ennemi le plus proche et tire en continu : tu n'as plus qu'à te déplacer.<br>
       Active le Mode Automatique, laisse-le détruire les 2 cibles, puis <b>rappuie sur T</b> pour revenir à la visée avec la souris.`,
     text: '',
@@ -342,15 +341,47 @@ function tutoRevive() {
   allySay('Ouf ! Je t\'ai soigné, fais attention !');
 }
 
-// Fin du didacticiel : on passe directement au choix du mode
+/* Après la cinématique de la première partie en mode Histoire (startGame, game.js) : on propose le didacticiel.
+ * Non : la partie continue (onNo). Oui : didacticiel, puis la partie en mode Histoire avec la même arme (finishTutorial). */
+let tutoThenStory = null; // arme de la partie en mode Histoire à lancer à la fin du didacticiel
+function offerTutorial(w, onNo) {
+  mouse.down = false;
+  state = 'tutooffer';
+  showOnly($('tuto-offer'));
+  $('to-yes').focus({ preventScroll: true });
+  $('to-yes').onclick = e => {
+    e.currentTarget.blur();
+    if (state !== 'tutooffer') return;
+    tutoThenStory = w;
+    playMusic('game');
+    startTutorial();
+  };
+  $('to-no').onclick = e => {
+    e.currentTarget.blur();
+    if (state !== 'tutooffer') return;
+    onNo();
+  };
+}
+
+// Fin du didacticiel : on passe directement au choix du mode, ou à la partie en mode Histoire s'il a été proposé après la cinématique
 function finishTutorial() {
   SAVE.tutorialDone = true;
   persist();
+  const w = tutoThenStory;
+  if (w) {
+    tutoThenStory = null;
+    mouse.down = false;
+    gameMode = 'story';
+    launchRun(w, null, true); // game.js : volet noir, puis la partie (sans rejouer la cinématique)
+    toast(`${ico('graduation-cap')} Didacticiel terminé : en route pour l'aventure !`, 'ok');
+    return;
+  }
   leaveTutorial('modeselect');
   toast(`${ico('graduation-cap')} Didacticiel terminé : à toi de jouer !`, 'ok');
 }
 
 function leaveTutorial(screen = 'menu') {
+  tutoThenStory = null;
   mouse.down = false;
   endRunView();
   openScreen(screen);
@@ -362,4 +393,6 @@ $('ti-quit').onclick = e => { e.currentTarget.blur(); if (G && G.tuto) leaveTuto
 
 /* ---------- Bandeau du didacticiel, au-dessus des modes de jeu ---------- */
 $('tuto-card').onclick = startTutorial;
-$('tuto-card').onkeydown = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startTutorial(); } };
+$('tuto-card').onkeydown = e => { if (e.target.id === 'tc-replay') return; if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startTutorial(); } };
+// Revoir la cinématique d'introduction (cinematic.js), puis retour au choix du mode
+$('tc-replay').onclick = e => { e.stopPropagation(); e.currentTarget.blur(); playCinematic(() => openScreen('modeselect')); };

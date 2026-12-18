@@ -200,6 +200,19 @@
     </div>
   </div>
 
+  <!-- Après la cinématique, première partie en mode Histoire : proposer le didacticiel (tutorial.js, offerTutorial) -->
+  <div id="tuto-offer" class="overlay tuto-intro tuto-offer hidden">
+    <div class="ti-card">
+      <div class="ti-step">Première aventure</div>
+      <h2 class="ti-title">Faire le didacticiel ?</h2>
+      <div class="ti-text">Via ce didacticiel, tu apprendras à te déplacer, à tirer, à ramasser l'XP et à choisir tes atouts. Ta partie en mode Histoire commencera juste après.</div>
+      <div class="btns">
+        <button id="to-yes" class="big"><svg class="ico i-graduation-cap"><use href="#i-graduation-cap"/></svg> Oui, faire le didacticiel</button>
+        <button id="to-no" class="secondary">Non, partir à l'aventure</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Choix du mode de jeu (modes.js) -->
   <div id="modeselect" class="overlay page hidden">
     <header class="page-head">
@@ -215,7 +228,10 @@
           <div class="tc-name">Didacticiel <span id="tc-done" class="tc-done hidden"><svg class="ico i-check"><use href="#i-check"/></svg> Terminé</span></div>
           <div class="tc-desc">Tu débutes ? Apprends tout en quelques minutes : se déplacer, tirer, recharger, monter de niveau, choisir tes atouts et utiliser ton gadget.</div>
         </div>
-        <button id="tc-start" class="tc-start" type="button"><svg class="ico i-play"><use href="#i-play"/></svg> Lancer</button>
+        <div class="tc-btns">
+          <button id="tc-start" class="tc-start" type="button"><svg class="ico i-play"><use href="#i-play"/></svg> Lancer</button>
+          <button id="tc-replay" class="tc-start secondary" type="button"><svg class="ico i-repeat"><use href="#i-repeat"/></svg> Revoir l'introduction</button>
+        </div>
       </div>
       <div id="modes" class="cards"></div>
     </div>
@@ -407,18 +423,6 @@
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>Choisir un atout</span></div>
       <div><kbd>R</kbd><span>Relancer les atouts proposés</span></div>
       <div><kbd><svg class="ico i-maximize"><use href="#i-maximize"/></svg></kbd><span>Passer en plein écran</span></div>
-      <h4 class="keylist-title"><svg class="ico i-gamepad-2"><use href="#i-gamepad-2"/></svg> À la manette</h4>
-      <div><kbd>Stick gauche</kbd> <i>ou</i> <kbd>Croix</kbd><span>Se déplacer</span></div>
-      <div><kbd>Stick droit</kbd><span>Viser</span></div>
-      <div><kbd>RT</kbd> <i>ou</i> <kbd>RB</kbd><span>Tirer (maintenir)</span></div>
-      <div><kbd>A</kbd><span>Gadget · dans les menus : valider</span></div>
-      <div><kbd>X</kbd><span>Recharger</span></div>
-      <div><kbd>Y</kbd><span>Mode Automatique · montée de niveau : relancer</span></div>
-      <div><kbd>Start</kbd><span>Pause</span></div>
-      <div><kbd>B</kbd><span>Menus : retour</span></div>
-      <div><kbd>LB</kbd><kbd>RB</kbd><span>Menus : onglet précédent / suivant</span></div>
-      <div><kbd>Stick droit</kbd><span>Menus : faire défiler la page</span></div>
-      <p class="keylist-note">Sur manette PlayStation : <b>Croix</b> = A, <b>Rond</b> = B, <b>Carré</b> = X, <b>Triangle</b> = Y, <b>R2</b> = RT.</p>
     </div>
     <div class="howto hidden" data-help-panel="howto">
       <section>
@@ -494,6 +498,7 @@
     <div class="cine-bar top"></div>
     <div class="cine-bar bottom"><p id="cine-text" class="cine-text"></p></div>
     <button id="cine-skip" class="cine-skip" type="button">Passer <kbd>Échap</kbd></button>
+    <button id="cine-next" class="cine-skip cine-next hidden" type="button"><span id="cine-next-label">Suivant</span> <kbd>Espace</kbd></button>
   </div>
 
   <!-- Dialogue de début de partie -->
@@ -750,7 +755,7 @@
       <img class="po-logo" src="assets/logo.png" alt="Tatoune Adventure's" draggable="false">
       <span class="po-gem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></span>
       <h2>Jouable uniquement sur PC</h2>
-      <p>Ce jeu se joue au clavier et à la souris, ou à la manette. Ouvre cette page sur un ordinateur pour y jouer !</p>
+      <p>Ce jeu se joue au clavier et à la souris. Ouvre cette page sur un ordinateur pour y jouer !</p>
       <p id="po-url" class="po-url"></p>
       <p class="po-hint">Déjà sur PC ? Agrandis la fenêtre.</p>
     </div>
@@ -794,6 +799,5 @@
   <script src="js/sandbox.js"></script>
   <script src="js/tutorial.js"></script>
   <script src="js/achievements.js"></script>
-  <script src="js/gamepad.js"></script>
-</body>
+  </body>
 </html>

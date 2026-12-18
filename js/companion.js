@@ -19,7 +19,6 @@ const ALLY_RANGE = 420;     // portée maximale de détection des ennemis
 const ALLY_BODY = LOANE_BODY; // turquoise (game.js)
 
 const ALLY_TELEPORT = 380; // trop loin de Tatoune : elle est téléportée près d'elle
-const LOANE_HAT = 'cyberhelm'; // son casque de départ (portable même s'il n'est pas acheté)
 
 let ally = { x: 0, y: 0, aim: 0, cd: 1, side: 1 }; // la Loane dont on s'occupe (la vraie, sauf pendant asClones)
 
@@ -42,7 +41,7 @@ function spawnAllyClone() {
 
 /* Équipement de Loane (choisi dans la page Personnages, parmi la garde-robe commune) */
 // Histoire ou Survivor : gearOf('loane') (save.js)
-const loaneHat = () => { const id = gearOf('loane').hat; return id && (id === LOANE_HAT || SAVE.hats.includes(id)) ? hatById(id) : null; };
+const loaneHat = () => { const id = gearOf('loane').hat; return id && SAVE.hats.includes(id) ? hatById(id) : null; }; // seulement un chapeau obtenu (plus de casque offert)
 const loaneOutfit = () => { const o = outfitById(gearOf('loane').outfit); return o && isOutfitOwned(o) ? o : outfitById(DEFAULT_OUTFIT); };
 const loaneGlasses = () => { const id = gearOf('loane').glass, g = id && glassesById(id); return g && isGlassesOwned(g) ? g : null; };
 function equipLoane(slot, id) { gearOf('loane')[slot] = id || null; persist(); }

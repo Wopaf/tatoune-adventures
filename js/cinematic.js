@@ -8,16 +8,21 @@
  *    4-5. la famille endormie dans les capsules (et une capsule vide…) ;
  *    6-7. le hangar des clones et le Duplicateur ;  8. Loane rejoint Tatoune ;
  *    9-11. préparation (montage) ;  12. Tatoune et Loane face à la colline, titre.
- *  Espace (A à la manette) : plan suivant · Échap / Entrée, bouton « Passer » (Start à la manette) : passer.
+ *  À la fin de chaque plan, l'image reste vivante et un bouton « Suivant » apparaît : on passe au plan suivant
+ *  en cliquant dessus (ou Espace, possible à tout moment).
+ *  Échap / Entrée, bouton « Passer » : passer, seulement si elle a déjà été vue en entier (cineCanSkip).
  *  Repère d'un plan : scène de 1280 × 720 unités centrée sur (0, 0), y vers le bas.
  *  Sans flou (aucun filter ni shadowBlur) : les lueurs sont des aplats pâles, comme dans le reste du jeu.
  * ===================================================================== */
 const CINE_REF_W = 1280, CINE_REF_H = 720;
 const CINE_FADE_END = 0.9;      // s : fondu au noir à la fin du dernier plan
-const CINE_MID_Y = 0.45;        // centre de l'image, en part de la hauteur de l'écran : au milieu de la zone entre les bandes noires
+const CINE_NEXT_EARLY = 7;      // s : le bouton « Suivant » apparaît bien avant la fin du plan…
+const CINE_NEXT_MIN = 2;        // s : …mais jamais dans les 2 premières secondes
+const CINE_MID_Y = 0.5;         // centre de l'image, en part de la hauteur de l'écran (plein écran, sans bandes noires)
 
 const cine = {
-  el: $('cine'), cv: $('cine-canvas'), g: null, text: $('cine-text'),
+  el: $('cine'), cv: $('cine-canvas'), g: null, text: $('cine-text'), nextBtn: $('cine-next'),
+  wait: false, endT: -1, // wait : plan terminé, on attend « Suivant » · endT ≥ 0 : fondu de fin en cours (s)
   W: 0, H: 0, s: 1, dpr: 1,
   shots: null, i: 0, t: 0, raf: 0, last: 0, onDone: null, prevState: null,
   flash: 0, flashColor: '#fff', shake: 0, whip: 0, bolt: null,
@@ -270,16 +275,39 @@ function cineHouse(x, base, sc, t, heads = true) {
   ctx.fillStyle = '#2a2244'; ctx.fillRect(-126, -156, 252, 156);
   ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 2;
   ctx.beginPath(); for (let y = -140; y < 0; y += 22) { ctx.moveTo(-126, y); ctx.lineTo(126, y); } ctx.stroke();
+  // Fumée qui monte de la cheminée
+  for (let k = 0; k < 5; k++) {
+    const s = (t * 0.22 + k / 5) % 1;
+    ctx.fillStyle = `rgba(170,170,215,${0.16 * (1 - s)})`;
+    circle(87 + s * 46 + Math.sin(t * 0.8 + k) * 6, -262 - s * 130, 10 + s * 24); ctx.fill();
+  }
   ctx.fillStyle = '#05060d'; ctx.fillRect(70, -250, 34, 80); // cheminée
   ctx.fillStyle = '#3a1f2f'; ctx.fillRect(74, -246, 26, 76);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; for (let y = -238; y < -170; y += 12) ctx.fillRect(74, y, 26, 2); // briques
+  ctx.fillStyle = '#05060d'; ctx.fillRect(64, -258, 46, 12); // chapeau
   ctx.fillStyle = '#05060d';
   ctx.beginPath(); ctx.moveTo(-158, -150); ctx.lineTo(0, -262); ctx.lineTo(158, -150); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#4a2236';
   ctx.beginPath(); ctx.moveTo(-142, -154); ctx.lineTo(0, -250); ctx.lineTo(142, -154); ctx.closePath(); ctx.fill();
+  // Rangées de tuiles et reflet de lune sur le versant gauche
+  ctx.save(); ctx.clip();
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let y = -238; y < -154; y += 13) { ctx.moveTo(-150, y); ctx.lineTo(150, y); }
+  for (let y = -238, r = 0; y < -154; y += 13, r++) for (let x = -150 + (r % 2) * 14; x < 150; x += 28) { ctx.moveTo(x, y); ctx.lineTo(x, y + 13); }
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(200,190,255,0.08)';
+  ctx.beginPath(); ctx.moveTo(-142, -154); ctx.lineTo(0, -250); ctx.lineTo(0, -232); ctx.lineTo(-116, -154); ctx.closePath(); ctx.fill();
+  ctx.restore();
   // Fenêtres chaudes
   const wins = [[-78, -110, 'runner'], [78, -110, 'jeje']];
   for (const [wx, wy, key] of wins) {
     ctx.fillStyle = 'rgba(255,207,107,0.16)'; ctx.fillRect(wx - 54, wy - 50, 108, 100); // lueur sans flou
+    for (const s of [-1, 1]) { // volets
+      ctx.fillStyle = '#05060d'; ctx.fillRect(wx + s * 44 - 9, wy - 34, 18, 68);
+      ctx.fillStyle = '#3b2a52'; ctx.fillRect(wx + s * 44 - 6, wy - 31, 12, 62);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let y = wy - 26; y < wy + 30; y += 9) ctx.fillRect(wx + s * 44 - 6, y, 12, 2);
+    }
     ctx.fillStyle = '#05060d'; ctx.fillRect(wx - 36, wy - 32, 72, 64);
     ctx.fillStyle = '#ffcf6b'; ctx.fillRect(wx - 32, wy - 28, 64, 56);
     const img = LOOKS[key].headImg;
@@ -295,14 +323,77 @@ function cineHouse(x, base, sc, t, heads = true) {
   ctx.fillStyle = '#05060d'; ctx.fillRect(-26, -78, 52, 78);
   ctx.fillStyle = '#5a3a2a'; ctx.fillRect(-22, -74, 44, 74);
   ctx.fillStyle = '#ffcf6b'; circle(12, -38, 3.5); ctx.fill();
+  ctx.fillStyle = '#05060d'; ctx.fillRect(-36, -4, 72, 8); // marche
+  // Lanterne à côté de la porte
+  ctx.fillStyle = 'rgba(255,207,107,0.14)'; circle(40, -66, 20); ctx.fill();
+  ctx.fillStyle = '#05060d'; ctx.fillRect(34, -76, 12, 18);
+  ctx.fillStyle = '#ffcf6b'; ctx.fillRect(37, -73, 6, 12);
+  // Buissons au pied des murs
+  for (const [bx, br] of [[-104, 26], [-78, 18], [100, 24], [122, 16]]) {
+    ctx.fillStyle = '#05060d'; circle(bx, -4, br + 3); ctx.fill();
+    ctx.fillStyle = '#0e1a2c'; circle(bx, -4, br); ctx.fill();
+    ctx.fillStyle = '#16283f'; circle(bx - br * 0.3, -4 - br * 0.3, br * 0.5); ctx.fill();
+  }
   ctx.restore();
 }
+const CINE_TREE_BLOBS = [[0, -112, 50], [-38, -82, 40], [38, -84, 40], [-20, -140, 34], [22, -136, 32]];
 function cineTree(x, base, s) {
-  ctx.fillStyle = '#05060d'; ctx.fillRect(x - 7 * s, base - 60 * s, 14 * s, 60 * s);
+  // Tronc évasé, avec une branche
+  ctx.fillStyle = '#05060d';
+  ctx.beginPath();
+  ctx.moveTo(x - 14 * s, base); ctx.quadraticCurveTo(x - 6 * s, base - 26 * s, x - 6 * s, base - 76 * s);
+  ctx.lineTo(x + 6 * s, base - 76 * s); ctx.quadraticCurveTo(x + 6 * s, base - 26 * s, x + 14 * s, base);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#05060d'; ctx.lineWidth = 5 * s; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, base - 56 * s); ctx.lineTo(x + 24 * s, base - 80 * s); ctx.stroke(); ctx.lineCap = 'butt';
+  // Feuillage : contour extérieur seul (cercles plus grands derrière), volumes, reflets de lune en haut à gauche
+  ctx.fillStyle = '#05060d';
+  ctx.beginPath(); for (const [dx, dy, r] of CINE_TREE_BLOBS) { ctx.moveTo(x + dx * s + (r + 3) * s, base + dy * s); ctx.arc(x + dx * s, base + dy * s, (r + 3) * s, 0, TAU); } ctx.fill();
   ctx.fillStyle = '#0e1a2c';
-  for (const [dx, dy, r] of [[0, -110, 52], [-36, -80, 40], [36, -80, 40]]) { circle(x + dx * s, base + dy * s, r * s); ctx.fill(); }
-  ctx.strokeStyle = '#05060d'; ctx.lineWidth = 3;
-  for (const [dx, dy, r] of [[0, -110, 52], [-36, -80, 40], [36, -80, 40]]) { circle(x + dx * s, base + dy * s, r * s); ctx.stroke(); }
+  ctx.beginPath(); for (const [dx, dy, r] of CINE_TREE_BLOBS) { ctx.moveTo(x + dx * s + r * s, base + dy * s); ctx.arc(x + dx * s, base + dy * s, r * s, 0, TAU); } ctx.fill();
+  ctx.fillStyle = '#152740';
+  ctx.beginPath(); for (const [dx, dy, r] of CINE_TREE_BLOBS) { const cx = x + (dx - r * 0.25) * s, cy = base + (dy - r * 0.25) * s; ctx.moveTo(cx + r * 0.55 * s, cy); ctx.arc(cx, cy, r * 0.55 * s, 0, TAU); } ctx.fill();
+}
+// Lune : halos pâles (sans flou), ombre douce et cratères
+function cineMoon(x, y, r) {
+  for (const [k, a] of [[2.3, 0.04], [1.7, 0.06], [1.3, 0.1]]) { ctx.fillStyle = `rgba(220,215,255,${a})`; circle(x, y, r * k); ctx.fill(); }
+  ctx.fillStyle = '#ece8ff'; circle(x, y, r); ctx.fill();
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = 'rgba(110,100,180,0.18)'; circle(x + r * 0.5, y + r * 0.25, r * 0.95); ctx.fill();
+  ctx.fillStyle = 'rgba(140,130,205,0.3)';
+  for (const [dx, dy, cr] of [[-0.35, -0.25, 0.2], [0.2, 0.3, 0.14], [-0.12, 0.48, 0.1], [0.32, -0.38, 0.09], [-0.55, 0.18, 0.08]]) { circle(x + dx * r, y + dy * r, cr * r); ctx.fill(); }
+  ctx.restore();
+}
+// Nuage en volumes, avec un liseré éclairé sur le dessus
+function cineCloud(x, y, w, body, rim) {
+  const h = w * 0.3, parts = [[-0.32, 0.05, 0.5], [-0.05, -0.25, 0.68], [0.26, -0.02, 0.52], [0.42, 0.14, 0.34]];
+  for (const [col, off] of [[rim, -4], [body, 0]]) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    for (const [dx, dy, r] of parts) { ctx.moveTo(x + dx * w + r * h, y + dy * h + off); ctx.arc(x + dx * w, y + dy * h + off, r * h, 0, TAU); }
+    ctx.rect(x - w * 0.32, y + off, w * 0.74, h * 0.5);
+    ctx.fill();
+  }
+}
+// Clôture en piquets
+function cineFence(x0, x1, base, s) {
+  ctx.fillStyle = '#05060d';
+  ctx.fillRect(x0 - 6 * s, base - 32 * s, x1 - x0 + 12 * s, 5 * s);
+  ctx.fillRect(x0 - 6 * s, base - 16 * s, x1 - x0 + 12 * s, 5 * s);
+  ctx.beginPath();
+  for (let x = x0; x <= x1; x += 24 * s) { ctx.moveTo(x - 5 * s, base); ctx.lineTo(x - 5 * s, base - 40 * s); ctx.lineTo(x, base - 47 * s); ctx.lineTo(x + 5 * s, base - 40 * s); ctx.lineTo(x + 5 * s, base); ctx.closePath(); }
+  ctx.fill();
+}
+// Touffes d'herbe le long de la ligne du sol (même couleur que le sol), qui ondulent un peu
+function cineGrass(v, y, color, t, step = 28) {
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let x = Math.floor(v.x0 / step) * step; x < v.x1; x += step) {
+    const h = 10 + (Math.abs(x * 7) % 12), sw = Math.sin(t * 2 + x * 0.03) * 4;
+    ctx.moveTo(x, y + 2); ctx.quadraticCurveTo(x + sw * 0.5, y - h * 0.5, x + sw + 3, y - h);
+    ctx.moveTo(x + 8, y + 2); ctx.quadraticCurveTo(x + 8 + sw * 0.4, y - h * 0.35, x + 6 + sw, y - h * 0.65);
+  }
+  ctx.stroke(); ctx.lineCap = 'butt';
 }
 // Éclair : ligne brisée blanche (lueur = trait large et pâle dessous)
 function cineMakeBolt(x, y0, y1) {
@@ -717,6 +808,18 @@ function cineYard(v, t) {
   ctx.fillStyle = 'rgba(255,207,107,0.16)'; ctx.fillRect(-364, 168, 68, 70);
   ctx.fillStyle = 'rgba(255,255,255,0.05)';
   for (let k = 0; k < 14; k++) ctx.fillRect(-900 + k * 140, 190 + (k % 3) * 26, 70, 3);
+  cineFence(260, 520, 160, 1.1);
+  cineGrass(v, 160, '#080a1a', t);
+  // Flaques : la pluie y dessine des ronds qui s'élargissent
+  ctx.lineWidth = 2;
+  for (const [px, py, w] of [[-600, 240, 100], [200, 268, 130], [640, 222, 80]]) {
+    ctx.fillStyle = 'rgba(120,140,230,0.09)'; ellipse(px, py, w, w * 0.16); ctx.fill();
+    for (let k = 0; k < 3; k++) {
+      const s = (((t * 0.9 + k / 3 + Math.abs(px) * 0.0007) % 1) + 1) % 1, ox = ((k * 37 + Math.abs(px)) % 60) - 30; // toujours entre 0 et 1 (px peut être négatif)
+      ctx.strokeStyle = `rgba(190,205,255,${0.4 * (1 - s)})`;
+      ellipse(px + ox * w / 100, py, 6 + s * w * 0.35, (6 + s * w * 0.35) * 0.18); ctx.stroke();
+    }
+  }
 }
 
 // Montage : gros plan sur une arme (Tatoune puis Loane), lignes de vitesse
@@ -737,8 +840,28 @@ function cineDawn(v, t) {
   const g = ctx.createRadialGradient(0, 40, 20, 0, 40, 520);
   g.addColorStop(0, 'rgba(255,230,150,0.9)'); g.addColorStop(0.25, 'rgba(255,170,90,0.35)'); g.addColorStop(1, 'rgba(255,140,80,0)');
   ctx.fillStyle = g; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, 40 - v.y0);
+  // Rayons du soleil qui tournent lentement (aplats pâles)
+  ctx.save(); ctx.translate(0, 30); ctx.rotate(t * 0.04);
+  ctx.fillStyle = 'rgba(255,235,170,0.07)';
+  ctx.beginPath();
+  for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; ctx.moveTo(0, 0); ctx.arc(0, 0, 1100, a, a + 0.13); ctx.closePath(); }
+  ctx.fill();
+  ctx.restore();
+  for (const [cx, cy, w] of [[-560, -250, 300], [380, -320, 360], [660, -150, 220], [-160, -380, 200]]) { // nuages dorés
+    cineCloud(cx + t * 8, cy, w, 'rgba(120,50,110,0.85)', 'rgba(255,180,120,0.9)');
+  }
+  ctx.fillStyle = 'rgba(255,243,196,0.25)'; circle(0, 30, 92); ctx.fill();
   ctx.fillStyle = '#fff3c4'; circle(0, 30, 70); ctx.fill();
   cineHill(0, 50, 0.55, t, false);
+  // Oiseaux au loin
+  ctx.strokeStyle = '#2a1640'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let k = 0; k < 5; k++) {
+    const bx = -800 + ((t * 55 + k * 70) % 1700), by = -210 + (k % 3) * 24 + Math.sin(t * 1.5 + k) * 6, f = Math.sin(t * 9 + k * 1.3) * 6, w = 12;
+    ctx.moveTo(bx - w, by - f); ctx.quadraticCurveTo(bx - w * 0.4, by - 4 - f * 0.3, bx, by);
+    ctx.quadraticCurveTo(bx + w * 0.4, by - 4 - f * 0.3, bx + w, by - f);
+  }
+  ctx.stroke(); ctx.lineCap = 'butt';
   ctx.fillStyle = '#2a1640';
   ctx.beginPath(); ctx.moveTo(v.x0, 60); ctx.quadraticCurveTo(-500, 0, -260, 50); ctx.quadraticCurveTo(300, 20, v.x1, 60); ctx.lineTo(v.x1, v.y1); ctx.lineTo(v.x0, v.y1); ctx.closePath(); ctx.fill();
   // Crête au premier plan
@@ -760,6 +883,8 @@ function cineDawn(v, t) {
 /* Liste des plans.
  * dur : durée (s) · cam : images clés de la caméra · enter : transition d'entrée (fade, flash, whip, cut)
  * text : narration (absente : on garde celle du plan précédent)
+ * vivid : couleurs vives, sans l'étalonnage « film » (à partir du moment où Tatoune et Loane passent à l'action)
+ * chain : enchaîne seul sur le plan suivant, sans attendre « Suivant » (montage en plusieurs plans)
  * slow : le plan est ralenti d'autant (durée, caméra et événements), pour laisser le temps de lire la narration
  * at : événements [temps, fonction] · draw(t, v, cam) : dessin dans le repère de la scène · over(t) : par-dessus, repère écran */
 function cineShots() {
@@ -775,20 +900,24 @@ function cineShots() {
       dur: 8, slow: 1.95, enter: 'fade',
       text: 'Au bout d\'un petit chemin bordé de tilleuls vivait une famille bruyante et joyeuse. Mais sous la colline d\'en face, quelqu\'un ne supportait pas de les entendre rire.',
       cam: [[0, -430, -40, 1.8], [2.4, -400, -40, 1.65], [6.8, 330, -70, 1.1], [8, 350, -75, 1.12]],
-      at: [[0, () => playMusic('lair')], [3.3, () => cineThunder(560, -700, -170)], [6.1, () => cineThunder(180, -700, -40)]],
+      at: [[0, () => playMusic('intro1')], [3.3, () => cineThunder(560, -700, -170)], [6.1, () => cineThunder(180, -700, -40)]],
       draw(t, v) {
         cineSky(v, '#05071a', '#1d1442', 120);
         cineStars(v, t);
-        ctx.fillStyle = '#e8e4ff'; circle(-120, -330, 46); ctx.fill();
-        ctx.fillStyle = '#0d0f2a'; // nuages qui passent devant la lune
-        for (let k = 0; k < 5; k++) { const cx = ((t * 18 + k * 260) % 1400) - 700; ellipse(cx, -330 + (k % 2) * 40, 150, 34); ctx.fill(); }
+        cineMoon(-120, -330, 46);
+        for (let k = 0; k < 5; k++) { // nuages qui passent devant la lune
+          const cx = ((t * 18 + k * 260) % 1400) - 700;
+          cineCloud(cx, -330 + (k % 2) * 40, 270, '#0d0f2a', 'rgba(150,140,220,0.3)');
+        }
         ctx.fillStyle = '#0d1030';
         ctx.beginPath(); ctx.moveTo(v.x0, 120); ctx.quadraticCurveTo(-200, 10, 120, 90); ctx.quadraticCurveTo(500, 40, v.x1, 120); ctx.closePath(); ctx.fill();
         cineDrawBolt();
         cineHill(440, 120, 1, t);
         cineTree(-700, 120, 1); cineTree(-210, 120, 0.9); cineTree(-90, 120, 1.05);
-        cineHouse(-430, 120, 1, t);
+        cineHouse(-430, 120, 1, t, false); // fenêtres allumées, sans les têtes
+        cineFence(-650, -585, 120, 0.8); cineFence(-275, -235, 120, 0.8);
         ctx.fillStyle = '#06081a'; ctx.fillRect(v.x0, 118, v.x1 - v.x0, v.y1 - 118);
+        cineGrass(v, 118, '#06081a', t);
         ctx.strokeStyle = 'rgba(255,207,107,0.18)'; ctx.lineWidth = 16; // petit chemin
         ctx.beginPath(); ctx.moveTo(-430, 124); ctx.quadraticCurveTo(-200, 200, -320, 400); ctx.stroke();
       },
@@ -804,13 +933,13 @@ function cineShots() {
       dur: 6.5, slow: 1.6, enter: 'flash',
       text: '« Des originaux parfaits pour mes clones… Et en prime, plus personne ne rira jamais dans cette maison ! »',
       cam: [[0, 0, -10, 1.9, -0.07], [0.5, 0, -25, 2.15, -0.09], [6.5, 0, -45, 2.6, -0.12]],
-      at: [[0, () => { playSfx('boss'); cine.shake = 14; }], [0.9, () => { cine.shake = 10; }], [2.4, () => { cine.shake = 8; }]],
+      at: [[0, () => { playMusic('intro2'); playSfx('boss'); cine.shake = 14; }], [0.9, () => { cine.shake = 10; }], [2.4, () => { cine.shake = 8; }]],
       draw(t, v) { cineOffice(v, t, true); },
       over(t) { cineComic('MOUAHAHA !', t - 0.6, cine.W * 0.73, cine.H * 0.3, -0.12); },
     },
     {
-      dur: 9, slow: 1.75, enter: 'fade',
-      text: 'Par une nuit d\'orage, il enleva toute la famille et la plongea dans un profond sommeil, enfermée dans des capsules de verre : Capucine, Adélaïde, tante Thérèse… et Jéjé.',
+      dur: 9, slow: 2, enter: 'fade',
+      text: 'Par une nuit d\'orage, il enleva toute la famille et la plongea dans un profond sommeil, enfermée dans des capsules de verre : Capucine, Adélaïde, tante Thérèse… et Jéjé. Mais Tatoune avait réussi à lui glisser entre les doigts.',
       cam: [[0, -640, 0, 1.75, 0.03], [8.6, 320, 0, 1.7, -0.02], [9, 330, 0, 1.7, -0.02]],
       at: [[0.4, () => playSfx('heartbeat', 0.7)], [1.3, () => playSfx('heartbeat', 0.6)], [4.4, () => playSfx('heartbeat', 0.6)], [5.3, () => playSfx('heartbeat', 0.5)]],
       draw(t, v, cam) { cineCapsules(v, t, cam); },
@@ -824,25 +953,26 @@ function cineShots() {
     },
     {
       dur: 8, slow: 1.3, enter: 'fade',
-      text: 'Avec sa machine, le Duplicateur, il copia chaque membre de la famille. Encore. Et encore. Et encore…',
+      text: 'Avec sa machine, le Duplicateur, il se clona lui-même et chaque membre de la famille. Encore. Et encore. Et encore…',
       cam: [[0, 0, -420, 1.9], [1.8, 0, -380, 1.75], [6.6, 0, 20, 0.88], [8, 0, 30, 0.86]],
       update(dt) { cineUpdateBelt(dt); },
       draw(t, v) { cineHangar(v, t, false); },
     },
     {
-      dur: 7.5, slow: 1.55, enter: 'whip',
-      text: 'Des centaines de copies au même visage… mais au regard vide. Elles n\'obéissent qu\'à un seul ordre : anéantir Tatoune.',
+      dur: 7.5, slow: 1.85, enter: 'whip',
+      text: 'Des centaines de copies au même visage… mais au regard vide. Elles n\'obéissent qu\'à un seul ordre : anéantir Tatoune, le dernier à lui résister… et à rire encore.',
       cam: [[0, -950, 300, 2.25, 0.04], [7.5, 950, 290, 2.25, -0.04]],
       update(dt) {
         cineUpdateBelt(dt);
-        const b = Math.floor(cine.t * 2); // un pas toutes les demi-secondes
-        if (b !== cine.beat) { cine.beat = b; playSfx('punch', 0.35, 0.55); cine.shake = Math.max(cine.shake, 3); }
+        const b = Math.floor(cine.t * 2); // un pas toutes les demi-secondes (secousse seule, sans son)
+        if (b !== cine.beat && !cine.wait) { cine.beat = b; cine.shake = Math.max(cine.shake, 3); }
       },
       draw(t, v) { cineHangar(v, t + 8, true); },
     },
     {
       dur: 14, enter: 'fade',
-      text: 'Mais Valentin avait oublié une chose : Loane, elle, avait réussi à s\'échapper. Elle courut sous la pluie jusque chez Tatoune pour tout lui raconter.',
+      at: [[0, () => playMusic(null)]], // la musique se coupe en fondu
+      text: 'Mais Valentin avait oublié une chose : Loane, elle, avait réussi à s\'échapper. Elle courut sous la pluie retrouver Tatoune pour tout lui raconter.',
       cam: [[0, 760, 30, 1.6], [3, 40, 20, 1.5], [14, -30, 10, 1.75]],
       draw(t, v) {
         cineYard(v, t);
@@ -857,7 +987,7 @@ function cineShots() {
       rain: 0.6,
     },
     {
-      dur: 3, enter: 'whip',
+      dur: 3, enter: 'whip', chain: true, vivid: true,
       text: 'Tatoune n\'hésita pas une seconde. Loane non plus. Même arme, même courage : ensemble, ils iraient chercher leur famille.',
       cam: [[0, 50, 10, 3.4, -0.08], [3, 62, 10, 4.1, -0.13]],
       at: [[0, () => playMusic('game')], [0.35, () => { playSfx('reload', 2); cine.shake = 6; }]],
@@ -865,20 +995,20 @@ function cineShots() {
       draw(t) { cineGearUp('tatoune', t); },
     },
     {
-      dur: 3, enter: 'whip',
+      dur: 3, enter: 'whip', chain: true, vivid: true,
       cam: [[0, -50, 10, 3.4, 0.08], [3, -62, 10, 4.1, 0.13]],
       at: [[0.35, () => { playSfx('reload', 2); cine.shake = 6; }]],
       under(t) { ctx.fillStyle = '#073a33'; ctx.fillRect(0, 0, cine.W, cine.H); cineSpeedLines('rgba(29,233,182,0.35)', t); },
       draw(t) { cineGearUp('loane', t); },
     },
     {
-      dur: 2.4, slow: 2, enter: 'whip', split: true,
+      dur: 2.4, slow: 2, enter: 'whip', split: true, vivid: true,
       cam: [[0, 0, 0, 1, 0], [2.4, 0, 0, 1, 0]],
       at: [[0.1, () => { cine.shake = 10; playSfx('punch', 0.6, 1.1); }]],
       over(t) { cineSplit(t); },
     },
     {
-      dur: 11, enter: 'flash',
+      dur: 11, enter: 'flash', vivid: true,
       text: 'Tatoune et Loane, toujours partants pour l\'aventure !',
       cam: [[0, 0, 60, 0.85, 0], [5, 0, 10, 1.2, -0.02], [11, 0, 0, 1.3, -0.025]],
       at: [[4.6, () => { playSfx('levelup'); cine.shake = 16; cineFlash(0.6); }]],
@@ -923,7 +1053,7 @@ function cineBubble(txt, x, top, t) {
 }
 // Écran partagé en diagonale : Tatoune à gauche, Loane à droite, en très gros plan
 function cineSplit(t) {
-  const W = cine.W, H = cine.H, s = cine.s, slide = cOut(t / 0.35, 3), push = 1 + t * 0.06;
+  const W = cine.W, H = cine.H, s = cine.s, slide = cOut(t / 0.35, 3), push = 1 + Math.min(t, 4.8) * 0.06; // le zoom s'arrête en fin de plan (attente de « Suivant »)
   const half = (who, color, lines, side) => {
     ctx.save();
     ctx.beginPath();
@@ -963,15 +1093,17 @@ function cineTitle(t) {
 const CINE_DESAT = 0.55;  // part de saturation retirée (0 : couleurs d'origine, 1 : noir et blanc)
 const CINE_GRAIN = 0.07;  // opacité du grain
 let cineNoise = null;
-function cineGrade(g) {
+function cineGrade(g, vivid = false) {
   const W = cine.W, H = cine.H;
   g.save();
-  g.globalCompositeOperation = 'saturation';
-  g.fillStyle = `rgba(128,128,128,${CINE_DESAT})`; g.fillRect(0, 0, W, H);
-  g.globalCompositeOperation = 'multiply';
-  g.fillStyle = 'rgb(242,232,214)'; g.fillRect(0, 0, W, H);       // teinte chaude, un peu assombrie
-  g.globalCompositeOperation = 'screen';
-  g.fillStyle = 'rgb(24,24,30)'; g.fillRect(0, 0, W, H);          // noirs délavés (contraste plus doux)
+  if (!vivid) { // vivid : couleurs d'origine, seul le grain reste
+    g.globalCompositeOperation = 'saturation';
+    g.fillStyle = `rgba(128,128,128,${CINE_DESAT})`; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = 'rgb(242,232,214)'; g.fillRect(0, 0, W, H);       // teinte chaude, un peu assombrie
+    g.globalCompositeOperation = 'screen';
+    g.fillStyle = 'rgb(24,24,30)'; g.fillRect(0, 0, W, H);          // noirs délavés (contraste plus doux)
+  }
   if (!cineNoise) { // petite texture de bruit, faite une seule fois puis répétée
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const x = c.getContext('2d'), img = x.createImageData(128, 128);
@@ -1031,6 +1163,9 @@ function playCinematic(onDone) {
   cine.onDone = onDone;
   cine.prevState = state;
   cine.i = -1;
+  cine.endT = -1;
+  cineShowNext(false);
+  $('cine-skip').classList.toggle('hidden', !cineCanSkip()); // « Passer » : seulement si elle a déjà été vue en entier
   cine.text.textContent = '';
   const rnd = cSeed(3);
   cine.stars = Array.from({ length: 110 }, () => ({ x: rnd() * 3200 - 1600, y: rnd() * 900 - 900, s: 1 + rnd() * 2.2, tw: 1 + rnd() * 3, ph: rnd() * 6 }));
@@ -1047,7 +1182,17 @@ function playCinematic(onDone) {
   cine.raf = requestAnimationFrame(cineFrame);
 }
 
+function cineShowNext(on) {
+  cine.wait = on;
+  // Dernier plan : le bouton invite à lancer la partie
+  if (on) $('cine-next-label').textContent = cine.i === cine.shots.length - 1 ? 'Partir à l\'aventure' : 'Suivant';
+  cine.nextBtn.classList.toggle('hidden', !on);
+}
+
 function cineNext() {
+  if (cine.endT >= 0) return; // fondu de fin déjà lancé
+  cineShowNext(false);
+  if (cine.i === cine.shots.length - 1) { cine.endT = 0; return; } // dernier plan : fondu au noir, puis fin
   cine.i++;
   if (cine.i >= cine.shots.length) { endCinematic(true); return; } // regardée jusqu'au bout
   const S = cine.shots[cine.i];
@@ -1068,11 +1213,12 @@ function cineSkipShot() {
 
 /* full : la cinématique a été regardée jusqu'au bout. Passée avant la fin (Échap, « Passer »), elle ne compte pas :
  * elle se rejouera à la prochaine partie en mode Histoire, et le joueur reste « au premier lancement »
- * (Boutique, Succès et Encyclopédie verrouillés, voir pagesLocked dans menu.js). */
+ * (Personnages, Boutique, Succès, Encyclopédie et Aide verrouillés, voir pagesLocked dans menu.js). */
 function endCinematic(full = false) {
   if (state !== 'cinematic') return;
   cancelAnimationFrame(cine.raf);
   cine.bolt = null; cine.flash = 0; cine.shake = 0;
+  cineShowNext(false);
   if (full && !SAVE.introSeen) { SAVE.introSeen = true; persist(); }
   state = cine.prevState === 'cinematic' ? 'menu' : cine.prevState;
   const done = cine.onDone;
@@ -1083,7 +1229,7 @@ function endCinematic(full = false) {
 
 function cineFrame(now) {
   if (state !== 'cinematic') return;
-  const dt = Math.min(0.05, (now - cine.last) / 1000);
+  const dt = clamp((now - cine.last) / 1000, 0, 0.05); // jamais négatif (horloge de l'image un peu en retard sur performance.now)
   cine.last = now;
   cineResize();
   const S = cine.shots[cine.i];
@@ -1132,10 +1278,9 @@ function cineFrame(now) {
       g.globalAlpha = cine.flash; g.fillStyle = cine.flashColor; g.fillRect(0, 0, cine.W, cine.H); g.globalAlpha = 1;
       cine.flash = Math.max(0, cine.flash - dt * 3.2);
     }
-    // Fin : fondu au noir
-    const last = cine.i === cine.shots.length - 1, left = S.dur - cine.t;
-    if (last && left < CINE_FADE_END) { g.fillStyle = `rgba(0,0,0,${1 - left / CINE_FADE_END})`; g.fillRect(0, 0, cine.W, cine.H); }
-    cineGrade(g);
+    // Fin : fondu au noir, lancé par « Suivant » sur le dernier plan
+    if (cine.endT >= 0) { g.fillStyle = `rgba(0,0,0,${clamp(cine.endT / CINE_FADE_END, 0, 1)})`; g.fillRect(0, 0, cine.W, cine.H); }
+    cineGrade(g, !!S.vivid);
     // Bord sombre (vignette), sans flou : un dégradé radial
     const vg = g.createRadialGradient(cine.W / 2, cine.H / 2, Math.min(cine.W, cine.H) * 0.35, cine.W / 2, cine.H / 2, Math.max(cine.W, cine.H) * 0.75);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
@@ -1144,12 +1289,18 @@ function cineFrame(now) {
     ctx = savedCtx;
     ANIM_T = savedT;
   }
-  if (cine.t >= S.dur) cineNext();
+  // Plan terminé : l'image continue de vivre (la caméra reste sur sa dernière position) et « Suivant » apparaît
+  if (cine.endT >= 0) { cine.endT += dt; if (cine.endT >= CINE_FADE_END) { endCinematic(true); return; } }
+  else if (S.chain) { if (cine.t >= S.dur) cineNext(); }
+  else if (!cine.wait && cine.t >= Math.max(CINE_NEXT_MIN, S.dur - CINE_NEXT_EARLY)) cineShowNext(true);
   if (state === 'cinematic') cine.raf = requestAnimationFrame(cineFrame);
 }
 
-// Seul le bouton « Passer » réagit au clic : cliquer ailleurs ne change pas de plan
-$('cine-skip').addEventListener('click', () => endCinematic());
+// Seuls les boutons réagissent au clic : cliquer ailleurs ne change pas de plan
+$('cine-skip').addEventListener('click', () => { if (cineCanSkip()) endCinematic(); });
+cine.nextBtn.addEventListener('click', () => cineSkipShot());
 
 // À lancer avant le dialogue de la partie en mode Histoire, tant qu'elle n'a pas été vue en entier
 const shouldPlayIntro = () => !SAVE.introSeen;
+// On ne peut passer la cinématique (bouton « Passer », Échap / Entrée, Start) qu'après l'avoir vue une fois en entier
+const cineCanSkip = () => !!SAVE.introSeen;

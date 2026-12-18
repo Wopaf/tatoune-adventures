@@ -40,10 +40,10 @@ function applyGiftLink() {
   toast(`${ico('gift')} ${gift.text}`, 'ok');
 }
 
-/* ---------- Premier lancement : Boutique, Succès et Encyclopédie verrouillés ----------
+/* ---------- Premier lancement : Personnages, Boutique, Succès, Encyclopédie et Aide verrouillés ----------
  * Tant que la cinématique d'introduction n'a pas été regardée en entier (cinematic.js), ces boutons du menu
  * sont assombris avec un cadenas, et leurs pages ne s'ouvrent pas. */
-const LOCKED_PAGES = { shop: 'btn-shop', achievements: 'btn-achievements', codex: 'opencodex' };
+const LOCKED_PAGES = { character: 'btn-character', shop: 'btn-shop', achievements: 'btn-achievements', codex: 'opencodex', help: 'btn-help' };
 const pagesLocked = () => !SAVE.introSeen && !SAVE.pagesOpen;
 function refreshMenuLocks() {
   const on = pagesLocked();
@@ -68,7 +68,11 @@ function openScreen(name) {
   state = name;
   playMusic('menu'); // tous les écrans ouverts ici font partie du menu
   if (name === 'menu') { refreshMenuLocks(); fullscreenHintOnce(); applyGiftLink(); refreshCoins(); refreshMenuChest(); refreshNewDots(); renderScoreboard(); if (typeof refreshAchDot === 'function') refreshAchDot(); }
-  if (name === 'modeselect') { buildModeMenu(); $('tc-done').classList.toggle('hidden', !SAVE.tutorialDone); } // modes.js, tutorial.js
+  if (name === 'modeselect') { // modes.js, tutorial.js ; au premier lancement, pas de didacticiel ici (il est proposé après la cinématique)
+    buildModeMenu();
+    $('tc-done').classList.toggle('hidden', !SAVE.tutorialDone);
+    $('tuto-card').classList.toggle('hidden', pagesLocked());
+  }
   if (name === 'weaponselect') { const m = modeById(gameMode); $('ws-mode').innerHTML = `${ico(m.icon)} ${m.name}`; $('ws-mode').style.setProperty('--mc', m.color); }
   if (name === 'weaponselect') { buildWeaponMenu(); $('weapons').scrollLeft = 0; requestAnimationFrame(refreshWeaponNav); } // après l'affichage de l'écran
   if (name === 'shop') renderShop(true);
@@ -651,7 +655,7 @@ function renderReticleButton() {
  * (+ « aucun » pour les chapeaux ; la tenue de base fait office de « aucune ») */
 const PICKERS = {
   hat: {
-    title: `${ico('top-hat')} Choisis ton chapeau`, all: () => HATS, owned: h => isHatOwned(h) || (isLoane() && h.id === LOANE_HAT),
+    title: `${ico('top-hat')} Choisis ton chapeau`, all: () => HATS, owned: h => isHatOwned(h),
     current: () => curHat(), none: 'Aucun', draw: drawHatIcon,
     equip: h => (isLoane() ? equipLoane('hat', h ? h.id : null) : equipHat(h ? h.id : null)), refresh: () => renderEquipList(),
     word: ['chapeau', 'chapeaux', 'débloqués'], color: '#ff5fd2',
@@ -1257,7 +1261,7 @@ openScreen('start');
 // Ouverture du jeu : écran noir (déjà affiché par la page) pendant SPLASH_MS, à compter du début du chargement de la page,
 // puis l'écran « Jouer » derrière lui apparaît
 const SPLASH_MS = 5000;
-$('start').inert = true; // ni clic, ni clavier, ni manette sur « Jouer » tant qu'il est caché
+$('start').inert = true; // ni clic, ni clavier sur « Jouer » tant qu'il est caché
 $('start').classList.add('wait'); // ses animations d'entrée attendent la fin du chargement (style.css)
 
 // Fausse barre de chargement : 12 à 18 bonds de tailles et de moments aléatoires (avec des pauses entre eux),

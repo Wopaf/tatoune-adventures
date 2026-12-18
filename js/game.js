@@ -183,12 +183,16 @@ function onKey(code) {
     return;
   }
   if (state === 'cinematic') { // cinématique d'introduction : Échap / Entrée pour la passer, Espace pour le plan suivant (cinematic.js)
-    if (code === 'Escape' || code === 'Enter' || code === 'NumpadEnter') endCinematic();
+    if (code === 'Escape' || code === 'Enter' || code === 'NumpadEnter') { if (cineCanSkip()) endCinematic(); }
     else if (code === 'Space') cineSkipShot();
     return;
   }
   if (state === 'clues') { // repère : panneau des énigmes
     if (code === 'KeyF' || code === 'Escape') toggleCluePanel(false);
+    return;
+  }
+  if (state === 'tutooffer') { // proposition du didacticiel après la cinématique : Échap = non (tutorial.js)
+    if (code === 'Escape') $('to-no').click();
     return;
   }
   if (state === 'tutointro') { // didacticiel : fiche d'explication de l'étape (tutorial.js)
@@ -465,20 +469,21 @@ function newRun(w) {
  * puis le noir s'efface en fondu vers le jeu. */
 const RUN_WIPE_IN = 420, RUN_WIPE_OUT = 500; // durées (ms) : volet qui couvre l'écran, puis fondu vers le jeu
 let runWipeBusy = false;
-function launchRun(w, card) {
+function launchRun(w, card, noIntro = false) {
   if (runWipeBusy) return; // double clic, Entrée maintenue…
   runWipeBusy = true;
   card?.classList.add('picked');
   const el = $('run-wipe');
   el.className = 'run-wipe on in';
   setTimeout(() => {
-    startGame(w);
+    startGame(w, noIntro);
     el.className = 'run-wipe on out';
     setTimeout(() => { el.className = 'run-wipe'; card?.classList.remove('picked'); runWipeBusy = false; }, RUN_WIPE_OUT);
   }, RUN_WIPE_IN);
 }
 
-function startGame(w) {
+// noIntro : sans la cinématique (partie lancée à la fin du didacticiel, juste après l'avoir vue)
+function startGame(w, noIntro = false) {
   newRun(w);
   if (G.mode === 'survivor') { startSurvivor(); return; } // modes.js : pas de dialogue, pas de vagues
   // Dialogue entre Tatoune et Valentin (le méchant), puis la partie commence.
@@ -489,7 +494,9 @@ function startGame(w) {
     showBanner('Vague 1');
   };
   const talk = () => { playMusic('game'); startDialogue(pickDialogue(), begin); };
-  if (G.mode === 'story' && shouldPlayIntro()) playCinematic(talk); // cinematic.js : une seule fois
+  // Après la cinématique, tant que le didacticiel n'a jamais été fait : on le propose (tutorial.js)
+  const afterIntro = () => (SAVE.tutorialDone ? talk() : offerTutorial(w, talk));
+  if (G.mode === 'story' && !noIntro && shouldPlayIntro()) playCinematic(afterIntro); // cinematic.js : une seule fois
   else talk();
 }
 
@@ -945,7 +952,6 @@ function updatePlayer(dt) {
   if (keys.KeyS || keys.ArrowDown) my += 1;
   if (keys.KeyA || keys.ArrowLeft) mx -= 1;   // Q sur AZERTY
   if (keys.KeyD || keys.ArrowRight) mx += 1;
-  if (!mx && !my && typeof padMove !== 'undefined') { mx = padMove.x; my = padMove.y; } // manette (analogique)
   // Déplacement Souris : joystick virtuel. Le clic pose le centre du joystick là où est le curseur ;
   // glisser (clic maintenu) donne la direction et la vitesse, où que l'on soit à l'écran.
   const mm = G.mm || (G.mm = { vx: 0, vy: 0, ang: null, spd: 0 });
@@ -973,7 +979,7 @@ function updatePlayer(dt) {
     if (Math.hypot(mm.vx, mm.vy) < 0.02 && !tx && !ty) { mm.vx = 0; mm.vy = 0; }
     mm.spd = Math.hypot(mm.vx, mm.vy);
     if (mm.ang != null && (joy || mm.spd > 0)) G.moveDir = mm.ang; // flèche visible pendant le déplacement
-    if (!mx && !my) { mx = mm.vx; my = mm.vy; } // clavier et manette restent prioritaires
+    if (!mx && !my) { mx = mm.vx; my = mm.vy; } // le clavier reste prioritaire
   } else { mm.vx = mm.vy = mm.spd = 0; mm.ang = null; joy = null; }
   const len = Math.hypot(mx, my);
   if (len) {
@@ -3766,7 +3772,7 @@ function drawAmmoRing(R, reloading) {
 
 // Derrière ces écrans, le terrain ne bouge pas : inutile de le redessiner 60 fois par seconde.
 // Menus : un seul dessin à l'ouverture. Partie figée : 4 par seconde suffisent.
-const MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'help', 'achievements', 'login', 'start', 'cinematic']);
+const MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'help', 'achievements', 'login', 'start', 'cinematic', 'tutooffer']);
 const FROZEN_STATES = new Set(['paused', 'levelup', 'gameover']);
 const FROZEN_REDRAW_MS = 250;
 let drawnAt = 0;

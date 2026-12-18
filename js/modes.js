@@ -25,16 +25,19 @@ function buildModeMenu() {
   box.innerHTML = '';
   for (const m of GAME_MODES) {
     const card = document.createElement('div');
-    const locked = m.id === 'sandbox' && !SAVE.sandboxUnlocked;
+    // Bac à sable : à débloquer sur l'ordinateur de Valentin · Survivor : verrouillé au premier lancement (pagesLocked, menu.js)
+    const firstRun = m.id === 'survivor' && pagesLocked();
+    const locked = (m.id === 'sandbox' && !SAVE.sandboxUnlocked) || firstRun;
     card.className = 'card mode' + (locked ? ' locked' : '');
     card.style.setProperty('--rc', m.color);
     card.innerHTML = `
       <div class="icon">${ico(m.icon)}</div>
       <div class="name">${m.name}</div>
       <div class="desc">${m.desc}</div>
-      <div class="special">${locked ? `${ico('lock')} À débloquer sur l'ordinateur de Valentin` : modeRecord(m.id)}</div>
+      <div class="special">${firstRun ? `${ico('lock')} Regarde d'abord la cinématique du mode Histoire` : locked ? `${ico('lock')} À débloquer sur l'ordinateur de Valentin` : modeRecord(m.id)}</div>
       <div class="mode-go">${locked ? `${ico('lock')} Verrouillé` : `Jouer ${ico('chevron-right')}`}</div>`;
     card.onclick = () => {
+      if (firstRun) { playSfx('click'); toast(`${ico('lock')} Le mode Survivor est verrouillé : lance une partie en mode Histoire et regarde la cinématique jusqu'au bout.`); return; }
       if (locked) { playSfx('click'); toast(`${ico('lock')} Le Bac à sable est verrouillé : trouve le programme « Débloqué Bac à sable » sur l'ordinateur de Valentin.`); return; }
       chooseMode(m.id);
     };
@@ -45,7 +48,10 @@ function buildModeMenu() {
 // Petite ligne de record en bas de chaque carte
 function modeRecord(id) {
   const s = SAVE.stats;
-  if (id === 'story') return SAVE.scores.length ? `${ico('trophy')} Record : ${fmtScore(SAVE.scores[0].score)}` : 'Aucune partie pour l\'instant';
+  if (id === 'story') { // parties terminées : Valentin vaincu
+    const n = s.wins || 0;
+    return n ? `${ico('trophy')} ${n} partie${n > 1 ? 's' : ''} terminée${n > 1 ? 's' : ''}` : 'Aucune partie terminée pour l\'instant';
+  }
   if (id === 'survivor') {
     const b = SAVE.survivorScores[0];
     return b ? `${ico('timer')} Record : ${formatTime(s.survivorBest || 0)} · ${fmtScore(b.score)} pts` : 'Aucune partie pour l\'instant';
@@ -55,6 +61,7 @@ function modeRecord(id) {
 
 function chooseMode(id) {
   if (id === 'sandbox' && !SAVE.sandboxUnlocked) return; // verrouillé (voir computer.js)
+  if (id === 'survivor' && pagesLocked()) return; // premier lancement (menu.js)
   gameMode = id;
   if (id === 'sandbox') { startSandbox(); return; } // sandbox.js : on démarre sans arme
   openScreen('weaponselect');

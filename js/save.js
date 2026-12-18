@@ -47,7 +47,7 @@ function defaultSave() {
     sandboxUnlocked: false, // mode Bac à sable débloqué (programme de l'ordinateur de Valentin)
     tutorialDone: false,    // didacticiel terminé au moins une fois (tutorial.js)
     introSeen: false,       // cinématique d'introduction regardée jusqu'au bout (cinematic.js) ; sinon : « premier lancement »
-    pagesOpen: false,       // Boutique, Succès, Encyclopédie ouverts même sans la cinématique (joueur d'avant la cinématique, voir normalizeSave)
+    pagesOpen: false,       // Personnages, Boutique, Succès, Encyclopédie, Aide ouverts même sans la cinématique (joueur d'avant la cinématique, voir normalizeSave)
     lairVisits: 0, // visites du repère de Valentin (le dialogue change à chaque fois)
     clues: 0, // indices de l'énigme récupérés dans le repère de Valentin (0 à 4)
     scores: [],           // meilleurs scores personnels (voir leaderboard.js)
@@ -160,7 +160,6 @@ function normalizeSave(raw) {
   out.hat = hatId(out.hat);
   out.outfit = outfitId(out.outfit);
   out.loane.hat = hatId(out.loane.hat);
-  if (oldSave && !(raw.loane && 'hat' in raw.loane)) out.loane.hat = 'cyberhelm'; // son casque de départ d'avant
   out.loane.outfit = outfitId(out.loane.outfit);
   out.newItems.hats = out.newItems.hats.map(hatId);
   out.newItems.outfits = out.newItems.outfits.filter(id => id !== 'basic');
