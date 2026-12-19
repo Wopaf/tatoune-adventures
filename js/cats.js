@@ -107,6 +107,21 @@ function fluffyEllipse(cx, cy, rx, ry, n, amp, rot = 0) {
   ctx.closePath();
 }
 
+/* « z » du chat endormi, dessiné une fois en grand (CAT_Z_FONT px, dans un carré de CAT_Z_BOX px).
+ * Préparé seulement quand la police Exo 2 est chargée, pour ne pas garder une police de secours. */
+const CAT_Z_FONT = 48, CAT_Z_BOX = 72;
+let catZImg = null;
+function catZImage() {
+  if (catZImg) return catZImg;
+  const font = `italic 900 ${CAT_Z_FONT}px 'Exo 2', sans-serif`;
+  if (!document.fonts || !document.fonts.check(font)) return null;
+  const c = document.createElement('canvas'); c.width = c.height = CAT_Z_BOX;
+  const g = c.getContext('2d');
+  g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#9fd8ff';
+  g.fillText('z', CAT_Z_BOX / 2, CAT_Z_BOX / 2);
+  return (catZImg = c);
+}
+
 /* Chat endormi : Maine Coon gris-bleu à poil long, roulé en boule
  * (gros poils, collerette crème, queue très touffue, oreilles à plumets). x, y = sol au centre ; k = échelle */
 function drawSleepyCat(x, y, k, t) {
@@ -163,14 +178,16 @@ function drawSleepyCat(x, y, k, t) {
   ctx.beginPath(); ctx.arc(hx + 6 * k, hy - 2 * k, 4 * k, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
   ctx.fillStyle = '#d98b8b';
   ctx.beginPath(); ctx.moveTo(hx - 3 * k, hy + 4 * k); ctx.lineTo(hx + 2 * k, hy + 4 * k); ctx.lineTo(hx - 0.5 * k, hy + 7 * k); ctx.closePath(); ctx.fill();
-  // « z z z » qui montent
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // « z z z » qui montent : un seul « z » préparé dans une image, agrandi en montant
+  // (avant : une police de taille différente à chaque image, que le navigateur redessinait à chaque fois)
+  const z = catZImage();
   for (let i = 0; i < 3; i++) {
-    const p = ((t * 0.45 + i / 3) % 1);
+    const p = ((t * 0.45 + i / 3) % 1), size = (10 + p * 10) * k, zx = hx + (6 + p * 22) * k, zy = hy - (26 + p * 38) * k;
     ctx.globalAlpha = Math.sin(p * Math.PI) * 0.9;
-    ctx.fillStyle = '#9fd8ff';
-    ctx.font = `italic 900 ${(10 + p * 10) * k}px 'Exo 2', sans-serif`;
-    ctx.fillText('z', hx + (6 + p * 22) * k, hy - (26 + p * 38) * k);
+    if (z) { const s = size * CAT_Z_BOX / CAT_Z_FONT; ctx.drawImage(z, zx - s / 2, zy - s / 2, s, s); continue; }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; // police pas encore chargée : texte direct, en attendant
+    ctx.fillStyle = '#9fd8ff'; ctx.font = `italic 900 ${size}px 'Exo 2', sans-serif`;
+    ctx.fillText('z', zx, zy);
   }
   ctx.globalAlpha = 1;
 }

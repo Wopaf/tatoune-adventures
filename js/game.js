@@ -2966,6 +2966,8 @@ for (const L of Object.values(LOOKS)) {
 // Couleurs des deux héroïnes : Tatoune en bleu, Loane en turquoise (tenue de base, vitrines, fiches)
 const TATOUNE_BODY = '#2f7bff';
 const LOANE_BODY = '#1de9b6';
+const HERO_RING = '#3d8bff';                    // anneau bleu sous nos personnages (drawCharacter, o.ring)
+const HERO_RING_FILL = 'rgba(61,139,255,0.22)'; // son intérieur, légèrement teinté
 const HEROES = [
   { id: 'tatoune',  name: 'Tatoune',  look: 'player',   color: TATOUNE_BODY },
   { id: 'loane',    name: 'Loane',    look: 'walker',   color: LOANE_BODY },
@@ -3136,6 +3138,12 @@ function drawCharacter(x, y, r, o) {
     ctx.fillStyle = `rgba(0,0,0,${0.25 - 0.08 * lift})`;
     ellipse(x, sy + r * 0.92, r * 0.72 * (1 - 0.25 * lift), r * 0.2 * (1 - 0.25 * lift));
     ctx.fill();
+    // Anneau d'équipe (o.ring : nos personnages) : ellipse bleue au sol, pour les repérer dans la foule
+    if (o.ring) {
+      ellipse(x, sy + r * 0.92, r * 0.72, r * 0.42);
+      ctx.fillStyle = HERO_RING_FILL; ctx.fill();
+      ctx.strokeStyle = HERO_RING; ctx.lineWidth = 3; ctx.stroke();
+    }
   }
 
   // Vu de dos (o.back : le personnage regarde vers le haut, ou vitrine retournée) : tenue et chapeau montrent leur dos.
@@ -3654,7 +3662,7 @@ function drawPlayer() {
   const head = headTurn(player, ay);
   drawCharacter(player.x, py, r, {
     body: TATOUNE_BODY, look: slotLook('tatoune'), hat: equippedHat(), outfit: equippedOutfit(), glasses: equippedGlasses(), feet: equippedOutfit().feet,
-    lineW: 2.5, headShadow: true,
+    lineW: 2.5, headShadow: true, ring: true,
     lookX: ax, lookY: ay, walk, groundY: player.y,
     gripSide: ax < 0 ? -1 : 1, // main qui tient l'arme
     back: head.back, headSX: head.sx, // vise plus haut que le personnage : on voit l'arrière de sa tête (avec un demi-tour)
@@ -3700,7 +3708,7 @@ function drawGadgetPop() {
   ctx.rotate(Math.PI / 4);
   gem(H); ctx.lineWidth = 8; ctx.strokeStyle = '#05060d'; ctx.stroke();
   ctx.fillStyle = 'rgba(11,15,36,0.94)'; ctx.fill();
-  ctx.shadowColor = c; ctx.shadowBlur = 14;
+  glowStroke(c, 12); // lueur sans flou
   ctx.lineWidth = 3.5; ctx.strokeStyle = c; ctx.stroke();
   ctx.restore();
   drawIcon(gadget.icon, 0, 0, 29, c);
@@ -3756,10 +3764,11 @@ function drawBolt(b) {
   ctx.globalAlpha = clamp(b.t / (b.dur || 0.15), 0, 1) * (b.alpha || 1);
   ctx.lineJoin = 'round';
   if (b.color) { // arc d'arme : halo coloré + cœur blanc
-    ctx.strokeStyle = b.color; ctx.lineWidth = (b.w || 3) * 2.4;
-    ctx.shadowColor = b.color; ctx.shadowBlur = 14;
+    ctx.strokeStyle = b.color;
+    const a0 = ctx.globalAlpha; // halo sans flou : même éclair, plus large et transparent
+    ctx.globalAlpha = a0 * 0.3; ctx.lineWidth = (b.w || 3) * 5.5; path();
+    ctx.globalAlpha = a0; ctx.lineWidth = (b.w || 3) * 2.4;
     path();
-    ctx.shadowBlur = 0;
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = (b.w || 3) * 0.7;
     path();
   } else {
@@ -3817,8 +3826,8 @@ function render() {
   if (S.aura) {
     const R = auraRadius();
     circle(player.x, player.y, R);
-    ctx.fillStyle = 'rgba(255,235,59,0.06)'; ctx.fill();
-    ctx.strokeStyle = `rgba(255,235,59,${0.25 + 0.15 * Math.sin(G.time * 6)})`; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(82,170,255,0.04)'; ctx.fill(); // bleu électrique, discret
+    ctx.strokeStyle = `rgba(82,170,255,${0.16 + 0.08 * Math.sin(G.time * 6)})`; ctx.lineWidth = 2; ctx.stroke();
   }
 
   // Orbes d'XP
@@ -3924,15 +3933,15 @@ function render() {
     const R = player.r * CHAR_SCALE * 2.6 + Math.sin(G.time * 8) * 3;
     ctx.globalAlpha = G.plasmaT < 1 && Math.floor(G.time * 10) % 2 ? 0.35 : 0.85; // clignote juste avant la fin
     ctx.fillStyle = 'rgba(179,136,255,.18)'; ctx.strokeStyle = '#b388ff'; ctx.lineWidth = 4;
-    ctx.shadowColor = '#b388ff'; ctx.shadowBlur = 16;
-    circle(player.x, player.y, R); ctx.fill(); ctx.stroke();
+    circle(player.x, player.y, R); ctx.fill();
+    glowStroke('#b388ff', 14); ctx.stroke(); // lueur sans flou
     ctx.restore();
   }
   if (S.shield && player.shieldReady) { // Bouclier d'énergie prêt
     ctx.save();
     ctx.strokeStyle = 'rgba(64,196,255,.75)'; ctx.lineWidth = 3;
-    ctx.shadowColor = '#40c4ff'; ctx.shadowBlur = 10;
-    circle(player.x, player.y, player.r * CHAR_SCALE * 2.1 + Math.sin(G.time * 4) * 2); ctx.stroke();
+    circle(player.x, player.y, player.r * CHAR_SCALE * 2.1 + Math.sin(G.time * 4) * 2);
+    glowStroke('#40c4ff', 10); ctx.stroke(); // lueur sans flou
     ctx.restore();
   }
 
@@ -3994,12 +4003,16 @@ function render() {
   drawGadgetPop();
 
   // Nombres de dégâts
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#000';
+  let textSize = -1; // police changée seulement quand la taille change (lire une police coûte cher)
   for (const t of G.texts) {
     ctx.globalAlpha = 1 - t.t / t.life;
-    ctx.font = `italic 900 ${t.size}px 'Exo 2', 'Segoe UI', sans-serif`;
-    ctx.lineWidth = Math.max(3, t.size / 5);
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#000';
+    if (t.size !== textSize) {
+      textSize = t.size;
+      ctx.font = `italic 900 ${t.size}px 'Exo 2', 'Segoe UI', sans-serif`;
+      ctx.lineWidth = Math.max(3, t.size / 5);
+    }
     ctx.strokeText(t.txt, t.x, t.y);
     ctx.fillStyle = t.color;
     ctx.fillText(t.txt, t.x, t.y);

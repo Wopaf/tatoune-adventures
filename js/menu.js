@@ -635,6 +635,8 @@ function openEquipModal(who) {
   $('equip-modal-title').innerHTML = `${ico('shirt')} Équipement de ${isLoane() ? 'Loane' : 'Tatoune'}`
     + (charMode === 'survivor' ? ` <span class="eq-mode">${ico('hourglass')} Survivor</span>` : ''); // onglet Survivor : son équipement à part
   $('equip-modal').querySelector('.modal-box').style.setProperty('--eqc', isLoane() ? ALLY_BODY : 'var(--accent)');
+  $('equip-modal').classList.toggle('eq-surv', charMode === 'survivor'); // Survivor : flèches pour changer de personnage
+  showEquipHero();
   equipTurn.back = false; // la fenêtre s'ouvre toujours avec le personnage de face
   $('equip-turn').classList.remove('on');
   showModal('equip-modal');
@@ -648,7 +650,34 @@ $('equip-turn').onclick = () => {
   $('equip-turn').classList.toggle('on', equipTurn.back);
   $('equip-turn').title = equipTurn.back ? 'Voir de face' : 'Voir de dos';
 };
-// (mode Survivor : d'abord le choix « personnage ou équipement », openCustomize dans heroes.js)
+/* Mode Survivor : une rangée de têtes sous le personnage et son bouton de rotation, pour choisir
+ * le personnage (la tête) parmi HEROES (game.js). La vitrine se redessine seule à chaque image (slotLook) ;
+ * la page Personnages est mise à jour (renderCharMode). */
+function equipHeroId() {
+  const id = SAVE.survivorGear[charWho].hero;
+  return heroById(id) ? id : charWho;
+}
+function showEquipHero() {
+  if (charMode !== 'survivor') return;
+  const cur = equipHeroId(), box = $('equip-heroes');
+  box.innerHTML = '';
+  for (const H of HEROES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'equip-hero' + (H.id === cur ? ' on' : '');
+    b.style.setProperty('--hc', H.color);
+    b.title = H.name; b.setAttribute('aria-label', H.name); b.setAttribute('aria-pressed', H.id === cur);
+    b.innerHTML = `<img src="${LOOKS[H.look].head}" alt="" draggable="false">`;
+    b.onclick = () => {
+      SAVE.survivorGear[charWho].hero = H.id;
+      persist();
+      showEquipHero();
+      renderCharMode();
+    };
+    box.appendChild(b);
+  }
+}
+// (openCustomize, heroes.js : ouvre la fenêtre d'équipement)
 for (const b of document.querySelectorAll('#character .char-custom')) b.onclick = () => { playSfx('click'); openCustomize(b.dataset.who); };
 /* Cliquer sur le personnage ou le fond de sa vitrine fait comme « Personnaliser ».
  * Au survol de la vitrine, le bouton « Personnaliser » s'allume comme s'il était survolé (classe .lit, voir style.css). */

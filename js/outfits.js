@@ -622,25 +622,23 @@ const OUTFITS = [
     draw(b) {
       const { x, t, h, w, r } = b;
       const pulse = 0.6 + 0.4 * Math.sin(ANIM_T * 4);
-      ctx.save();
-      ctx.shadowColor = '#22e4ff'; ctx.shadowBlur = r * 0.25;
-      // Pistes de circuit (lignes coudées) et leurs pastilles
+      // Pistes de circuit (lueur sans flou : trait large et transparent dessous) (lignes coudées) et leurs pastilles
       const tracks = [
         [[x - w, t + h * 0.3], [x - w * 0.45, t + h * 0.3], [x - w * 0.25, t + h * 0.48], [x - w * 0.25, t + h * 0.75]],
         [[x + w, t + h * 0.22], [x + w * 0.5, t + h * 0.22], [x + w * 0.3, t + h * 0.4], [x + w * 0.3, t + h * 0.62], [x + w * 0.6, t + h * 0.62]],
         [[x - w * 0.7, t + h * 0.95], [x - w * 0.7, t + h * 0.82], [x + w * 0.1, t + h * 0.82]],
       ];
       for (const tr of tracks) {
+        ofLine(tr, 'rgba(34, 228, 255, .28)', r * 0.15);
         ofLine(tr, '#22e4ff', r * 0.045);
         const [ex, ey] = tr[tr.length - 1];
+        glowDot(ex, ey, r * 0.16, '#22e4ff');
         ofDot(ex, ey, r * 0.06, '#22e4ff');
       }
-      ctx.restore();
-      // Cœur du circuit : petit carré rose qui pulse
-      ctx.save();
-      ctx.shadowColor = '#ff2e88'; ctx.shadowBlur = r * 0.3 * pulse;
+      // Cœur du circuit : petit carré rose qui pulse, avec son halo
+      const gw = w * 0.24 + r * 0.25 * pulse;
+      ofRect(x - gw / 2, t + h * 0.42 + w * 0.12 - gw / 2, gw, gw, `rgba(255, 46, 136, ${0.25 * pulse})`);
       ofRect(x - w * 0.12, t + h * 0.42, w * 0.24, w * 0.24, `rgba(255, 46, 136, ${0.55 + 0.45 * pulse})`);
-      ctx.restore();
     },
   },
   {
@@ -675,10 +673,8 @@ const OUTFITS = [
       // Réacteur : anneau sombre, cœur cyan lumineux qui respire
       const k = 0.75 + 0.25 * Math.sin(ANIM_T * 3);
       ofDot(x, t + h * 0.5, r * 0.2, '#1a2033');
-      ctx.save();
-      ctx.shadowColor = '#22e4ff'; ctx.shadowBlur = r * 0.5 * k;
+      glowDot(x, t + h * 0.5, r * (0.13 + 0.22 * k), '#22e4ff', 0.35); // halo sans flou
       ofDot(x, t + h * 0.5, r * 0.13, '#22e4ff');
-      ctx.restore();
       ofDot(x, t + h * 0.5, r * 0.06 * k, '#e0fbff');
     },
     // Plus massive que les autres tenues : réacteurs dorsaux au-dessus des épaules (back), et par-dessus le corps

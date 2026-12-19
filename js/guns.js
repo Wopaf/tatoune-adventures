@@ -427,16 +427,39 @@ function weaponIcon(w) {
 
 /* Arme tenue en jeu : (x, y) = main, a = angle de visée, r = taille du personnage */
 const HELD_GUN_SCALE = 0.95; // taille des armes en main (Tatoune, Loane), par rapport au rayon du personnage (avant : 1.1)
+/* Arme tenue : dessinée UNE fois dans une image en mémoire (lueurs floues comprises), puis recopiée à chaque image.
+ * Le flou des bandes lumineuses n'est ainsi calculé qu'une fois par arme et par taille à l'écran, au lieu de
+ * l'être à chaque image pour Tatoune, Loane et chacun de ses clones. Rendu identique. */
+const heldGunCache = new Map();
+function heldGunSprite(w, d, px, lw) {
+  const key = `${w.id}|${w.color}|${px}|${lw.toFixed(3)}`;
+  let s = heldGunCache.get(key);
+  if (!s) {
+    if (heldGunCache.size > 40) heldGunCache.clear(); // tailles d'écran changeantes : on repart de zéro
+    const [x0, y0, x1, y1] = d.box, pad = Math.max(0.3, 20 / px); // marge pour les halos (20 px de flou au plus)
+    const c = document.createElement('canvas');
+    c.width = Math.ceil((x1 - x0 + 2 * pad) * px); c.height = Math.ceil((y1 - y0 + 2 * pad) * px);
+    const g = c.getContext('2d');
+    g.scale(px, px); g.translate(pad - x0, pad - y0);
+    drawGunShape(g, w, lw);
+    s = { c, x: x0 - pad, y: y0 - pad, w: c.width / px, h: c.height / px };
+    heldGunCache.set(key, s);
+  }
+  return s;
+}
 function drawHeldGun(w, x, y, a, r) {
   const d = GUN_DRAW[w.id];
   if (!d) return;
   const k = r * HELD_GUN_SCALE * d.scale;
   ctx.save();
   ctx.translate(x, y);
+  const m = ctx.getTransform(); // pixels réels par unité (écran, zoom, scène de mort…), arrondis par paliers de 5 %
+  const px = Math.pow(1.05, Math.round(Math.log(Math.hypot(m.a, m.b) * k) / Math.log(1.05)));
   ctx.rotate(a);
   if (Math.cos(a) < 0) ctx.scale(1, -1); // vise à gauche : l'arme n'est pas à l'envers
   ctx.scale(k, k);
   ctx.translate(0.15, 0.2); // la main tient la poignée, le canon est dans l'axe de visée
-  drawGunShape(ctx, w, Math.max(1.6, r * 0.07) / k);
+  const s = heldGunSprite(w, d, px, Math.max(1.6, r * 0.07) / k);
+  ctx.drawImage(s.c, s.x, s.y, s.w, s.h);
   ctx.restore();
 }

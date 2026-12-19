@@ -73,3 +73,17 @@ class SpatialGrid {
     return out;
   }
 }
+
+/* Lueurs SANS flou : shadowBlur coûte très cher (recalculé à chaque image, pour chaque personnage),
+ * surtout sur un petit portable. On l'imite avec des formes transparentes, presque gratuites.
+ * glowStroke : repasse le tracé courant en trait large et transparent (à appeler AVANT le trait net) ;
+ * glowDot    : deux disques transparents l'un dans l'autre, comme un halo autour d'un point lumineux. */
+function glowStroke(color, width, alpha = 0.3) {
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); ctx.restore();
+}
+function glowDot(x, y, R, color, alpha = 0.3) {
+  ctx.save(); ctx.fillStyle = color;
+  ctx.globalAlpha *= alpha * 0.6; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha /= 0.6; ctx.beginPath(); ctx.arc(x, y, R * 0.68, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}

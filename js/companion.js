@@ -250,7 +250,7 @@ function drawAlly(inLair = false) {
   if (ay < -0.3) drawGun();
   hatLineOverride = ENEMY_LINE_W;
   drawCharacter(ally.x, py, r, {
-    body: ALLY_BODY, look: slotLook('loane'), outline: ENEMY_OUTLINE, headShadow: true,
+    body: ALLY_BODY, look: slotLook('loane'), outline: ENEMY_OUTLINE, headShadow: true, ring: !inLair,
     lookX: ax, lookY: ay, walk, groundY: ally.y, lineW: ENEMY_LINE_W,
     gripSide: ax < 0 ? -1 : 1, moving: ally.moving, sway: headSway(ally), // tête qui suit le mouvement (game.js)
     hat: loaneHat(), outfit: loaneOutfit(), glasses: loaneGlasses(), feet: loaneOutfit()?.feet,

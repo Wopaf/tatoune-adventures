@@ -28,7 +28,7 @@ function popHeart(x, y, p, fill) { // cœur en pixels, p = taille d'un pixel
     for (let i = 0; i < 7; i++) if (row[i] === '1') ofRect(x + (i - 3.5) * p, y + (j - 3) * p, p * 1.04, p * 1.04, fill);
   });
 }
-function popGlow(color, blur, fn) { ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = blur; fn(); ctx.restore(); }
+// Ancienne lueur floue (shadowBlur) remplacée par glowDot / glowStroke (utils.js) : bien moins coûteux
 
 /* ---------- Tenues ---------- */
 /* Tenue de feu : petites flammes en orbite autour du personnage (front : moitié avant du cercle) */
@@ -336,7 +336,8 @@ const POP_OUTFITS = [
       const k = 0.7 + 0.3 * Math.sin(ANIM_T * 3), cy = t + h * 0.66; // cœur hexagonal
       const hex = s => Array.from({ length: 6 }, (_, i) => [x + Math.cos(i * TAU / 6) * s, cy + Math.sin(i * TAU / 6) * s]);
       ofPoly(hex(r * 0.19), '#2d3b46');
-      popGlow('#9dff5c', r * 0.4 * k, () => ofPoly(hex(r * 0.13), '#9dff5c'));
+      glowDot(x, cy, r * (0.13 + 0.2 * k), '#9dff5c', 0.35);
+      ofPoly(hex(r * 0.13), '#9dff5c');
       ofPoly(hex(r * 0.06), '#f2ffe6');
     },
     // Massive comme l'armure méca : grille-pain dorsal avec ses deux tartines (back), et par-dessus le corps (over)
@@ -624,7 +625,8 @@ const POP_OUTFITS = [
         if (n < 3) ofRect(x - w + i * w * 0.23, t + j * h * 0.125, w * 0.16, h * 0.05, ['#ff2e88', '#22e4ff', '#4a3d7a'][n]);
       }
       for (const s of [-1, 1]) ofPoly([[x + s * w * 0.1, t], [x + s * w * 0.56, t], [x + s * w * 0.2, t + h], [x, t + h]], '#1f1a35');
-      popGlow('#ff2e88', r * 0.25, () => ofLine([[x, t + h * 0.1], [x, t + h]], '#ff2e88', r * 0.035));
+      ofLine([[x, t + h * 0.1], [x, t + h]], 'rgba(255, 46, 136, .3)', r * 0.13);
+      ofLine([[x, t + h * 0.1], [x, t + h]], '#ff2e88', r * 0.035);
     },
   },
 ];
@@ -735,7 +737,8 @@ const POP_HATS = [
       popPoly(u, [[-0.9, -0.42], [-0.82, -0.94], [0, -0.78], [0.82, -0.94], [0.9, -0.42], [0, -0.58]], white || '#5a0f2e');
       if (white) return;
       const k = 0.7 + 0.3 * Math.sin(ANIM_T * 2.5);
-      popGlow('#d05cff', u * 0.4 * k, () => ofDot(0, -u * 0.72, u * 0.11, '#d05cff'));
+      glowDot(0, -u * 0.72, u * (0.11 + 0.2 * k), '#d05cff', 0.35);
+      ofDot(0, -u * 0.72, u * 0.11, '#d05cff');
       ofDot(0, -u * 0.72, u * 0.04, '#fbe6ff');
     },
   },
@@ -857,7 +860,9 @@ const POP_HATS = [
       popPoly(u, [[0, -1.42], [1.14, -1.04], [0, -0.7], [-1.14, -1.04]], white || '#1b5468');
       if (white) return;
       ofLine([[0, -u * 1.06], [u * 0.8, -u * 0.96], [u * 0.8 + Math.sin(ANIM_T * 3) * u * 0.04, -u * 0.5]], '#b48cff', u * 0.06);
-      popGlow('#ffe9a3', u * 0.4, () => ofStar(u * 0.8 + Math.sin(ANIM_T * 3) * u * 0.05, -u * 0.42, u * 0.16, '#ffe9a3'));
+      const sx = u * 0.8 + Math.sin(ANIM_T * 3) * u * 0.05;
+      glowDot(sx, -u * 0.42, u * 0.36, '#ffe9a3', 0.35);
+      ofStar(sx, -u * 0.42, u * 0.16, '#ffe9a3');
       ofDot(0, -u * 1.06, u * 0.07, '#b48cff');
     },
   },

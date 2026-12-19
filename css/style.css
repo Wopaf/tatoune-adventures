@@ -2921,6 +2921,22 @@ body .char-stage {
 #equip-modal .equip-turn:hover .ico { rotate: 90deg; }
 #equip-modal .equip-turn.on { background: color-mix(in srgb, var(--s-color) 35%, rgba(9, 12, 30, .8)); color: #fff; }
 #equip-modal .equip-turn.on .ico { rotate: 180deg; }
+/* Mode Survivor : une rangée de têtes sous le bouton de rotation pour choisir le personnage */
+#equip-modal .equip-heroes { display: none; }
+#equip-modal.eq-surv .equip-heroes {
+  position: absolute; left: 50%; top: calc(50% + var(--eh) * .465 + 44px); z-index: 2; translate: -50% -50%;
+  display: flex; gap: 5px; max-width: calc(100% - 12px);
+}
+#equip-modal .equip-hero {
+  width: 36px; height: 36px; padding: 2px; flex: 0 1 36px; min-width: 0; aspect-ratio: 1; border-radius: 10px;
+  border: 2px solid color-mix(in srgb, var(--hc) 55%, transparent); background: rgba(9, 12, 30, .8);
+  display: grid; place-items: end center; overflow: hidden; transition: translate .15s var(--snap), border-color .15s;
+  transform: none; box-shadow: none; /* ni penché ni halo, contrairement aux boutons habituels */
+}
+#equip-modal .equip-hero img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; pointer-events: none; }
+#equip-modal .equip-hero:hover { translate: 0 -2px; border-color: var(--hc); transform: none; box-shadow: none; }
+#equip-modal .equip-hero:active { transform: none; }
+#equip-modal .equip-hero.on { border-color: #fff; background: color-mix(in srgb, var(--hc) 45%, rgba(9, 12, 30, .8)); }
 #equip-modal .equip-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 #equip-modal .equip-tabs { justify-content: flex-start; padding-left: 6px; }
 #equip-modal .hat-grid { flex: 1; min-height: 0; overflow-y: auto; align-content: start; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
@@ -3432,7 +3448,7 @@ html.dom-cursor .neo-cursor.on { display: block; }
 }
 /* Vert : la couleur des points d'amélioration */
 .upg-open:active { transform: translateY(1px); }
-/* Même habillage que les tuiles gadget / réticule, en vert et sans liseré */
+/* Même habillage que les tuiles gadget / réticule, en vert */
 #char-upg-btn, #char-upg-btn:hover {
   overflow: hidden; color: #fff; border: 1px solid color-mix(in srgb, var(--lime) 85%, transparent);
   background:
@@ -3440,8 +3456,9 @@ html.dom-cursor .neo-cursor.on { display: block; }
     radial-gradient(circle at 44px 50%, color-mix(in srgb, var(--lime) 45%, transparent), transparent 190px),
     linear-gradient(100deg, color-mix(in srgb, var(--lime) 24%, #0a0e22), #0a0e22 80%);
 }
-#char-upg-btn { box-shadow: 0 0 16px color-mix(in srgb, var(--lime) 32%, transparent); }
-#char-upg-btn:is(:hover, :focus-visible) { transform: translateY(-2px); box-shadow: 0 0 28px color-mix(in srgb, var(--lime) 60%, transparent); }
+/* Liseré épais en bas, comme les tuiles Gadget et Réticule */
+#char-upg-btn { box-shadow: 0 0 16px color-mix(in srgb, var(--lime) 32%, transparent), inset 0 -4px 0 var(--lime); }
+#char-upg-btn:is(:hover, :focus-visible) { transform: translateY(-2px); box-shadow: 0 0 28px color-mix(in srgb, var(--lime) 60%, transparent), inset 0 -4px 0 var(--lime); }
 .uo-icon { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; color: var(--lime); }
 .uo-icon::before, .uo-icon::after { content: ''; position: absolute; inset: 7px; rotate: 45deg; border: 2px solid var(--lime); border-radius: 7px; }
 .uo-icon::before { background: #0a0e22; box-shadow: 0 0 12px color-mix(in srgb, var(--lime) 55%, transparent); }
@@ -4051,13 +4068,6 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 }
 .eq-mode .ico { margin: 0; color: #ff2e88; }
 
-.hero-box { width: min(760px, 100%); }
-/* Mode Survivor : « Personnaliser » propose de changer de personnage ou d'équipement (heroes.js, openCustomize) */
-.choice-box { width: min(460px, 100%); }
-.choice-grid.hat-grid { grid-template-columns: 1fr 1fr; }
-.choice-grid .ht-icon > .ico { width: 40px; height: 40px; color: var(--gc); }
-.choice-sub { font: 600 11px var(--font); color: var(--mute); text-align: center; }
-.hero-grid.hat-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 
 /* =====================================================================
  *  Image de profil (avatars.js) : choix sous le pseudo, carré penché à côté du pseudo (menu, classement)
@@ -4160,8 +4170,6 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 }
 @keyframes splashSpin { to { rotate: 360deg; } }
 
-/* Fenêtre de choix du personnage : seulement la tête, centrée dans le cadre */
-.ht-icon.hero-head img { width: 78%; height: 78%; object-fit: contain; pointer-events: none; }
 
 /* =====================================================================
  *  Fenêtres des cosmétiques (Personnaliser, choix du personnage, réticules…) :

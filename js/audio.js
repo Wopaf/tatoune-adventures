@@ -121,7 +121,7 @@ function setMusicMuted(on) {
  *  pitch  : (facultatif) hauteur un peu différente à chaque lecture, au hasard (0.08 = ±8 %)
  * ===================================================================== */
 const SFX = {
-  click: { src: 'assets/Soundesign/Clic.wav',     volume: 0.35, voices: 3, minGap: 0.03 },
+  click: { src: 'assets/Soundesign/Clic.wav',     volume: 0.2,  voices: 3, minGap: 0.03 },
   tick:  { src: 'assets/Soundesign/Clic.wav',     volume: 0.3,  voices: 3, minGap: 0.035 }, // « tic tic tic » du décompte des gains en fin de partie (showGains, game.js)
   clickTab: { src: 'assets/Soundesign/ClicOnglet.wav', volume: 0.35, voices: 2, minGap: 0.03 }, // clic sur un onglet (.tab)
   // Tirs des armes (dossier Weapons) : quel son pour quelle arme, voir WEAPON_SFX

@@ -149,9 +149,9 @@ const GLASSES = [
       const pink = white || '#ff2e88';
       glTemples(u, ex + w / 2, pink, 0.055);
       glBridge(u, ex - w / 2, pink, 0.055);
-      if (!white) { ctx.save(); ctx.shadowColor = '#ff2e88'; ctx.shadowBlur = u * 0.25; }
       for (const s of [-1, 1]) {
         roundRectPath(s * ex - w / 2, ey - h / 2, w, h, u * 0.06);
+        if (!white) glowStroke(pink, Math.max(1, u * 0.07) * 3); // lueur sans flou
         ctx.strokeStyle = pink; ctx.lineWidth = Math.max(1, u * 0.07); ctx.stroke();
         ctx.lineWidth = Math.max(1, u * 0.035);
         for (let i = 1; i <= 3; i++) {
@@ -159,7 +159,6 @@ const GLASSES = [
           ctx.beginPath(); ctx.moveTo(s * ex - w / 2 + u * 0.03, y); ctx.lineTo(s * ex + w / 2 - u * 0.03, y); ctx.stroke();
         }
       }
-      if (!white) ctx.restore();
     },
   },
   {
@@ -175,10 +174,9 @@ const GLASSES = [
       ctx.lineTo(-w / 2 + u * 0.06, ey + h / 2);
       ctx.closePath();
       ctx.fillStyle = white || 'rgba(34, 228, 255, .5)'; ctx.fill();
-      if (!white) { ctx.save(); ctx.shadowColor = '#22e4ff'; ctx.shadowBlur = u * 0.3; }
+      if (!white) glowStroke('#22e4ff', Math.max(1, u * 0.05) * 3.5); // lueur sans flou
       ctx.strokeStyle = white || '#22e4ff'; ctx.lineWidth = Math.max(1, u * 0.05); ctx.stroke();
       if (!white) {
-        ctx.restore();
         // Ligne de balayage qui défile + reflet
         const k = (Math.sin(ANIM_T * 3) + 1) / 2;
         ctx.strokeStyle = 'rgba(255, 255, 255, .7)'; ctx.lineWidth = Math.max(1, u * 0.025);
@@ -217,9 +215,8 @@ const GLASSES = [
         }
         ctx.fill();
         ctx.strokeStyle = GL_LINE; ctx.lineWidth = Math.max(1, u * 0.08); ctx.stroke();
-        if (!white) { ctx.save(); ctx.shadowColor = '#b388ff'; ctx.shadowBlur = u * 0.25; }
+        if (!white) glowStroke('#b388ff', Math.max(1, u * 0.04) * 3.5); // lueur sans flou
         ctx.strokeStyle = white || '#c3a6ff'; ctx.lineWidth = Math.max(1, u * 0.04); ctx.stroke();
-        if (!white) ctx.restore();
       }
       if (white) return;
       // Affichage tête haute
@@ -402,10 +399,9 @@ const ENEMY_GLASSES = {
         ctx.lineTo(x0, ey + h / 2);
         ctx.closePath();
         ctx.fillStyle = white || 'rgba(255, 46, 136, .55)'; ctx.fill();
-        if (!white) { ctx.save(); ctx.shadowColor = '#ff2e88'; ctx.shadowBlur = u * 0.25; }
+        if (!white) glowStroke('#ff2e88', Math.max(1, u * 0.045) * 3.5); // lueur sans flou (avant : shadowBlur, très coûteux sur 100 clones)
         ctx.strokeStyle = white || '#ff8cc6'; ctx.lineWidth = Math.max(1, u * 0.045); ctx.stroke();
         if (!white) {
-          ctx.restore();
           ctx.strokeStyle = 'rgba(255, 255, 255, .75)'; ctx.lineWidth = Math.max(1, u * 0.022);
           const k = (Math.sin(ANIM_T * 2.5 + s) + 1) / 2;
           ctx.beginPath(); ctx.moveTo(x0 + u * 0.05 + k * w * 0.7, ey - h * 0.35); ctx.lineTo(x0 + k * w * 0.7, ey + h * 0.35); ctx.stroke();
@@ -421,9 +417,8 @@ const ENEMY_GLASSES = {
       ctx.beginPath(); ctx.arc(ex, ey, R, 0, TAU);
       ctx.fillStyle = white || 'rgba(255, 23, 68, .35)'; ctx.fill();
       ctx.strokeStyle = white || '#1a1a1a'; ctx.lineWidth = Math.max(1, u * 0.09); ctx.stroke();
-      if (!white) { ctx.save(); ctx.shadowColor = '#22e4ff'; ctx.shadowBlur = u * 0.25; }
+      if (!white) glowStroke('#22e4ff', Math.max(1, u * 0.035) * 3.5); // lueur sans flou (avant : shadowBlur, très coûteux sur 100 clones)
       ctx.strokeStyle = white || '#22e4ff'; ctx.lineWidth = Math.max(1, u * 0.035); ctx.stroke();
-      if (!white) ctx.restore();
       // Pupille lumineuse qui pulse
       if (!white) {
         const p = 0.5 + 0.5 * Math.sin(ANIM_T * 4);

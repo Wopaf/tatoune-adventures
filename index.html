@@ -563,29 +563,6 @@
     </div>
   </div>
 
-  <!-- Fenêtre : mode Survivor, clic sur « Personnaliser » ou sur la vitrine : changer de personnage ou d'équipement (heroes.js) -->
-  <div id="custom-choice-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="custom-choice-title">
-    <div class="modal-box choice-box">
-      <header class="modal-head">
-        <h3 id="custom-choice-title"></h3>
-        <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
-      </header>
-      <div id="custom-choice-list" class="hat-grid choice-grid"></div>
-    </div>
-  </div>
-
-  <!-- Fenêtre : personnage de Tatoune ou de Loane pour le mode Survivor (page Personnages, onglet Survivor, heroes.js) -->
-  <div id="hero-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="hero-modal-title">
-    <div class="modal-box hero-box">
-      <header class="modal-head">
-        <h3 id="hero-modal-title"></h3>
-        <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
-      </header>
-      <div id="hero-list" class="hat-grid hero-grid"></div>
-      <p id="hero-note" class="modal-note"></p>
-    </div>
-  </div>
-
   <!-- Fenêtre : équipement de Tatoune ou de Loane (page Personnages) -->
   <div id="equip-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="equip-modal-title">
     <div class="modal-box char-equip">
@@ -599,6 +576,8 @@
           <span class="cs-pad"></span>
           <canvas id="equip-canvas" class="char-canvas"></canvas>
           <button id="equip-turn" class="equip-turn secondary" title="Voir de dos" aria-label="Tourner le personnage"><svg class="ico i-refresh-cw"><use href="#i-refresh-cw"/></svg></button>
+          <!-- Mode Survivor : changer de personnage (la tête) depuis la vitrine -->
+          <div id="equip-heroes" class="equip-heroes" role="group" aria-label="Personnage"></div>
         </div>
         <div class="equip-side">
           <div class="tabs equip-tabs">

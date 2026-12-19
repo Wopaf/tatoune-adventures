@@ -220,9 +220,9 @@ const UPGRADES = [
     desc: 'La **foudre** frappe régulièrement un ennemi proche au hasard. Plus fréquente et plus forte à chaque niveau.',
     apply() { S.storm += 1; } },
   { id: 'calibration', icon: 'scissors', name: 'Calibrage', max: 3,
-    desc: '**+40% de dégâts** des lames orbitales, de l\'aura, des drones, de la Pulsation et de l\'Orage. Donne **Drone de combat** (niv. 1) si tu n\'as rien de tout ça.',
+    desc: '**+25% de dégâts** des lames orbitales, de l\'aura, des drones, de la Pulsation et de l\'Orage. Donne **Drone de combat** (niv. 1) si tu n\'as rien de tout ça.',
     apply() {
-      S.auxDmg *= 1.4;
+      S.auxDmg *= 1.25;
       if (!['orbit', 'aura', 'drone', 'tacDrone', 'pulse', 'storm'].some(lvl)) grant('drone');
     } },
   { id: 'energyShield', icon: 'shield', name: 'Bouclier d\'énergie', max: 3,
