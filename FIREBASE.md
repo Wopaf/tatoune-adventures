@@ -21,8 +21,8 @@ Pas besoin d'activer l'authentification : un compte n'est qu'un pseudo, sans mot
 |---|---|
 | `players/<clé>` | Le compte : pseudo et date de création. La clé est le pseudo en minuscules, sans accents. |
 | `saves/<clé>` | Toute la progression du compte : pièces, gemmes, armes, améliorations, chapeaux, coffres, scores personnels, statistiques. |
-| `scores/<clé>` | Le meilleur score du compte en mode Histoire, pour le classement mondial. |
-| `survivor/<clé>` | Le meilleur score du compte en mode Survivor, pour le classement mondial Survivor. |
+| `scores/<clé>~<date>` | Une ligne par partie en mode Histoire (les 10 meilleures de chaque compte), pour le classement mondial. Champ `acc` = clé du compte, `weapon` = arme utilisée. |
+| `survivor/<clé>~<date>` | Pareil pour le mode Survivor. |
 
 ## Fonctionnement
 

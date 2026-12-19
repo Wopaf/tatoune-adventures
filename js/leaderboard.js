@@ -5,7 +5,7 @@
  *  et classement mondial (Firebase, via son API REST : aucun SDK à charger).
  *
  *  - Compte = un pseudo, sans mot de passe (nœud « players », clé = pseudo normalisé).
- *  - Nœud « scores » : une entrée par compte avec son meilleur score.
+ *  - Nœud « scores » (et « survivor ») : une entrée par partie, plusieurs par compte possibles.
  *    Les règles (database.rules.json) vérifient seulement que les valeurs sont plausibles.
  * ===================================================================== */
 const SCORE_KEEP = 10;          // scores personnels conservés
@@ -173,6 +173,8 @@ async function login(name, existing) {
   SAVE.globalSentName = '';
   SAVE.survivorSent = 0;        // idem pour le classement Survivor
   SAVE.survivorSentName = '';
+  SAVE.globalSentSig = '';      // aucune ligne encore envoyée pour ce compte
+  SAVE.survivorSentSig = '';
   SAVE.accountOnline = false;
   persist();
   registerAccount().catch(() => { /* hors ligne : réessayé plus tard */ });
@@ -192,7 +194,7 @@ function boardsResetAt() {
 function applyBoardsReset(at) {
   if (!at || (SAVE.boardsReset || 0) >= at) return;
   SAVE.boardsReset = at;
-  for (const B of Object.values(BOARDS)) { SAVE[B.sent] = 0; SAVE[B.sentName] = ''; delete SAVE[B.sent + 'Avatar']; }
+  for (const B of Object.values(BOARDS)) { SAVE[B.sent] = 0; SAVE[B.sentName] = ''; SAVE[B.sig] = ''; delete SAVE[B.sent + 'Avatar']; }
   persist();
 }
 // Vide les deux classements mondiaux, pour tous les joueurs
@@ -203,24 +205,44 @@ async function resetGlobalBoards() {
   await Promise.all(Object.values(BOARDS).map(B => dbDelete(B.path)));
   applyBoardsReset(at);
 }
-// Meilleur score d'une liste de scores perso, en ignorant ceux d'avant la dernière remise à zéro
-const bestSince = (list, at) => list.find(s => (s.date || 0) > at) || null;
-
-/* Classements mondiaux, un par mode : nœud de la base, meilleur score perso, score déjà envoyé, ligne en ligne */
+/* Classements mondiaux, un par mode.
+ * Une ligne par partie : chaque score des scores perso (les SCORE_KEEP meilleurs) a sa propre ligne en ligne,
+ * clé « <compte>~<date de la partie> », avec le champ acc = clé du compte. Un même joueur peut donc
+ * apparaître plusieurs fois dans le classement. Un score qui sort des scores perso est retiré en ligne.
+ * (Ancien format : une seule ligne par compte, clé = compte ; elle est remplacée au premier envoi.)
+ * path : nœud de la base · list : scores perso depuis la dernière remise à zéro · sent : meilleur score envoyé
+ * sig : ce qui a déjà été envoyé (pour ne rien renvoyer si rien n'a changé) · row : ligne envoyée */
 const BOARDS = {
   story: {
-    path: 'scores', best: at => bestSince(SAVE.scores, at), sent: 'globalSent', sentName: 'globalSentName',
+    path: 'scores', list: at => SAVE.scores.filter(s => (s.date || 0) > at), sent: 'globalSent', sentName: 'globalSentName', sig: 'globalSentSig',
     row: b => ({ score: int(b.score), wave: Math.max(1, int(b.wave)), kills: int(b.kills), time: int(b.time),
       weapon: String(b.weapon || '').slice(0, 20), won: !!b.won, date: int(b.date) }),
   },
   survivor: {
-    path: 'survivor', best: at => bestSince(SAVE.survivorScores, at), sent: 'survivorSent', sentName: 'survivorSentName',
+    path: 'survivor', list: at => SAVE.survivorScores.filter(s => (s.date || 0) > at), sent: 'survivorSent', sentName: 'survivorSentName', sig: 'survivorSentSig',
     avatar: true, // l'image de profil est affichée dans ce classement (avatars.js)
     row: b => ({ score: int(b.score), kills: int(b.kills), time: int(b.time), weapon: String(b.weapon || '').slice(0, 20), date: int(b.date) }),
   },
 };
+const runKey = (acc, date) => `${acc}~${int(date)}`;
+const isMyRow = (r, acc) => !!acc && (r.acc === acc || r.key === acc);
 
-// Envoie le meilleur score perso du mode s'il n'a pas encore été envoyé
+// Lignes en ligne d'un compte dans un classement : { clé: ligne } (ancienne ligne unique comprise)
+async function myOnlineRows(B, acc) {
+  const r = await fetch(`${DB()}/${B.path}.json?${dbQuery({ orderBy: 'acc', equalTo: acc })}`);
+  if (!r.ok) throw new Error('mine ' + r.status);
+  const rows = (await r.json()) || {};
+  const legacy = await dbGet(`${B.path}/${acc}`);
+  if (legacy) rows[acc] = legacy;
+  return rows;
+}
+// Supprime toutes les lignes d'un compte dans un classement (bouton « Tout effacer », menu.js)
+async function deleteMyRows(B, acc) {
+  const rows = await myOnlineRows(B, acc);
+  await Promise.all(Object.keys(rows).map(k => dbDelete(`${B.path}/${k}`)));
+}
+
+// Envoie les scores perso du mode qui ne sont pas encore en ligne, retire ceux qui n'y ont plus leur place
 const submitting = {};
 function syncGlobalScore(mode = 'story') {
   if (!globalEnabled() || !hasAccount()) return Promise.resolve(false);
@@ -228,24 +250,28 @@ function syncGlobalScore(mode = 'story') {
 }
 function sendGlobalScore(mode, resetAt) {
   const B = BOARDS[mode];
-  const best = B.best(resetAt);
-  if (!best) return registerAccount().then(() => false);
-  const name = playerName();
-  const avatarOk = !B.avatar || !SAVE.avatar || SAVE[B.sent + 'Avatar'] === SAVE.avatar; // image de profil déjà en ligne
-  if ((SAVE[B.sent] || 0) >= best.score && SAVE[B.sentName] === name && avatarOk) return Promise.resolve(false);
+  const list = B.list(resetAt);
+  if (!list.length && !SAVE[B.sig]) return registerAccount().then(() => false);
+  const name = playerName(), avatar = B.avatar && SAVE.avatar ? SAVE.avatar : null;
+  const sig = JSON.stringify([SAVE.account, name, avatar, list.map(s => int(s.date))]);
+  if (SAVE[B.sig] === sig) return Promise.resolve(false);
   if (submitting[mode]) return submitting[mode];
   submitting[mode] = (async () => {
     await registerAccount();
-    const key = SAVE.account;
-    // Le score en ligne ne baisse jamais (le même compte peut jouer sur plusieurs appareils)
-    const cur = await dbGet(`${B.path}/${key}`);
-    if (!cur || cur.score < best.score) await dbPut(`${B.path}/${key}`, { name, ...B.row(best) });
-    SAVE[B.sent] = Math.max(best.score, cur ? cur.score : 0);
+    const acc = SAVE.account;
+    const online = await myOnlineRows(B, acc);
+    const wanted = {};
+    for (const s of list) wanted[runKey(acc, s.date)] = { name, acc, ...B.row(s), ...(avatar ? { avatar } : {}) };
+    // D'abord les nouvelles lignes (ou celles dont le pseudo / l'image a changé), puis on retire les autres
+    await Promise.all(Object.entries(wanted).map(([k, v]) => {
+      const cur = online[k];
+      if (cur && cur.name === v.name && (cur.avatar || null) === (v.avatar || null) && cur.score === v.score) return null;
+      return dbPut(`${B.path}/${k}`, v);
+    }));
+    await Promise.all(Object.keys(online).filter(k => !wanted[k]).map(k => dbDelete(`${B.path}/${k}`)));
+    SAVE[B.sent] = list.reduce((m, s) => Math.max(m, int(s.score)), 0);
     SAVE[B.sentName] = name;
-    // Image de profil : envoyée à part, pour que le score passe même si la base ne connaît pas encore ce champ
-    if (B.avatar && SAVE.avatar && (!avatarOk || cur?.avatar !== SAVE.avatar)) {
-      try { await dbPut(`${B.path}/${key}/avatar`, SAVE.avatar); SAVE[B.sent + 'Avatar'] = SAVE.avatar; } catch { /* réessayé plus tard */ }
-    }
+    SAVE[B.sig] = sig;
     persist();
     return true;
   })().finally(() => { submitting[mode] = null; });
@@ -265,8 +291,8 @@ async function fetchGlobalScores(mode = 'story') {
 
   let me = null;
   const key = SAVE.account, sent = SAVE[B.sent] || 0;
-  if (key && sent && !rows.some(x => x.key === key)) {
-    // Rang = nombre de joueurs au score strictement supérieur + 1 (compté jusqu'à 1000)
+  if (key && sent && !rows.some(x => isMyRow(x, key))) {
+    // Rang = nombre de lignes au score strictement supérieur + 1 (compté jusqu'à 1000)
     const c = await fetch(`${DB()}/${B.path}.json?${dbQuery({ orderBy: 'score', startAt: sent + 1, limitToFirst: 1000 })}`);
     if (c.ok) {
       const n = Object.keys((await c.json()) || {}).length;

@@ -173,14 +173,16 @@ function renderGlobalScores() {
     .then(({ rows, key, me }) => {
       if (req !== sbReq) return;
       // Survivor : image de profil à gauche du pseudo (avatars.js) ; ma ligne montre toujours mon image actuelle
-      const who = (r, txt) => surv ? `${avatarHTML(r.key === key || r === me ? SAVE.avatar : r.avatar, 'av-sm')}<span class="sb-nm">${txt}</span>` : txt;
-      let html = rows.map((r, i) => sbRowHtml(i + 1, who(r, escHtml(r.name || 'Anonyme') + (r.won ? TROPHY : '')),
-        surv ? r.kills : r.wave, r.time, r.score, (r.key === key ? 'me' : '') + (surv ? ' has-av' : ''))).join('') + sbEmptyRows(rows.length + 1, SCORE_KEEP);
+      const who = (r, txt) => surv ? `${avatarHTML(isMyRow(r, key) || r === me ? SAVE.avatar : r.avatar, 'av-sm')}<span class="sb-nm">${txt}</span>` : txt;
+      // Arme utilisée pour ce score : son icône à côté du pseudo (le nom au survol)
+      const gun = r => { const w = WEAPONS.find(x => x.id === renameWeapon(r.weapon)); return w ? `<span class="sb-wpn" title="${escHtml(w.name)}">${weaponIcon(w)}</span>` : ''; };
+      let html = rows.map((r, i) => sbRowHtml(i + 1, who(r, escHtml(r.name || 'Anonyme') + gun(r) + (r.won ? TROPHY : '')),
+        surv ? r.kills : r.wave, r.time, r.score, (isMyRow(r, key) ? 'me' : '') + (surv ? ' has-av' : ''))).join('') + sbEmptyRows(rows.length + 1, SCORE_KEEP);
       if (me) html += sbRowHtml(me.rank, who(me, escHtml(me.name) + '<small>toi</small>'), null, null, me.score, 'me sep' + (surv ? ' has-av' : ''));
       list.innerHTML = html;
       foot.textContent = !rows.length ? 'Personne n\'a encore de score. Sois le premier !'
         : SAVE[BOARDS[mode].sent]
-        ? 'Mode Survivor. Ton meilleur score est envoyé automatiquement à la fin de chaque partie.'
+        ? 'Tes meilleures parties sont envoyées automatiquement à la fin de chaque partie.'
         : `Termine une partie ${surv ? 'Survivor' : 'Histoire'} pour entrer dans le classement.`;
     })
     .catch(err => {
@@ -1046,7 +1048,7 @@ confirmButton('btn-wipeuser', 'Tout effacer', async () => {
     persist(); // date de modification à maintenant : cette version vide gagne sur celle en ligne
     toast(`${ico('undo-2')} Tout a été effacé. Rechargement…`, 'ok');
     try { await cloudPush(); } catch { /* hors ligne : la sauvegarde en ligne garde l'ancienne progression */ }
-    if (globalEnabled()) await Promise.allSettled(Object.values(BOARDS).map(B => dbDelete(`${B.path}/${SAVE.account}`)));
+    if (globalEnabled()) await Promise.allSettled(Object.values(BOARDS).map(B => deleteMyRows(B, SAVE.account)));
   }
   // Sur cet appareil : plus de compte, ni pseudo, ni image, ni réglages
   replaceSave(boardsReset ? { boardsReset } : {});

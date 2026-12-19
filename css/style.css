@@ -706,6 +706,8 @@ body :is(
 .sb-row .sb-rank { font: 15px var(--title); color: var(--mute); }
 .sb-row .sb-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .sb-row .sb-who small { color: var(--mute); font-weight: 600; margin-left: 6px; }
+.sb-row .sb-wpn { margin-left: 7px; }
+.sb-row .sb-wpn .wpn-ico { width: 1.9em; height: 1.15em; vertical-align: -0.25em; }
 .sb-row .sb-score { font: 16px var(--title); color: var(--accent-text); letter-spacing: .5px; }
 .sb-row.top1 .sb-rank { color: var(--yellow); } .sb-row.top2 .sb-rank { color: #d7dde8; } .sb-row.top3 .sb-rank { color: #e0955a; }
 .sb-row.me { border-left-color: var(--accent); background: rgba(31, 107, 255,.12); }

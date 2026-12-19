@@ -3795,6 +3795,78 @@ function orbPath(x, y, r) {
 // sans cette vérification, l'erreur arrêterait la boucle d'affichage pour de bon.
 function hideCats() { if (typeof clearCats === 'function') clearCats(); }
 
+/* =====================================================================
+ *  Repères hors écran : un petit cercle au bord de l'écran, avec l'image
+ *  de l'objet (potion, aimant, coffre) ou du boss, et une pointe qui montre
+ *  la direction à suivre pour le retrouver. Dessinés en pixels d'écran.
+ * ===================================================================== */
+const MARK_R = 22;                                   // rayon du cercle (px)
+const MARK_PAD = { l: 36, r: 36, t: 78, b: 36 };     // marge au bord de l'écran (en haut : place pour le HUD)
+const MARK_COLOR = { heart: '#ff2fb4', magnet: '#ffd21f', box: '#ff5fd2', boss: '#ff5252' };
+
+function drawOffscreenMarkers() {
+  for (const p of G.pickups) {
+    if (!p.dead && !onScreen(p.x, p.y, 0)) drawOffscreenMarker(p.x, p.y, p.kind, p);
+  }
+  if (G.boss && !G.boss.dead && !onScreen(G.boss.x, G.boss.y, 0)) drawOffscreenMarker(G.boss.x, G.boss.y, 'boss', G.boss);
+}
+
+function drawOffscreenMarker(x, y, kind, obj) {
+  // Direction depuis le centre de l'écran, puis point où ce rayon touche le cadre intérieur
+  const cx = VW / 2, cy = VH / 2;
+  const dx = (x - G.cam.x) * VIEW_SCALE, dy = (y - G.cam.y) * VIEW_SCALE;
+  if (!dx && !dy) return;
+  let k = Infinity;
+  if (dx > 0) k = Math.min(k, (VW - MARK_PAD.r - cx) / dx);
+  if (dx < 0) k = Math.min(k, (MARK_PAD.l - cx) / dx);
+  if (dy > 0) k = Math.min(k, (VH - MARK_PAD.b - cy) / dy);
+  if (dy < 0) k = Math.min(k, (MARK_PAD.t - cy) / dy);
+  if (!(k > 0) || k === Infinity) return;
+  const mx = cx + dx * k, my = cy + dy * k;
+  const a = Math.atan2(dy, dx);
+  const color = MARK_COLOR[kind] || '#ffffff';
+  const R = MARK_R * (1 + 0.05 * Math.sin(G.time * 5)); // léger battement pour attirer l'œil
+
+  ctx.save();
+  ctx.translate(mx, my);
+  // Pointe vers l'objet, collée au cercle
+  ctx.save();
+  ctx.rotate(a);
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(R + 11, 0); ctx.lineTo(R - 1, -8); ctx.lineTo(R - 1, 8); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // Disque sombre et anneau de couleur
+  circle(0, 0, R);
+  ctx.fillStyle = 'rgba(12,14,22,0.86)'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke();
+  // Image de l'objet, gardée dans le cercle
+  ctx.save();
+  circle(0, 0, R - 1.5); ctx.clip();
+  const t = obj.t != null ? obj.t : G.time;
+  if (kind === 'heart') drawPotion(ctx, 0, -1, R * 1.45, t);
+  else if (kind === 'magnet') drawMagnet(ctx, 0, 1, R * 1.4, t);
+  else if (kind === 'box') { const s = R * 1.35; drawChestPickup(ctx, 0, s * 0.36, s / 150, t); }
+  else if (kind === 'boss') drawBossMarkerFace(obj, R, a);
+  ctx.restore();
+  ctx.restore();
+}
+
+// Le boss en miniature, tel qu'en jeu (même principe que drawEnemyPreview), tourné vers la pointe
+function drawBossMarkerFace(boss, R, a) {
+  const T = boss.type;
+  const scale = (R * 2 * 0.95) / (T.r * 2.9);
+  ctx.save();
+  ctx.translate(0, T.r * scale * 0.3);
+  ctx.scale(scale, scale);
+  drawEnemy({
+    type: T, key: boss.key, x: 0, y: 0, r: T.r, hp: 1, maxHp: 1,
+    flash: boss.flash || 0, burnT: 0, slowT: 0, chargeState: null, cdx: 1, cdy: 0,
+    id: boss.id || 0, preview: true, previewScale: scale,
+    lookAt: { x: Math.cos(a) * 100, y: Math.sin(a) * 100 }, // regarde vers où il se trouve
+  });
+  ctx.restore();
+}
+
 function render() {
   ctx.fillStyle = '#14161c';
   ctx.fillRect(0, 0, VW, VH);
@@ -4023,18 +4095,7 @@ function render() {
   ctx.restore();
   if (G.death) { hideCats(); drawDeathOverlay(); return; }
 
-  // Flèche vers le boss hors écran
-  if (G.boss && !onScreen(G.boss.x, G.boss.y, 0)) {
-    const a = Math.atan2(G.boss.y - player.y, G.boss.x - player.x);
-    const ex = clamp(VW / 2 + Math.cos(a) * VW, 30, VW - 30);
-    const ey = clamp(VH / 2 + Math.sin(a) * VH, 40, VH - 30);
-    ctx.save();
-    ctx.translate(ex, ey);
-    ctx.rotate(a);
-    ctx.fillStyle = '#ff5252';
-    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-10, -11); ctx.lineTo(-10, 11); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  }
+  drawOffscreenMarkers(); // repères au bord de l'écran : bonus et boss hors de vue
 
   // Effets de gadget sur tout l'écran : temps figé (bleu) et rage (bord rouge)
   if (G.freezeT > 0) {

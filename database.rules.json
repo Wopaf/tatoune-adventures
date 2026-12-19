@@ -25,7 +25,7 @@
     "scores": {
       ".read": true,
       ".write": "!newData.exists()",
-      ".indexOn": ["score"],
+      ".indexOn": ["score", "acc"],
       "$key": {
         ".write": true,
         ".validate": "newData.hasChildren(['name', 'score', 'wave', 'kills', 'time', 'weapon', 'won', 'date']) && (!data.exists() || newData.child('score').val() >= data.child('score').val())",
@@ -37,13 +37,14 @@
         "weapon": { ".validate": "newData.isString() && newData.val().length <= 20" },
         "won": { ".validate": "newData.isBoolean()" },
         "date": { ".validate": "newData.isNumber()" },
+        "acc": { ".validate": "newData.isString() && newData.val().length <= 40" },
         "$other": { ".validate": false }
       }
     },
     "survivor": {
       ".read": true,
       ".write": "!newData.exists()",
-      ".indexOn": ["score"],
+      ".indexOn": ["score", "acc"],
       "$key": {
         ".write": true,
         ".validate": "newData.hasChildren(['name', 'score', 'kills', 'time', 'weapon', 'date']) && (!data.exists() || newData.child('score').val() >= data.child('score').val())",
@@ -54,6 +55,7 @@
         "weapon": { ".validate": "newData.isString() && newData.val().length <= 20" },
         "date": { ".validate": "newData.isNumber()" },
         "avatar": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "acc": { ".validate": "newData.isString() && newData.val().length <= 40" },
         "$other": { ".validate": false }
       }
     }
