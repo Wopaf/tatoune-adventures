@@ -192,7 +192,7 @@ function normalizeSave(raw) {
  * - dans les menus : celui de l'onglet choisi dans la page Personnages (charMode), sinon celui du mode Histoire
  *   (boutique, coffres, repère…). Les getters equippedHat(), loaneHat()… passent tous par gearOf(). */
 let charMode = 'story'; // onglet de la page Personnages : 'story' ou 'survivor'
-const GEAR_MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'achievements', 'login', 'start', 'cinematic']); // cinematic : équipement du mode Histoire
+const GEAR_MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'achievements', 'login', 'start', 'pickacc', 'cinematic']); // cinematic : équipement du mode Histoire
 function gearCtx() {
   if (GEAR_MENU_STATES.has(state)) return state === 'character' && charMode === 'survivor' ? 'survivor' : 'story';
   return G?.mode === 'survivor' ? 'survivor' : 'story';

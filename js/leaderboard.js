@@ -9,7 +9,7 @@
  *    Les règles (database.rules.json) vérifient seulement que les valeurs sont plausibles.
  * ===================================================================== */
 const SCORE_KEEP = 10;          // scores personnels conservés
-const GLOBAL_TOP = 20;          // lignes du classement mondial
+const GLOBAL_TOP = 10;         // lignes du classement mondial
 const NAME_MAX = 16;
 
 // Score d'une partie : on récompense surtout la progression (vagues, boss)
@@ -89,8 +89,10 @@ async function findAccount(name) {
 async function registerAccount() {
   if (!globalEnabled() || !hasAccount() || SAVE.accountOnline) return;
   const key = SAVE.account;
+  const name = SAVE.name;
   const p = await dbGet(`players/${key}`);
-  if (!p) await dbPut(`players/${key}`, { name: SAVE.name, created: Date.now() });
+  if (!p) await dbPut(`players/${key}`, { name, created: Date.now() });
+  if (SAVE.account !== key) return; // compte changé entre-temps : ne pas marquer le nouveau comme inscrit
   SAVE.accountOnline = true;
   storeLocal(); // information propre à cet appareil : pas besoin de la renvoyer en ligne
 }
@@ -133,7 +135,9 @@ window.addEventListener('pagehide', () => {
 // Renvoie true si la progression a été remplacée par celle du compte en ligne.
 async function cloudSync() {
   if (!globalEnabled() || !hasAccount()) return false;
-  const remote = await dbGet(`saves/${SAVE.account}`);
+  const key = SAVE.account;
+  const remote = await dbGet(`saves/${key}`);
+  if (SAVE.account !== key) return false; // compte changé pendant la lecture : cette sauvegarde n'est pas la sienne
   if (remote && (Number(remote.updated) || 0) > (SAVE.updated || 0)) {
     const online = SAVE.accountOnline;
     replaceSave({ ...remote, account: SAVE.account, name: remote.name || SAVE.name });
@@ -155,7 +159,9 @@ async function login(name, existing) {
 
   let remote = null;
   if (existing && globalEnabled()) {
-    try { remote = await dbGet(`saves/${key}`); } catch { remote = null; }
+    // Lecture impossible : on ne bascule pas. Sinon le compte repartirait de zéro ici, et cette version vide,
+    // plus récente, écraserait sa vraie progression en ligne
+    remote = await dbGet(`saves/${key}`);
   }
   if (remote) {
     // Compte existant : on récupère toute sa progression
@@ -256,10 +262,13 @@ function sendGlobalScore(mode, resetAt) {
   const sig = JSON.stringify([SAVE.account, name, avatar, list.map(s => int(s.date))]);
   if (SAVE[B.sig] === sig) return Promise.resolve(false);
   if (submitting[mode]) return submitting[mode];
+  const acc = SAVE.account; // scores, pseudo et image ci-dessus sont ceux de ce compte
+  const same = () => SAVE.account === acc; // faux si on a changé de compte pendant l'envoi
   submitting[mode] = (async () => {
     await registerAccount();
-    const acc = SAVE.account;
+    if (!same()) return false;
     const online = await myOnlineRows(B, acc);
+    if (!same()) return false;
     const wanted = {};
     for (const s of list) wanted[runKey(acc, s.date)] = { name, acc, ...B.row(s), ...(avatar ? { avatar } : {}) };
     // D'abord les nouvelles lignes (ou celles dont le pseudo / l'image a changé), puis on retire les autres
@@ -269,6 +278,7 @@ function sendGlobalScore(mode, resetAt) {
       return dbPut(`${B.path}/${k}`, v);
     }));
     await Promise.all(Object.keys(online).filter(k => !wanted[k]).map(k => dbDelete(`${B.path}/${k}`)));
+    if (!same()) return false; // lignes bien envoyées pour l'ancien compte, mais rien à noter dans la sauvegarde du nouveau
     SAVE[B.sent] = list.reduce((m, s) => Math.max(m, int(s.score)), 0);
     SAVE[B.sentName] = name;
     SAVE[B.sig] = sig;

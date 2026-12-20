@@ -13,6 +13,7 @@ const SCREENS = {
   achievements: $('achievements'),
   login: $('login'),
   start: $('start'),
+  pickacc: $('pickacc'),
 };
 
 function refreshCoins() {
@@ -80,6 +81,7 @@ function openScreen(name) {
   if (name === 'codex') renderCodex();
   if (name === 'achievements') renderAchievements(true);
   if (name === 'login') openLogin();
+  if (name === 'pickacc') renderPickAccounts();
   showOnly(SCREENS[name]);
   SCREENS[name].scrollTop = 0;
   if (name === 'achievements') scrollToClaimable();
@@ -207,6 +209,110 @@ $('sb-switch').onclick = () => openScreen('login');
 /* ---------- Compte : choix du pseudo (première connexion ou changement) ---------- */
 let loginConfirm = null; // clé d'un compte existant, en attente de confirmation
 let loginAvatar = null;  // image de profil choisie sous le pseudo (avatars.js)
+let loginNew = null;     // { key, existing } : pseudo déjà vérifié, inconnu en ligne (ou base injoignable)
+
+/* Comptes déjà utilisés sur cet appareil : gardés dans le navigateur, à part de la sauvegarde,
+ * pour s'y reconnecter d'un clic. [{ key, name, avatar, last }], le plus récent d'abord. */
+const KNOWN_KEY = 'tatoune.accounts';
+const KNOWN_MAX = 8;
+function knownAccounts() {
+  try {
+    const l = JSON.parse(localStorage.getItem(KNOWN_KEY));
+    return Array.isArray(l) ? l.filter(a => a && typeof a.key === 'string' && typeof a.name === 'string') : [];
+  } catch { return []; }
+}
+function storeKnown(list) {
+  try { localStorage.setItem(KNOWN_KEY, JSON.stringify(list.slice(0, KNOWN_MAX))); } catch { /* stockage indisponible */ }
+}
+// Ajoute (ou remet en tête) le compte actuel
+function rememberAccount() {
+  if (!hasAccount()) return;
+  const others = knownAccounts().filter(a => a.key !== SAVE.account);
+  storeKnown([{ key: SAVE.account, name: SAVE.name, avatar: SAVE.avatar, last: Date.now() }, ...others]);
+}
+function forgetAccount(key) { storeKnown(knownAccounts().filter(a => a.key !== key)); }
+
+// Boutons des comptes de cet appareil (sauf celui en cours)
+function renderKnownAccounts() {
+  const list = knownAccounts().filter(a => a.key !== SAVE.account);
+  const box = $('login-known-list');
+  box.innerHTML = '';
+  if (!list.length) { setForgetMode(false); if (loginView === 'switch') loginView = 'home'; } // plus aucun compte : retour à l'accueil
+  for (const A of list) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    // Même carte que sur « Qui joue ? » (style.css : .pick-card) ; la dernière ligne montre la poubelle en mode « retirer »
+    b.className = 'pick-card known-go secondary';
+    b.style.setProperty('--i', box.children.length); // rang : les cartes arrivent une à une
+    b.title = A.name;
+    b.innerHTML = `${avatarHTML(A.avatar)}<span class="pick-nm">${escHtml(A.name)}</span>`
+      + `<span class="pick-last known-trash">${ico('trash-2')} Retirer</span>`;
+    b.onclick = () => forgetMode ? askForget(A) : quickLogin(A);
+    box.appendChild(b);
+  }
+}
+
+/* « Retirer un compte » : une poubelle apparaît dans chaque bouton de compte ; un clic demande confirmation,
+ * puis le compte n'est plus proposé sur cet appareil (il n'est pas supprimé, sa progression reste en ligne). */
+let forgetMode = false, forgetTarget = null;
+function setForgetMode(on) {
+  forgetMode = on;
+  $('login-known').classList.toggle('removing', on);
+  $('login-forget').querySelector('span').textContent = on ? 'Terminé' : 'Retirer un compte';
+}
+$('login-forget').onclick = () => setForgetMode(!forgetMode);
+function askForget(A) {
+  forgetTarget = A;
+  $('forget-who').innerHTML = `${avatarHTML(A.avatar)} <b>${escHtml(A.name)}</b>`;
+  showModal('forget-modal');
+  $('forget-no').focus({ preventScroll: true });
+}
+$('forget-no').onclick = () => $('forget-modal').classList.add('hidden');
+$('forget-yes').onclick = () => {
+  $('forget-modal').classList.add('hidden');
+  if (!forgetTarget) return;
+  forgetAccount(forgetTarget.key);
+  toast(`${ico('trash-2')} « ${escHtml(forgetTarget.name)} » retiré des comptes connus sur cet ordinateur.`, 'ok');
+  forgetTarget = null;
+  renderKnownAccounts();
+  applyLoginView();
+};
+
+/* Changement de compte (écran du pseudo, « Qui joue ? ») : un seul à la fois, après la synchro du lancement,
+ * et seulement si la progression de l'ancien compte est bien partie en ligne et celle du nouveau bien lue.
+ * Sinon on reste sur le compte actuel : rien n'est perdu ni mélangé. Renvoie '' si c'est fait, sinon le message d'erreur. */
+const SWITCH_OFFLINE = 'Pas de connexion au serveur : impossible de changer de compte pour le moment. Réessaie plus tard.';
+let switching = false;
+async function switchAccount(name, existing) {
+  if (switching) return 'Changement de compte déjà en cours…';
+  switching = true;
+  try {
+    await startSync; // la synchro du compte précédent doit être finie avant de changer
+    if (hasAccount() && accountKey(name) !== SAVE.account) await cloudPush(); // échoue hors ligne : on ne change pas
+    await login(name, existing);
+    rememberAccount();
+    if (typeof checkAchievements === 'function') checkAchievements(true); // succès déjà remplis par ce compte : rattrapés sans toasts
+    return '';
+  } catch { return SWITCH_OFFLINE; }
+  finally { switching = false; }
+}
+
+// Connexion d'un clic à un compte de cet appareil : pas de confirmation « c'est le tien ? »
+let quickBusy = false; // un seul clic pris en compte à la fois (double clic, ou deux comptes cliqués vite)
+async function quickLogin(A) {
+  if (quickBusy || switching) return;
+  quickBusy = true;
+  const input = $('login-name');
+  input.value = A.name;
+  loginNew = null;
+  showLoginAvatars(!hasAccount());
+  loginMsg('Vérification du compte…');
+  const found = await findAccount(A.name).finally(() => { quickBusy = false; });
+  // Hors ligne : on ne bascule pas, sinon le compte repartirait de zéro sur cet appareil
+  if (!found) return loginMsg(SWITCH_OFFLINE, true);
+  if (found.exists) loginConfirm = accountKey(A.name);
+  $('login-form').requestSubmit(); // pseudo inconnu en ligne : parcours normal (choix de l'image)
+}
 
 // Images de profil proposées sous le pseudo : un clic en choisit une
 function renderLoginAvatars() {
@@ -230,19 +336,159 @@ function renderLoginAvatars() {
   }
 }
 
+const LOGIN_GO = () => hasAccount() ? 'Ajouter le compte' : "C'est parti";
 function openLogin() {
   const input = $('login-name');
-  // Ancienne sauvegarde : on propose le pseudo déjà utilisé (sauf le pseudo automatique « JoueurXXXX »)
-  input.value = SAVE.name && !/^Joueur\d{4}$/.test(SAVE.name) ? SAVE.name : '';
-  $('login-cancel').classList.toggle('hidden', !hasAccount());
-  // Déjà un compte : on modifie (pseudo, image de profil) ; sinon, première inscription
-  $('login-go').innerHTML = hasAccount() ? `${ico('check')} Modifier` : `${ico('play')} C'est parti`;
+  const acc = hasAccount();
+  // Première connexion : on propose le pseudo d'une ancienne sauvegarde (sauf le pseudo automatique « JoueurXXXX »).
+  // Changement de compte : champ vide, pour un autre pseudo
+  input.value = !acc && SAVE.name && !/^Joueur\d{4}$/.test(SAVE.name) ? SAVE.name : '';
+  input.placeholder = acc ? 'Pseudo' : 'Ton pseudo';
+  $('login-form').classList.toggle('switching', acc);
+  $('login-title').textContent = acc ? 'Mon compte' : 'Bienvenue !';
+  // Texte d'accueil : première connexion seulement
+  $('login-text').textContent = 'Choisis ton pseudo pour commencer. C\'est ton compte : il apparaîtra dans le classement. Sur un autre appareil, retape le même pseudo pour retrouver ton compte.';
+  $('login-text').classList.toggle('hidden', acc);
+  $('login-add-help').classList.toggle('hidden', !acc);
+  $('login-go').innerHTML = `${ico(acc ? 'check' : 'play')} ${LOGIN_GO()}`;
   loginMsg('');
+  loginInfo('');
   loginConfirm = null;
-  loginAvatar = AVATARS.some(a => a.id === SAVE.avatar) ? SAVE.avatar : null; // première fois : rien de choisi
+  loginNew = null;
+  // Première connexion : image d'une ancienne sauvegarde présélectionnée. Changement de compte : un nouveau pseudo choisit la sienne
+  loginAvatar = !acc && validAvatar(SAVE.avatar) ? SAVE.avatar : null;
   $('login-av').classList.remove('err');
   renderLoginAvatars();
-  setTimeout(() => input.focus(), 50);
+  renderCurrentAccount();
+  rememberAccount(); // compte ouvert avant que cette liste existe
+  setForgetMode(false);
+  loginView = 'home';
+  renderKnownAccounts();
+  applyLoginView();
+  showLoginAvatars(!acc); // images proposées à la première connexion seulement
+  if (!acc) setTimeout(() => input.focus(), 50);
+}
+
+/* « Mon compte » en trois vues : 'home' (compte connecté + deux boutons), 'switch' (comptes connus), 'add' (nouveau pseudo).
+ * Première connexion : pas de vues, comptes connus (s'il y en a) et pseudo l'un sous l'autre. */
+let loginView = 'home';
+function applyLoginView() {
+  const acc = hasAccount();
+  const v = acc ? loginView : 'first';
+  const known = knownAccounts().some(a => a.key !== SAVE.account);
+  const show = (id, on) => $(id).classList.toggle('hidden', !on);
+  show('login-current', v === 'home');
+  show('login-home', v === 'home');
+  show('login-to-switch', known);
+  show('login-known', known && (v === 'switch' || v === 'first'));
+  show('login-entry', v === 'add' || v === 'first');
+  show('login-back', v === 'switch' || v === 'add' || loginFromPick); // venu de « Qui joue ? » : « Retour » y ramène
+  show('login-cancel', v === 'home' && !loginFromPick);
+  // Le grand titre dit dans quelle vue on est (plus de petit titre dans les panneaux)
+  $('login-title').textContent = { home: 'Mon compte', switch: 'Changer de compte', add: 'Ajouter un nouveau compte', first: 'Bienvenue !' }[v];
+  // Le message suit le panneau affiché
+  (v === 'switch' ? $('login-known') : $('login-entry')).appendChild($('login-msg'));
+}
+function setLoginView(v) {
+  loginView = v;
+  loginConfirm = null;
+  loginNew = null;
+  loginAvatar = null;
+  loginMsg('');
+  setForgetMode(false);
+  loginInfo('');
+  $('login-name').value = '';
+  $('login-av').classList.remove('err');
+  renderLoginAvatars();
+  showLoginAvatars(false);
+  applyLoginView();
+  // Transition douce : la nouvelle vue apparaît en fondu (style.css : .view-in)
+  const f = $('login-form');
+  f.classList.remove('view-in');
+  void f.offsetWidth; // relance l'animation
+  f.classList.add('view-in');
+  if (v === 'add') setTimeout(() => $('login-name').focus(), 50);
+}
+$('login-to-switch').onclick = () => setLoginView('switch');
+$('login-to-add').onclick = () => setLoginView('add');
+$('login-back').onclick = () => {
+  if (loginFromPick) { loginFromPick = false; return openScreen('pickacc'); } // retour à « Qui joue ? »
+  setLoginView('home');
+};
+/* « Nouveau joueur » sur « Qui joue ? » : on arrive directement sur « Ajouter un nouveau compte ».
+ * « Retour » ramène alors à « Qui joue ? », et un compte ajouté mène à l'écran « Jouer » (comme un compte choisi). */
+let loginFromPick = false;
+function openAddFromPick() {
+  loginFromPick = true;
+  openScreen('login');
+  if (hasAccount()) setLoginView('add'); else applyLoginView(); // sans compte : la page de première connexion
+}
+// Fin de l'écran du compte : vers le menu, ou vers l'écran « Jouer » si on venait de « Qui joue ? »
+function loginDone() {
+  if (loginFromPick) { loginFromPick = false; goStart(); }
+  else openScreen('menu');
+}
+
+// Zone « Actuellement connecté en tant que » (changement de compte seulement)
+function renderCurrentAccount() {
+  $('login-current').classList.toggle('hidden', !hasAccount());
+  if (!hasAccount()) return;
+  $('login-cur-av').innerHTML = avatarHTML(SAVE.avatar);
+  $('login-cur-name').textContent = playerName();
+}
+
+const validAvatar = id => AVATARS.some(a => a.id === id);
+
+/* « Modifier mon image » : une fenêtre s'ouvre avec les images, celle du compte connecté choisie ;
+ * un clic sur une autre l'enregistre tout de suite et ferme la fenêtre. */
+function openMyAvatarModal(note = 'Clique sur ta nouvelle image.') {
+  $('av-modal-note').textContent = note;
+  const box = $('av-modal-list');
+  box.innerHTML = '';
+  for (const A of AVATARS) {
+    const b = document.createElement('button');
+    const on = A.id === SAVE.avatar;
+    b.type = 'button';
+    b.className = 'av-pick' + (on ? ' on' : '');
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', on);
+    b.setAttribute('aria-label', A.name);
+    b.innerHTML = avatarHTML(A.id);
+    b.onclick = () => applyMyAvatar(A.id);
+    box.appendChild(b);
+  }
+  showModal('av-modal');
+  (box.querySelector('.on') || box.firstElementChild).focus({ preventScroll: true });
+}
+function applyMyAvatar(id) {
+  $('av-modal').classList.add('hidden');
+  if (id === SAVE.avatar) return;
+  SAVE.avatar = id;
+  persist(); // envoyée en ligne avec la sauvegarde ; le classement la reprend au prochain envoi des scores
+  rememberAccount();
+  renderCurrentAccount();
+  toast(`${ico('check')} Image de profil modifiée !`, 'ok');
+}
+$('login-edit-av').onclick = () => openMyAvatarModal();
+function showLoginAvatars(on) { $('login-av').classList.toggle('hidden', !on); }
+// Demande de choisir une image (pseudo inconnu, ou compte sans image)
+function askLoginAvatar(text) {
+  // Compte connu qui n'existe plus en ligne : on passe à « Ajouter un nouveau compte », pseudo gardé
+  if (hasAccount() && loginView !== 'add') { loginView = 'add'; applyLoginView(); }
+  // Première demande : les images s'ouvrent calmement, avec un simple message.
+  // Nouveau clic sans image choisie : le cadre des images tremble en rose
+  const again = !$('login-av').classList.contains('hidden');
+  showLoginAvatars(true);
+  $('login-av').classList.remove('err');
+  if (again) { void $('login-av').offsetWidth; $('login-av').classList.add('err'); }
+  // « Mon compte » : l'explication va dans le panneau d'information sous le pseudo (il reste affiché si on reclique)
+  if (hasAccount() && (!again || !$('login-info').classList.contains('hidden'))) { loginInfo(text); loginMsg(''); }
+  else loginMsg(text, again);
+}
+// Panneau d'information sous le pseudo ('' : caché)
+function loginInfo(text) {
+  $('login-info-text').textContent = text;
+  $('login-info').classList.toggle('hidden', !text);
 }
 
 function loginMsg(text, err = false) {
@@ -255,33 +501,69 @@ $('login-form').onsubmit = async e => {
   e.preventDefault();
   const name = cleanName($('login-name').value);
   if (name.length < NAME_MIN) { $('login-name').focus(); return loginMsg(`Ton pseudo doit faire au moins ${NAME_MIN} caractères.`, true); }
-  if (!loginAvatar) { $('login-av').classList.add('err'); return loginMsg('Choisis ton image de profil sous ton pseudo.', true); }
   const key = accountKey(name);
   const go = $('login-go');
-  let existing = loginConfirm === key ? true : null;
-  if (key !== SAVE.account && existing === null) {
+  const btn = LOGIN_GO();
+  // Même compte (pseudo réécrit) : son image reste ; on n'en demande une que s'il n'en a pas
+  if (key === SAVE.account) {
+    if (!validAvatar(SAVE.avatar)) {
+      if (!loginAvatar) return askLoginAvatar('Choisis ton image de profil sous ton pseudo.');
+      SAVE.avatar = loginAvatar;
+    }
+    await login(name, true);
+    persist();
+    rememberAccount();
+    return loginDone();
+  }
+  let existing = loginConfirm === key ? true : loginNew && loginNew.key === key ? loginNew.existing : undefined;
+  if (existing === undefined) {
     go.disabled = true;
     loginMsg('Vérification du pseudo…');
     const found = await findAccount(name);
     go.disabled = false;
     if (found && found.exists) {
-      // Pas de mot de passe : un pseudo déjà pris = « c'est moi » après confirmation
+      // Pas de mot de passe : un pseudo déjà pris = « c'est moi » après confirmation. Le compte garde son image.
       loginConfirm = key;
-      return loginMsg(`Le compte « ${found.name} » existe déjà. Si c'est le tien, clique encore sur « ${hasAccount() ? 'Modifier' : "C'est parti"} » pour retrouver sa progression. Sinon, choisis un autre pseudo.`);
+      showLoginAvatars(false);
+      return loginMsg(`Le compte « ${found.name} » existe déjà. Si c'est le tien, clique encore sur « ${btn} » pour retrouver sa progression. Sinon, choisis un autre pseudo.`);
     }
-    existing = found ? false : null; // null : base injoignable
+    // Base injoignable : pas de nouveau compte. Ce pseudo est peut-être déjà pris : sa progression en ligne serait écrasée au retour d'internet
+    if (!found && globalEnabled()) return loginMsg(SWITCH_OFFLINE.replace('changer de compte', 'vérifier ce pseudo'), true);
+    existing = found ? false : null; // null : pas de base en ligne configurée (jeu en local)
+    loginNew = { key, existing };
+  }
+  // Pseudo inconnu : nouveau compte, on lui fait choisir son image
+  if (existing !== true && !loginAvatar) {
+    return askLoginAvatar(hasAccount()
+      ? `Ce pseudo n'est pas connu. Soit il y a une erreur dans le pseudo (vérifie-le), soit tu veux créer un nouveau compte : dans ce cas, choisis une image de profil, puis clique à nouveau sur « ${btn} ».`
+      : `Nouveau pseudo ! Choisis ton image de profil, puis clique sur « ${btn} ».`);
   }
   go.disabled = true;
   loginMsg('Chargement du compte…');
-  // Changement de compte : on termine d'abord d'envoyer la progression de l'ancien
-  if (hasAccount() && key !== SAVE.account) await cloudPush().catch(() => {});
-  await login(name, existing);
-  SAVE.avatar = loginAvatar; // aussi pour un compte retrouvé : l'image choisie ici remplace l'ancienne
-  persist();
+  const fail = await switchAccount(name, existing);
   go.disabled = false;
-  openScreen('menu');
+  if (fail) return loginMsg(fail, true);
+  if (existing !== true) SAVE.avatar = loginAvatar; // nouveau compte : l'image choisie ici
+  else if (!validAvatar(SAVE.avatar)) {
+    // Compte retrouvé sans image (ancienne sauvegarde) : on en demande une avant d'entrer
+    persist();
+    rememberAccount();
+    openLogin(); // la page montre maintenant ce compte
+    return openMyAvatarModal('Ce compte n\'a pas encore d\'image de profil : choisis-en une.');
+  }
+  persist();
+  rememberAccount();
+  loginDone();
 };
-$('login-name').addEventListener('input', () => { loginConfirm = null; loginMsg(''); });
+$('login-name').addEventListener('input', () => {
+  loginConfirm = null;
+  loginMsg('');
+  loginInfo('');
+  loginNew = null;
+  $('login-av').classList.remove('err');
+  // Première connexion : images toujours proposées. Changement de compte : cachées jusqu'à savoir si le pseudo est nouveau
+  showLoginAvatars(!hasAccount());
+});
 $('login-name').addEventListener('keydown', e => e.stopPropagation());
 $('login-cancel').onclick = () => openScreen('menu');
 
@@ -1051,6 +1333,7 @@ confirmButton('btn-wipeuser', 'Tout effacer', async () => {
     if (globalEnabled()) await Promise.allSettled(Object.values(BOARDS).map(B => deleteMyRows(B, SAVE.account)));
   }
   // Sur cet appareil : plus de compte, ni pseudo, ni image, ni réglages
+  forgetAccount(SAVE.account); // plus proposé sur l'écran du pseudo
   replaceSave(boardsReset ? { boardsReset } : {});
   try { for (const k of [MUTE_KEY, DIALOGUE_KEY, 'tatoune.unlockedWeapons']) localStorage.removeItem(k); } catch { /* stockage indisponible */ }
   location.reload(); // repart d'une page neuve : écran de démarrage, puis choix du pseudo
@@ -1382,13 +1665,65 @@ function restoreCornerTools() {
   for (const b of cornerTools) if (b.parentNode !== cornerHome) cornerHome.insertBefore(b, cornerNext);
 }
 $('btn-start').onclick = () => { restoreCornerTools(); armMusic(); openScreen(hasAccount() ? 'menu' : 'login'); }; // la musique du menu démarre ici, jamais avant
-openScreen('start');
+
+/* « Qui joue ? » : au lancement, si au moins deux comptes sont connus sur cet appareil (KNOWN_KEY),
+ * on choisit le compte avant l'écran « Jouer ». Le compte de la dernière connexion est en premier. */
+rememberAccount(); // compte ouvert avant que la liste des comptes existe
+const pickAtStart = knownAccounts().length >= 2;
+
+function renderPickAccounts() {
+  const box = $('pickacc-list');
+  box.innerHTML = '';
+  $('pickacc-msg').textContent = '';
+  $('pickacc-msg').classList.remove('err');
+  const list = knownAccounts().sort((a, b) => (b.key === SAVE.account) - (a.key === SAVE.account)); // le compte actuel d'abord
+  for (const A of list) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pick-card secondary';
+    b.style.setProperty('--i', box.children.length); // rang : les cartes arrivent une à une (style.css)
+    b.title = A.name; // pseudo entier au survol, s'il est coupé
+    b.innerHTML = `${avatarHTML(A.avatar)}<span class="pick-nm">${escHtml(A.name)}</span>`
+      + `<span class="pick-last">${A.key === SAVE.account ? 'Dernière connexion' : ''}</span>`; // ligne toujours là : même mise en page partout
+    b.onclick = () => pickAccount(A);
+    box.appendChild(b);
+  }
+}
+
+async function pickAccount(A) {
+  const msg = $('pickacc-msg');
+  const cards = [...$('pickacc-list').children, $('pickacc-new')];
+  const err = text => { msg.textContent = text; msg.classList.add('err'); for (const c of cards) c.disabled = false; };
+  if (A.key !== SAVE.account) {
+    for (const c of cards) c.disabled = true;
+    msg.classList.remove('err');
+    msg.textContent = 'Chargement du compte…';
+    const found = await findAccount(A.name);
+    // Hors ligne : on ne bascule pas, sinon le compte repartirait de zéro sur cet appareil
+    if (!found) return err(`${SWITCH_OFFLINE} Tu peux jouer avec le compte de la dernière connexion.`);
+    if (!found.exists) { forgetAccount(A.key); renderPickAccounts(); return err(`Le compte « ${A.name} » n'existe plus.`); }
+    const fail = await switchAccount(A.name, true);
+    if (fail) return err(`${fail} Tu peux jouer avec le compte de la dernière connexion.`);
+  }
+  goStart();
+}
+$('pickacc-new').onclick = () => openAddFromPick();
+
+// Vers l'écran « Jouer »
+function goStart() {
+  openScreen('start');
+  $('btn-start').focus();
+}
+
+openScreen(pickAtStart ? 'pickacc' : 'start');
 
 // Ouverture du jeu : écran noir (déjà affiché par la page) pendant SPLASH_MS, à compter du début du chargement de la page,
 // puis l'écran « Jouer » derrière lui apparaît
 const SPLASH_MS = 5000;
-$('start').inert = true; // ni clic, ni clavier sur « Jouer » tant qu'il est caché
-$('start').classList.add('wait'); // ses animations d'entrée attendent la fin du chargement (style.css)
+for (const id of ['start', 'pickacc']) {
+  $(id).inert = true; // ni clic, ni clavier sur « Jouer » (ou « Qui joue ? ») tant qu'il est caché
+  $(id).classList.add('wait'); // ses animations d'entrée attendent la fin du chargement (style.css)
+}
 
 // Fausse barre de chargement : 12 à 18 bonds de tailles et de moments aléatoires (avec des pauses entre eux),
 // toujours en avant, et pleine juste avant la fin
@@ -1422,16 +1757,16 @@ const SPLASH_FADE = 300; // fondu de sortie de l'écran de chargement (ms)
 setTimeout(() => {
   const sp = $('splash');
   sp.classList.add('out'); // fondu rapide vers l'écran « Jouer »
-  $('start').classList.remove('wait'); // le logo et le bouton font leur entrée pendant le fondu
-  $('start').inert = false;
-  $('btn-start').focus(); // Entrée ou Espace lance aussi
+  for (const id of ['start', 'pickacc']) { $(id).classList.remove('wait'); $(id).inert = false; } // entrée pendant le fondu
+  // Entrée ou Espace lance aussi
+  if (state === 'pickacc') $('pickacc-list').firstElementChild?.focus(); else $('btn-start').focus();
   setTimeout(() => sp.classList.add('hidden'), SPLASH_FADE);
 }, Math.max(0, SPLASH_MS - performance.now()));
 
 // Récupère la progression du compte si elle est plus récente en ligne (autre appareil)
-cloudSync().then(changed => {
+const startSync = cloudSync().then(changed => {
   syncDone = true;
-  if ((changed || state === 'menu') && SCREENS[state]) openScreen(state); // réaffiche l'écran avec la progression à jour
+  if ((changed || state === 'menu') && SCREENS[state] && state !== 'pickacc') openScreen(state); // réaffiche l'écran avec la progression à jour
 }).catch(() => { syncDone = true; /* hors ligne : on garde la progression de cet appareil */ });
 
 /* Choix de l'arme : la molette fait défiler la liste horizontalement */

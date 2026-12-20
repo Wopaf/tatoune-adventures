@@ -240,6 +240,8 @@ function onKey(code) {
   } else if (['codex', 'modeselect', 'weaponselect', 'shop', 'character', 'achievements'].includes(state)) {
     if (code === 'Escape' && !closeTopModal()) openScreen(state === 'weaponselect' ? 'modeselect' : 'menu');
     else if (state === 'weaponselect' && (code === 'ArrowLeft' || code === 'ArrowRight')) scrollWeapons(code === 'ArrowLeft' ? -1 : 1);
+  } else if (state === 'login') {
+    if (code === 'Escape') closeTopModal(); // fenêtre « Mon image de profil »
   } else if (state === 'paused') {
     if (code === 'Escape' || code === 'KeyP') setPause(false);
   } else if (state === 'levelup') {
@@ -4233,7 +4235,7 @@ function drawAmmoRing(R, reloading) {
 
 // Derrière ces écrans, le terrain ne bouge pas : inutile de le redessiner 60 fois par seconde.
 // Menus : un seul dessin à l'ouverture. Partie figée : 4 par seconde suffisent.
-const MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'achievements', 'login', 'start', 'cinematic', 'tutooffer']);
+const MENU_STATES = new Set(['menu', 'modeselect', 'weaponselect', 'shop', 'character', 'codex', 'achievements', 'login', 'start', 'pickacc', 'cinematic', 'tutooffer']);
 const FROZEN_STATES = new Set(['paused', 'levelup', 'gameover']);
 const FROZEN_REDRAW_MS = 250;
 let drawnAt = 0;

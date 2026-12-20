@@ -113,23 +113,73 @@
     <div id="start-tools" class="start-tools"></div>
   </div>
 
+  <!-- Après le chargement, si au moins deux comptes sont connus sur cet appareil : choix du compte, avant l'écran « Jouer » (menu.js) -->
+  <div id="pickacc" class="overlay hidden">
+    <div class="login-box pickacc-box">
+      <h2>Qui joue ?</h2>
+      <div id="pickacc-list" class="pickacc-list"></div>
+      <div id="pickacc-msg" class="login-msg"></div>
+      <button type="button" id="pickacc-new" class="secondary"><svg class="ico i-user"><use href="#i-user"/></svg> Nouveau joueur</button>
+    </div>
+  </div>
+
   <!-- Première connexion : choix du pseudo (= le compte, sans mot de passe) -->
   <div id="login" class="overlay hidden">
+    <!-- Première connexion : bienvenue, pseudo, image.
+         « Mon compte » (bouton « Changer » du menu) : le compte connecté et deux boutons, « Changer de compte » et
+         « Ajouter un nouveau compte » ; chacun n'affiche plus que son panneau, avec « Retour » dessous (menu.js) -->
     <form id="login-form" class="login-box" autocomplete="off">
-      <h2>Bienvenue !</h2>
-      <p class="login-text">Choisis ton pseudo pour commencer. C'est ton compte : il apparaîtra dans le classement.
-        Sur un autre appareil, retape le même pseudo pour retrouver ton compte.</p>
-      <input id="login-name" maxlength="16" placeholder="Ton pseudo" spellcheck="false">
-      <!-- Image de profil : tête d'un personnage ou picto (avatars.js) -->
-      <div id="login-av" class="login-av">
-        <div class="login-av-label">Choisis ton image de profil</div>
-        <div id="login-avatars" class="login-avatars" role="radiogroup" aria-label="Image de profil"></div>
+      <h2 id="login-title">Bienvenue !</h2>
+      <p id="login-text" class="login-text"></p>
+
+      <!-- Compte connecté : son image, son pseudo, et le bouton pour changer d'image -->
+      <section id="login-current" class="login-sec hidden">
+        <div class="login-av-label">Actuellement connecté en tant que</div>
+        <!-- Même carte que sur « Qui joue ? », mais fixe : seul « Modifier mon image » se clique -->
+        <div class="pick-card cur-card">
+          <span id="login-cur-av"></span>
+          <span id="login-cur-name" class="pick-nm"></span>
+          <button type="button" id="login-edit-av" class="secondary">Modifier mon image</button>
+        </div>
+      </section>
+
+      <!-- Accueil de « Mon compte » : un bouton par panneau (« Changer de compte » caché sans compte connu) -->
+      <div id="login-home" class="login-home hidden">
+        <button type="button" id="login-to-switch"><svg class="ico i-users"><use href="#i-users"/></svg> Changer de compte</button>
+        <button type="button" id="login-to-add"><svg class="ico i-plus"><use href="#i-plus"/></svg> Ajouter un nouveau compte</button>
       </div>
-      <div id="login-msg" class="login-msg"></div>
-      <div class="login-btns">
-        <button type="button" id="login-cancel" class="secondary hidden">Annuler</button>
-        <button type="submit" id="login-go" class="big"><svg class="ico i-play"><use href="#i-play"/></svg> C'est parti</button>
-      </div>
+
+      <!-- Changer de compte : comptes connus sur cet appareil -->
+      <section id="login-known" class="login-known hidden">
+        <div class="login-sub">Comptes connus sur cet appareil</div>
+        <div id="login-known-list" class="login-known-list"></div>
+        <!-- Mode « retirer » : une poubelle apparaît dans chaque carte de compte (menu.js) -->
+        <button type="button" id="login-forget" class="secondary"><svg class="ico i-trash-2"><use href="#i-trash-2"/></svg> <span>Retirer un compte</span></button>
+      </section>
+
+      <!-- Pseudo et bouton ensemble ; les images de profil s'ouvrent dessous pour un nouveau pseudo -->
+      <section id="login-entry" class="login-entry">
+          <p id="login-add-help" class="login-help hidden">Tu as déjà un compte ? Entre ton pseudo pour le retrouver.<br>
+            Sinon, choisis un nouveau pseudo pour créer un compte.</p>
+          <div class="login-entry-row">
+            <input id="login-name" maxlength="16" placeholder="Ton pseudo" spellcheck="false">
+            <button type="submit" id="login-go" class="big"><svg class="ico i-play"><use href="#i-play"/></svg> C'est parti</button>
+          </div>
+          <!-- Pseudo inconnu (« Mon compte ») : explication dans un petit panneau, picto à gauche (menu.js) -->
+          <div id="login-info" class="login-info hidden" role="status">
+            <svg class="ico i-info"><use href="#i-info"/></svg>
+            <span id="login-info-text"></span>
+          </div>
+          <!-- Image de profil : tête d'un personnage ou picto (avatars.js) -->
+          <div id="login-av" class="login-av">
+            <div class="login-av-label">Choisis ton image de profil</div>
+            <div id="login-avatars" class="login-avatars" role="radiogroup" aria-label="Image de profil"></div>
+          </div>
+          <div id="login-msg" class="login-msg"></div>
+      </section>
+
+      <button type="button" id="login-back" class="secondary hidden"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour</button>
+      <button type="button" id="login-cancel" class="secondary hidden"><svg class="ico i-arrow-left"><use href="#i-arrow-left"/></svg> Retour au menu</button>
     </form>
   </div>
 
@@ -551,6 +601,35 @@
   </div>
 
   <!-- Fenêtre : choix du chapeau (page Personnages) -->
+  <!-- Fenêtre : nouvelle image de profil du compte connecté (écran « Mon compte », menu.js) -->
+  <div id="av-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="av-modal-title">
+    <div class="modal-box av-modal-box">
+      <header class="modal-head">
+        <h3 id="av-modal-title">Mon image de profil</h3>
+        <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
+      </header>
+      <p id="av-modal-note" class="modal-note">Clique sur ta nouvelle image.</p>
+      <div id="av-modal-list" class="login-avatars" role="radiogroup" aria-label="Image de profil"></div>
+    </div>
+  </div>
+
+  <!-- Fenêtre : confirmation pour retirer un compte de la liste de cet appareil (écran « Mon compte », menu.js) -->
+  <div id="forget-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="forget-title">
+    <div class="modal-box forget-box">
+      <header class="modal-head">
+        <h3 id="forget-title">Retirer un compte</h3>
+        <button class="modal-close secondary" title="Fermer (Échap)"><svg class="ico i-x"><use href="#i-x"/></svg></button>
+      </header>
+      <div id="forget-who" class="forget-who"></div>
+      <p class="forget-text">Voulez-vous retirer ce compte des comptes connus sur cet ordinateur ?<br>
+        Ce compte ne sera pas supprimé et il conservera toute sa progression.</p>
+      <div class="forget-btns">
+        <button type="button" id="forget-no" class="secondary">Annuler</button>
+        <button type="button" id="forget-yes"><svg class="ico i-trash-2"><use href="#i-trash-2"/></svg> Retirer</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Essai d'un réticule (boutique) -->
   <div id="ret-test-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ret-test-title">
     <div class="modal-box ret-test-box">

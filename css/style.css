@@ -112,12 +112,12 @@ button:disabled:where(:not(.rack-item)), button:disabled:hover:where(:not(.rack-
   transform: skewX(-12deg); box-shadow: none; text-shadow: none;
 }
 /* Reflet qui traverse le bouton au survol (boutons d'action seulement, pas les tuiles ni les cartes) */
-:is(.btns button, #pausebtn, #reroll, #dlg-skip, .tc-start, .tuto-finish, .sd-buy, .upg-open, .login-btns button)::after {
+:is(.btns button, #pausebtn, #reroll, #dlg-skip, .tc-start, .tuto-finish, .sd-buy, .upg-open, #login-go)::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(105deg, transparent 0 38%, rgba(255, 255, 255, .5) 50%, transparent 62% 100%) no-repeat;
   background-size: 260% 100%; background-position: 120% 0;
 }
-:is(.btns button, #pausebtn, #reroll, #dlg-skip, .tc-start, .tuto-finish, .sd-buy, .upg-open, .login-btns button):hover:not(:disabled)::after { animation: neonSweep .7s var(--snap) both; }
+:is(.btns button, #pausebtn, #reroll, #dlg-skip, .tc-start, .tuto-finish, .sd-buy, .upg-open, #login-go):hover:not(:disabled)::after { animation: neonSweep .7s var(--snap) both; }
 .btns { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
 :where(button)::before, :where(button)::after { border-radius: inherit; } /* reflets et fonds des boutons */
 /* Éléments qui ressemblent à des boutons : même arrondi */
@@ -689,7 +689,7 @@ body :is(
 #login-name {
   width: 100%; padding: 14px 18px; font: 800 24px var(--font); color: #fff; text-align: center;
   background: var(--black); border: 3px solid var(--accent); outline: none; transform: skewX(-8deg);
-  box-shadow: 6px 6px 0 var(--pink);
+  box-shadow: none; /* plus de bord rose décalé */
 }
 #login-name:focus { border-color: var(--accent); }
 .login-msg { min-height: 20px; text-align: center; font: italic 700 13px var(--font); color: var(--accent-text); }
@@ -4110,6 +4110,99 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 .login-av.err { border-color: var(--pink); box-shadow: 0 0 18px color-mix(in srgb, var(--pink) 45%, transparent), inset 0 -3px 0 var(--pink); animation: pcShake .4s; }
 .login-av.err .login-av-label { color: var(--pink-soft); }
 
+/* Écran du compte (changement de compte) : trois zones encadrées, le compte connecté,
+ * les comptes connus sur cet appareil, puis l'ajout d'un nouveau compte */
+.login-sec, .login-box.switching :is(.login-known, .login-entry) {
+  width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 16px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, #0a0e22), #0a0e22 80%);
+}
+#login-form.switching { width: min(720px, 94vw); } /* page « Mon compte » : panneaux plus larges */
+/* Compte connecté : sans fond ni contour, une carte comme sur « Qui joue ? » (clic : nouvelle image) */
+.login-box.switching #login-current { width: min(420px, 100%); padding: 0; background: none; border-color: transparent; }
+#login-cur-av { display: contents; }
+/* Carte fixe (pas un bouton) : l'allure d'une carte de compte, sans mouvement au survol */
+.cur-card {
+  position: relative; background: rgba(9, 12, 30, .8); color: var(--cyan-soft);
+  border: 2px solid var(--accent); border-radius: var(--btn-radius);
+  box-shadow: 0 0 5px rgba(31, 107, 255, .4), inset 0 0 6px rgba(31, 107, 255, .18);
+  font: italic 800 16px var(--font); text-transform: uppercase; letter-spacing: .5px;
+}
+#login-current .cur-card { width: 100%; animation: none; } /* même largeur que les boutons dessous ; pas l'arrivée une à une des cartes de compte */
+#login-current .cur-card:hover { transform: skewX(-6deg); }
+/* « Modifier mon image » : petit bouton dans la carte ; il penche déjà avec elle */
+#login-edit-av, #login-edit-av:is(:hover, :active) { transform: none; font-size: 10px; padding: 4px 10px; }
+/* Pseudo et bouton dans un même panneau. Première connexion : l'un sous l'autre ; changement de compte : côte à côte */
+.login-entry { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.login-entry-row { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.login-box.switching .login-entry-row { flex-direction: row; gap: 12px; }
+.login-box.switching .login-entry-row #login-name { flex: 1; min-width: 0; }
+.login-box.switching #login-go { flex: none; font-size: 15px; padding: 10px 16px; }
+/* Fenêtre « Mon image de profil » */
+.av-modal-box { width: min(520px, 100%); align-items: center; }
+/* Images ouvertes dans une zone déjà encadrée : pas de second cadre */
+.login-sec .login-av, .login-box.switching .login-av { padding: 4px 0 0; border: 0; background: none; box-shadow: none; }
+.login-sec .login-av.err, .login-box.switching .login-av.err { box-shadow: none; }
+.login-sub { font: italic 700 12px var(--font); color: var(--mute); }
+/* Panneau d'information (pseudo inconnu) : picto à gauche, texte à droite */
+.login-info {
+  width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, #0a0e22);
+  font: italic 600 13px var(--font); color: var(--ink-soft); line-height: 1.45; text-align: left;
+}
+.login-info .ico { flex: none; margin: 1px 0 0; font-size: 18px; color: var(--accent-text); }
+.login-help { text-align: center; font: italic 600 13px var(--font); color: var(--ink-soft); line-height: 1.5; }
+.login-box.switching #login-name { font-size: 20px; padding: 10px 16px; }
+
+/* Comptes de cet appareil (écran du pseudo) : un bouton par compte, une croix pour l'oublier */
+.login-known { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.login-known-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.login-box.switching .login-known { background: none; border-color: transparent; gap: 20px; } /* panneau « Changer de compte » : sans fond ni contour */
+/* Passage d'une vue à l'autre de « Mon compte » : fondu qui remonte légèrement */
+@keyframes loginViewIn { from { opacity: 0; translate: 0 14px; } }
+#login-form.view-in { animation: loginViewIn .28s ease-out; }
+@media (prefers-reduced-motion: reduce) { #login-form.view-in { animation: none; } }
+#login-msg:empty { display: none; } /* pas de message : pas de place vide en bas du panneau */
+/* Accueil de « Mon compte » : deux grands boutons l'un sous l'autre */
+.login-home { width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; } /* « Changer de compte », puis « Ajouter un nouveau compte » dessous */
+.login-home button { width: 100%; padding: 14px 18px; font-size: 16px; }
+#login-cancel { width: min(420px, 100%); padding: 14px 18px; font-size: 16px; } /* même taille que les deux boutons du dessus */
+#login-forget { font-size: 11px; padding: 4px 12px; } /* sous les cartes, centré */
+/* Mode « retirer » : poubelle rose dans chaque bouton de compte */
+.pick-card .known-trash { visibility: hidden; display: inline-flex; align-items: center; gap: 4px; color: var(--pink-soft); } /* place gardée : la carte ne bouge pas */
+.login-known.removing .known-trash { visibility: visible; }
+.login-known.removing .known-go { border-color: var(--pink); }
+/* Fenêtre de confirmation */
+.forget-box { width: min(460px, 100%); align-items: center; text-align: center; }
+.forget-who { display: flex; align-items: center; gap: 10px; font: 800 18px var(--font); color: #fff; }
+.forget-text { font: italic 600 14px var(--font); color: var(--ink-soft); line-height: 1.5; }
+.forget-btns { display: flex; gap: 12px; }
+:is(.forget-box, .av-modal-box) .modal-head { align-self: stretch; } /* titre à gauche, croix en haut à droite (la boîte centre le reste) */
+
+/* Choix du compte au lancement (« Qui joue ? ») : une carte par compte de cet appareil */
+#pickacc { justify-content: center; }
+.pickacc-box { width: min(780px, 94vw); }
+/* Rangées de 4 cartes au plus (moins si l'écran est étroit), alignées à gauche */
+.pickacc-list { width: min(722px, 100%); display: grid; grid-template-columns: repeat(auto-fill, 170px); justify-content: start; gap: 14px; }
+.pick-card { /* toutes les cartes à la même taille, quel que soit le pseudo */
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  width: 170px; height: 170px; padding: 12px 14px; flex: none;
+}
+/* L'image n'ajoute pas son propre biais : elle penche avec la carte, parallèle à ses bords (sa tête reste droite) */
+.pick-card .avatar { width: 64px; height: 64px; font-size: 32px; border-radius: 14px; transform: none; }
+.pick-card .pick-nm { font: 800 16px var(--font); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-card .pick-last { position: absolute; left: 8px; right: 8px; bottom: 12px; justify-content: center; text-align: center; font: italic 700 8px var(--font); letter-spacing: .6px; text-transform: uppercase; color: var(--mute); }
+/* Mention en bas de la carte, hors du centrage : image et pseudo restent centrés verticalement sur toutes les cartes */
+.pick-card:disabled { opacity: .6; }
+/* Cartes moins penchées que les autres boutons (-6° au lieu de -12°) ; la tête dans l'image se redresse d'autant */
+.pick-card, .pick-card:disabled, .pick-card:disabled:hover { transform: skewX(-6deg); } /* aussi pendant le chargement du compte (cartes désactivées, souris dessus) */
+.pick-card:hover:not(:disabled) { transform: skewX(-6deg) translateY(-2px); }
+.pick-card:active:not(:disabled) { transform: skewX(-6deg) translateY(1px); }
+.pick-card .avatar > * { transform: skewX(6deg); }
+/* Les cartes arrivent une à une (--i : rang de la carte, menu.js), après l'entrée de la boîte */
+.pick-card { animation: cardIn .45s var(--pop) backwards; animation-delay: calc(.25s + var(--i, 0) * .12s); }
+
 /* Classement Survivor : image de profil à gauche du pseudo */
 .sb-row.has-av .sb-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sb-row.has-av .sb-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4128,7 +4221,7 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 .splash { position: fixed; inset: 0; z-index: 95; background: #000; display: grid; place-items: center; } /* noir dès la première image : pas de fondu d'entrée */
 .splash.out { opacity: 0; pointer-events: none; transition: opacity .3s ease-out; } /* fondu de sortie (SPLASH_FADE, menu.js) */
 /* Écran « Jouer » caché derrière le chargement : ses animations d'entrée restent figées au départ, puis se lancent au fondu */
-#start.wait, #start.wait * { animation-play-state: paused !important; }
+#start.wait, #start.wait *, #pickacc.wait, #pickacc.wait * { animation-play-state: paused !important; }
 .splash-logo { width: min(420px, 38vw); max-height: 36vh; object-fit: contain; user-select: none; } /* au centre de l'écran */
 .splash-msg { /* juste au-dessus de la barre de chargement : picto à gauche du texte */
   position: absolute; left: 50%; bottom: 100px; translate: -50% 0;
