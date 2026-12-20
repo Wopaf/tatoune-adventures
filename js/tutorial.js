@@ -39,8 +39,10 @@ function tutoPickup(kind, d, a) {
 const TUTO_STEPS = [
   {
     title: 'Se déplacer',
-    intro: `Voici Tatoune, au milieu de l'écran. Pour le faire marcher, utilise les touches
-      <kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> ou les flèches du clavier.<br>Essaie d'aller <b>en haut, en bas, à gauche et à droite</b>.`,
+    get intro() {
+      return `Voici Tatoune, au milieu de l'écran. Pour le faire marcher, ${ctl(`utilise les touches
+      <kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> ou les flèches du clavier`, 'utilise le <b>joystick gauche</b> (ou la croix)')}.<br>Essaie d'aller <b>en haut, en bas, à gauche et à droite</b>.`;
+    },
     text: 'Va dans les 4 directions :',
     say: 'Bouge un peu, que je voie !',
     start(t) { t.lx = player.x; t.ly = player.y; t.d = { up: 0, down: 0, left: 0, right: 0 }; },
@@ -61,10 +63,16 @@ const TUTO_STEPS = [
   },
   {
     title: 'Viser',
-    intro: `Le <b>viseur</b> suit ta souris : bouge la souris pour viser.<br>
-      Pour tirer, <b>reste appuyé sur le clic gauche</b>.<br>
-      Trois Mini Valentin en carton sont apparus. Ils ne bougent pas : vise-les et détruis-les tous les trois !`,
-    text: 'Vise avec la souris et reste appuyé sur le clic gauche pour tirer. Détruis les 3 cibles immobiles.',
+    get intro() {
+      return ctl(`Le <b>viseur</b> suit ta souris : bouge la souris pour viser.<br>
+      Pour tirer, <b>reste appuyé sur le clic gauche</b>.<br>`, `Le <b>viseur</b> tourne autour de Tatoune : vise avec le <b>joystick droit</b>.<br>
+      Pour tirer, <b>reste appuyé sur <kbd>R2</kbd></b> (ou <kbd>R1</kbd>).<br>`)
+        + 'Trois Mini Valentin en carton sont apparus. Ils ne bougent pas : vise-les et détruis-les tous les trois !';
+    },
+    get text() {
+      return ctl('Vise avec la souris et reste appuyé sur le clic gauche pour tirer.', 'Vise avec le joystick droit et reste appuyé sur <kbd>R2</kbd> pour tirer.')
+        + ' Détruis les 3 cibles immobiles.';
+    },
     say: 'Vise bien, ils ne bougent pas !',
     start(t) {
       t.foes = [];
@@ -75,9 +83,11 @@ const TUTO_STEPS = [
   },
   {
     title: 'Cibles en mouvement',
-    intro: `Bravo ! Maintenant, trois clones vont <b>marcher vers toi</b>, doucement.<br>
-      Vise-les avec la souris et tire avant qu'ils ne te touchent.
-      S'ils arrivent trop près, recule avec <kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> tout en tirant !`,
+    get intro() {
+      return `Bravo ! Maintenant, trois clones vont <b>marcher vers toi</b>, doucement.<br>
+      Vise-les ${ctl('avec la souris', 'avec le joystick droit')} et tire avant qu'ils ne te touchent.
+      S'ils arrivent trop près, recule ${ctl('avec <kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd>', 'avec le joystick gauche')} tout en tirant !`;
+    },
     text: 'Détruis les 3 clones qui avancent. Tu peux reculer en tirant.',
     say: 'Ils arrivent, vise-les !',
     start(t) {
@@ -126,7 +136,10 @@ const TUTO_STEPS = [
   {
     // Pas de fiche : la consigne s'affiche en même temps que les cartes d'atouts (tutoBeforeLevelUp)
     title: 'Choisir un atout',
-    text: 'Tu as gagné un niveau ! Lis les 3 cartes et clique sur celle que tu préfères (ou touches <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>). Ton atout te rend plus fort jusqu\'à la fin de la partie.',
+    get text() {
+      return 'Tu as gagné un niveau ! Lis les 3 cartes et ' + ctl('clique sur celle que tu préfères (ou touches <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>)',
+        'choisis celle que tu préfères avec le joystick gauche, puis appuie sur <kbd>A</kbd>') + '. Ton atout te rend plus fort jusqu\'à la fin de la partie.';
+    },
     say: 'Choisis bien ton atout !',
     noIntro: true,
     start(t) { t.n = upgradeCount(); },
@@ -152,9 +165,11 @@ const TUTO_STEPS = [
   },
   {
     title: 'Mode Automatique',
-    intro: `Tu peux aussi laisser Tatoune <b>viser et tirer tout seul</b> : appuie sur <kbd>T</kbd>.<br>
+    get intro() {
+      return `Tu peux aussi laisser Tatoune <b>viser et tirer tout seul</b> : appuie sur <kbd>T</kbd>.<br>
       Il vise alors l'ennemi le plus proche et tire en continu : tu n'as plus qu'à te déplacer.<br>
-      Active le Mode Automatique, laisse-le détruire les 2 cibles, puis <b>rappuie sur T</b> pour revenir à la visée avec la souris.`,
+      Active le Mode Automatique, laisse-le détruire les 2 cibles, puis <b>rappuie sur <kbd>T</kbd></b> pour revenir à la visée ${ctl('avec la souris', 'au joystick droit')}.`;
+    },
     text: '',
     say: 'Laisse Tatoune viser !',
     start(t) {
@@ -170,8 +185,8 @@ const TUTO_STEPS = [
       $('tuto-text').innerHTML = [
         'Appuie sur <kbd>T</kbd> pour activer le Mode Automatique.',
         'Mode Automatique activé ! Tatoune tire tout seul : laisse-le détruire les 2 cibles.',
-        'Bravo ! Rappuie sur <kbd>T</kbd> pour revenir à la visée avec la souris.',
-        'Tu es revenu à la visée avec la souris.',
+        `Bravo ! Rappuie sur <kbd>T</kbd> pour revenir à la visée ${ctl('avec la souris', 'au joystick droit')}.`,
+        `Tu es revenu à la visée ${ctl('avec la souris', 'au joystick droit')}.`,
       ][t.phase];
       return t.phase === 1 ? 1 / 3 + (1 / 3) * (1 - tutoAlive(t) / t.n) : t.phase / 3;
     },
@@ -244,7 +259,7 @@ const TUTO_STEPS = [
     intro: `Tu connais maintenant tout l'essentiel !<br>
       En mode Histoire, les vagues de clones deviennent de plus en plus fortes, et des <b>boss</b> arrivent toutes les 5 vagues.<br>
       Avec les <b>pièces</b> gagnées, achète de nouvelles armes et des améliorations dans la Boutique et la page Personnages.`,
-    text: 'Tu es prêt ! Clique sur « Terminer le didacticiel » pour choisir ton mode de jeu.',
+    get text() { return `Tu es prêt ! ${ctl('Clique sur', 'Choisis')} « Terminer le didacticiel » pour choisir ton mode de jeu.`; },
     say: 'Tu es prêt, Tatoune !',
     allyFire: true,
     final: true,
@@ -289,6 +304,14 @@ function tutoGo(i) {
   state = 'tutointro';
   showOnly(tutoIntro);
   $('ti-go').focus({ preventScroll: true });
+}
+
+// Passage clavier ↔ manette (gamepad.js) : les consignes affichées changent de touches
+function tutoRefreshTexts() {
+  if (!G || !G.tuto || G.tuto.step < 0) return;
+  const st = TUTO_STEPS[G.tuto.step];
+  if (state === 'tutointro' && st.intro) $('ti-text').innerHTML = st.intro;
+  if (st.text) $('tuto-text').innerHTML = st.text + (st.extra ? st.extra() : '');
 }
 
 // Fiche lue : l'étape commence

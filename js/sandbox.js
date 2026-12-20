@@ -145,6 +145,7 @@ function sbMoveInput() {
   if (keys.KeyS || keys.ArrowDown) my += 1;
   if (keys.KeyA || keys.ArrowLeft) mx -= 1;
   if (keys.KeyD || keys.ArrowRight) mx += 1;
+  if (!mx && !my) { mx = PAD.move.x; my = PAD.move.y; } // manette (gamepad.js)
   const len = Math.hypot(mx, my);
   if (len > 1) { mx /= len; my /= len; }
   return { mx, my, len };
@@ -755,7 +756,7 @@ function drawTrainingOverlay() {
     ctx.fillText(v, x + w - 14, ly);
   });
   ctx.font = `600 12px ${SB_FONT}`; ctx.fillStyle = 'rgba(199,208,242,0.75)'; ctx.textAlign = 'right';
-  ctx.fillText('X : remettre à zéro · Espace : gadget · R : recharger', x + w, y + h + 16);
+  ctx.fillText(ctl('X : remettre à zéro · Espace : gadget · R : recharger', 'B : remettre à zéro · A : gadget · X : recharger'), x + w, y + h + 16);
   ctx.restore();
   sbFadeOverlay();
   sbPromptUi();

@@ -172,7 +172,7 @@ function toggleAutoAim() {
   persist();
 }
 function toggleMouseMove() {
-  if (!autoAim) return;
+  if (!autoAim || padMode()) return; // pas de Déplacement Souris à la manette (gamepad.js)
   setMouseMove(!mouseMove);
   SAVE.mouseMove = mouseMove;
   persist();
@@ -180,7 +180,7 @@ function toggleMouseMove() {
 
 // Déplacement Souris : bouton à gauche du Mode Automatique, touche Y
 function setMouseMove(on) {
-  mouseMove = on && autoAim;
+  mouseMove = on && autoAim && !padMode(); // coupé en mode manette (gamepad.js)
   const b = $('movemode');
   b.classList.toggle('on', mouseMove);
   b.setAttribute('aria-pressed', mouseMove);
@@ -718,7 +718,7 @@ const LEVELUP_LOCK = 500; // ms : délai de sécurité avant de pouvoir choisir 
 let levelUpLockUntil = 0;
 function startChoices(list, sub) {
   currentChoices = list;
-  $('lu-sub').innerHTML = sub;
+  $('lu-sub').innerHTML = padMode() ? sub.replace(/\s*\(touches 1, 2, 3\)/, '') : sub; // manette : pas de touches 1, 2, 3
   ui.choices.innerHTML = '';
   ui.choices.classList.toggle('cats', levelUpCat === 'pick');
   // Délai de sécurité : les cartes ne réagissent qu'après LEVELUP_LOCK
@@ -727,7 +727,7 @@ function startChoices(list, sub) {
   setTimeout(() => ui.choices.classList.remove('locked'), LEVELUP_LOCK);
   // Relance : inutile si la catégorie choisie n'a pas d'autres atouts à proposer
   const stuck = levelUpCat && levelUpCat !== 'pick' && availableUpgrades(levelUpCat).length <= list.length;
-  ui.reroll.innerHTML = `${ico('dices')} Relancer (${G.rerolls}) [R]`;
+  ui.reroll.innerHTML = `${ico('dices')} Relancer (${G.rerolls}) <kbd class="pad-only">R</kbd>`; // X, seulement en mode manette
   ui.reroll.disabled = G.rerolls <= 0 || stuck;
 }
 
@@ -983,6 +983,7 @@ function updatePlayer(dt) {
   if (keys.KeyS || keys.ArrowDown) my += 1;
   if (keys.KeyA || keys.ArrowLeft) mx -= 1;   // Q sur AZERTY
   if (keys.KeyD || keys.ArrowRight) mx += 1;
+  if (!mx && !my) { mx = PAD.move.x; my = PAD.move.y; } // manette : joystick gauche (gamepad.js)
   // Déplacement Souris : joystick virtuel. Le clic pose le centre du joystick là où est le curseur ;
   // glisser (clic maintenu) donne la direction et la vitesse, où que l'on soit à l'écran.
   const mm = G.mm || (G.mm = { vx: 0, vy: 0, ang: null, spd: 0 });
@@ -3673,9 +3674,9 @@ function drawPlayer() {
   if (ay >= -0.3) drawGun();
   ctx.globalAlpha = 1;
 
-  // Barre de rechargement au-dessus de la tête
+  // Barre de rechargement au-dessus de la tête (pas en mode manette : le petit chargeur à côté du personnage la montre, gamepad.js)
   const top = player.y - r * (equippedHat() ? 2.2 : 1.45) - 8; // au-dessus du chapeau s'il y en a un
-  if (player.reloadT > 0) {
+  if (player.reloadT > 0 && !padMode()) {
     const w = 46, h = 6;
     const x = player.x - w / 2;
     const k = 1 - player.reloadT / player.reloadDur;
@@ -4135,6 +4136,8 @@ function render() {
   if (G.sandbox) { drawTrainingOverlay(); hideCats(); } // compteur de DPS, fondu de changement de salle (sandbox.js)
   else drawCats(); // les deux chats, en bas à gauche (sur leur propre canvas, au-dessus du vignetage)
   drawJoystick(); // Déplacement Souris : joystick virtuel sous le curseur
+  drawPadAimLine(); // mode manette : tracé du personnage vers le viseur (gamepad.js)
+  drawPadAmmo();    // mode manette : petit chargeur en haut à droite du personnage (gamepad.js)
   drawReticle(); // en dernier : au-dessus de tout
   // Fin de partie : fondu au noir avant le repère de Valentin
   if (G.outroFade) {
@@ -4173,6 +4176,7 @@ function drawJoystick() {
 
 function drawReticle() {
   if (state !== 'playing') return;
+  if (padMode() && !autoAim && !PAD.lock) return; // manette : viseur seulement quand le tracé a accroché un ennemi (gamepad.js)
   let x = mouse.x, y = mouse.y, locked = false;
   if (autoAim) {
     const t = G.aimTarget;
@@ -4192,6 +4196,7 @@ function drawReticle() {
 
   ctx.save();
   ctx.translate(x, y);
+  if (padMode()) ctx.scale(PAD_RETICLE_SCALE, PAD_RETICLE_SCALE); // manette : viseur plus gros (gamepad.js)
   if (locked) ctx.rotate(Math.PI / 4 + G.time * 1.5);
   ctx.lineCap = 'round';
   ctx.globalAlpha = reloading ? 0.55 : 1;
@@ -4201,7 +4206,7 @@ function drawReticle() {
   ctx.globalAlpha = 1;
 
   if (locked) ctx.rotate(-(Math.PI / 4 + G.time * 1.5)); // l'anneau du chargeur ne tourne pas
-  drawAmmoRing(5 + Math.min(4, spread * 10) + arm + 8, reloading);
+  if (!padMode()) drawAmmoRing(5 + Math.min(4, spread * 10) + arm + 8, reloading); // manette : chargeur près du personnage (drawPadAmmo)
   ctx.restore();
 }
 
@@ -4250,6 +4255,7 @@ function frame(now) {
   let dt = (now - last) / 1000;
   last = now;
   if (dt > 0.05) dt = 0.05;
+  padPoll(dt); // manette (gamepad.js)
   if (state === 'playing') update(dt);
   else if (state === 'dying') updateDeath(dt); // death.js
   if (needsDraw(now)) {

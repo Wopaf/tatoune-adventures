@@ -472,7 +472,7 @@
     <canvas id="cine-canvas"></canvas>
     <div class="cine-bar top"></div>
     <div class="cine-bar bottom"><p id="cine-text" class="cine-text"></p></div>
-    <button id="cine-skip" class="cine-skip" type="button">Passer <kbd>Échap</kbd></button>
+    <button id="cine-skip" class="cine-skip" type="button">Passer <kbd data-pad="B">Échap</kbd></button>
     <button id="cine-next" class="cine-skip cine-next hidden" type="button"><span id="cine-next-label">Suivant</span> <kbd>Espace</kbd></button>
   </div>
 
@@ -497,7 +497,8 @@
       <div id="dlg-name" class="dlg-name left">Tatoune</div>
       <div id="dlg-text" class="dlg-text"></div>
       <div class="dlg-foot">
-        <div class="dlg-hint">Clic, Espace ou Entrée pour continuer</div>
+        <div class="dlg-hint" data-pad-html="<kbd>A</kbd> pour continuer · <kbd data-pad=&quot;B&quot;>B</kbd> pour passer">Clic, Espace ou Entrée pour continuer</div>
+        <kbd class="pad-only dlg-skip-key" data-pad="B">Échap</kbd>
         <button id="dlg-skip" class="secondary">Passer <svg class="ico i-skip-forward"><use href="#i-skip-forward"/></svg></button>
       </div>
     </div>
@@ -745,7 +746,7 @@
       <div id="slot-msg" class="slot-msg" role="status"></div>
       <div class="slot-controls">
         <div id="slot-bets" class="slot-bets"></div>
-        <span class="slot-hint">Levier : clic ou <kbd>Espace</kbd></span>
+        <span class="slot-hint" data-pad-html="Levier : choisis-le puis <kbd>A</kbd>">Levier : clic ou <kbd>Espace</kbd></span>
       </div>
       <div class="slot-net">
         <div><span>Balance de la partie</span><b id="slot-net-run">0</b></div>
@@ -811,6 +812,7 @@
   <script src="js/enemies.js"></script>
   <script src="js/upgrades.js"></script>
   <script src="js/pickups.js"></script>
+  <script src="js/gamepad.js"></script>
   <script src="js/game.js"></script>
   <script src="js/death.js"></script>
   <script src="js/companion.js"></script>

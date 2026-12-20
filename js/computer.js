@@ -135,6 +135,7 @@ function pcLogin() {
       <div class="pc-sub">Entrez le code d'accès à 6 chiffres</div>
       <div class="pc-slots" id="pc-slots">${'<span></span>'.repeat(6)}</div>
       <input id="pc-input" class="pc-input" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Code à 6 chiffres">
+      <div class="pc-keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'del', 0].map(d => `<button type="button" class="pc-btn pc-key" data-d="${d}">${d === 'del' ? '⌫' : d}</button>`).join('')}</div>
       <div class="pc-msg" id="pc-msg"></div>
       <div class="pc-tries" id="pc-tries"></div>
       <button id="pc-ok" class="pc-btn">Valider</button>
@@ -148,6 +149,12 @@ function pcLogin() {
   showTries();
   paint();
   input.oninput = () => { input.value = input.value.replace(/\D/g, '').slice(0, 6); paint(); };
+  // Pavé de chiffres, affiché seulement en mode manette (gamepad.js)
+  for (const k of box.querySelectorAll('.pc-key')) k.onclick = e => {
+    e.stopPropagation();
+    input.value = k.dataset.d === 'del' ? input.value.slice(0, -1) : (input.value + k.dataset.d).slice(0, 6);
+    paint();
+  };
   box.onclick = () => input.focus();
   const submit = () => {
     if (!input.isConnected) { pcDesktopKeys(); return; } // fenêtre fermée ou remplacée
@@ -657,7 +664,7 @@ function pcSnake() {
     if (h.x < 0 || h.y < 0 || h.x >= COLS || h.y >= ROWS || snake.some(p => p.x === h.x && p.y === h.y)) {
       over = true;
       if (score > (SAVE.snakeBest || 0)) { SAVE.snakeBest = score; persist(); $('sn-best').textContent = 'Record : ' + score; }
-      $('sn-msg').textContent = `Perdu ! Score : ${score}. Espace ou « Rejouer » pour recommencer.`; $('sn-msg').className = 'pc-game-msg bad';
+      $('sn-msg').textContent = `Perdu ! Score : ${score}. ${ctl('Espace', 'A')} ou « Rejouer » pour recommencer.`; $('sn-msg').className = 'pc-game-msg bad';
       draw();
       return;
     }
@@ -672,7 +679,7 @@ function pcSnake() {
     snake = [{ x: 8, y: 8 }, { x: 7, y: 8 }, { x: 6, y: 8 }];
     dir = next = { x: 1, y: 0 }; score = 0; over = false;
     $('sn-score').textContent = 'Score : 0';
-    $('sn-msg').textContent = 'Flèches ou ZQSD pour diriger le serpent'; $('sn-msg').className = 'pc-game-msg';
+    $('sn-msg').textContent = ctl('Flèches ou ZQSD', 'Croix ou joystick gauche') + ' pour diriger le serpent'; $('sn-msg').className = 'pc-game-msg';
     place(); draw();
     pcLater(step, 400);
   };
