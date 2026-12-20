@@ -4183,8 +4183,8 @@ body:has(.overlay.page:not(.hidden)) #fullscreen.open:not(:hover) { transform: s
 /* Choix du compte au lancement (« Qui joue ? ») : une carte par compte de cet appareil */
 #pickacc { justify-content: center; }
 .pickacc-box { width: min(780px, 94vw); }
-/* Rangées de 4 cartes au plus (moins si l'écran est étroit), alignées à gauche */
-.pickacc-list { width: min(722px, 100%); display: grid; grid-template-columns: repeat(auto-fill, 170px); justify-content: start; gap: 14px; }
+/* Rangées de 4 cartes au plus. Moins de 4 cartes : centrées (auto-fit retire les colonnes vides) ; au-delà, les lignes suivantes partent de la gauche de la grille */
+.pickacc-list { width: min(722px, 100%); display: grid; grid-template-columns: repeat(auto-fit, 170px); justify-content: center; gap: 14px; }
 .pick-card { /* toutes les cartes à la même taille, quel que soit le pseudo */
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   width: 170px; height: 170px; padding: 12px 14px; flex: none;
